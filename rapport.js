@@ -116,18 +116,31 @@
       [...prot.values()].sort((a, b) => a.famille.localeCompare(b.famille) || b.s - a.s).map((e) => [e.famille, e.nom, nf.format(e.refs.length), ha(e.s)]), [2, 3], [32, 40, 12, 16]));
     else corps.push(p("Aucune protection relevée sur les parcelles analysées."));
 
-    /* 5. pièces */
-    corps.push(titre("6. Pièces à réclamer au client"));
+    /* 6. groupe (envoi 6) */
+    const G = ETAT.groupe;
+    corps.push(titre("6. Groupe : remontée vers la société mère"));
+    corps.push(p("Organigramme reconstitué à partir de l’annuaire officiel des entreprises, de dirigeant personne morale en dirigeant personne morale. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital ; le registre des bénéficiaires effectifs, d’accès restreint, les statuts et le registre des mouvements de titres sont réclamés."));
+    if (G) {
+      corps.push(tableau(["Niveau", "Société", "SIREN", "Lien avec le niveau inférieur"], G.chaine.map((m) => [String(m.niveau), m.denomination + (m.niveau ? "" : " (société auditée)"), m.siren, m.qualite_envers_le_niveau_inferieur || "—"]), [0], [10, 45, 15, 30]));
+      if (G.filiales.length) {
+        corps.push(sous("Sociétés dirigées par les sociétés de la chaîne"));
+        corps.push(tableau(["Société", "SIREN", "Dirigée par", "Activité"], G.filiales.map((f) => [f.denomination, f.siren, f.dirigee_par.map((x) => x.denomination + (x.qualite ? " (" + x.qualite + ")" : "")).join(", "), f.ape || ""]), [], [35, 15, 35, 15]));
+      }
+    } else corps.push(p("Groupe non recherché ou annuaire indisponible."));
+
+    /* 7. pièces */
+    corps.push(titre("7. Pièces à réclamer au client"));
     pieces.forEach((x) => corps.push(puce(x)));
 
     /* 6. sources */
-    corps.push(titre("7. Sources et réserves"));
+    corps.push(titre("8. Sources et réserves"));
     [
       "Parcelles détenues : fichier des propriétaires des personnes morales (DGFiP), par REDPAR. Il ne connaît que la propriété.",
       "Appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), par la Géoplateforme, à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.",
       "Vigne déclarée : registre parcellaire graphique (ASP), publié une fois par an avec environ un an de retard" + (campagne ? " ; campagne utilisée : " + campagne : "") + ".",
       "Protections : API Carto de l’IGN (Natura 2000, ZNIEFF, parcs, réserves) et Géoportail de l’urbanisme (servitudes AC1 et AC2).",
       "Valorisation : barème indicatif de la valeur vénale moyenne des terres agricoles en 2025, tableau 4 (vignes), décision du 10 août 2026 (Journal officiel du 19 août 2026), article L. 312-4 du code rural et de la pêche maritime ; sources Groupe Safer et Agreste.",
+      "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
 
