@@ -191,6 +191,11 @@
       <h3>Parcelle par parcelle</h3>
       <div class="defile"><table id="t-valeur"><thead><tr><th>Parcelle</th><th>Commune</th><th>Appellation retenue</th><th class="n">Vigne évaluée (m²)</th><th class="n">Barème (k€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-valeur"></p>
+      <h3>Barème des terres : parcelles non évaluées en vigne et supposées louées</h3>
+      <div class="explication">Barème indicatif 2025 des terres labourables et prairies naturelles (même décision du 10 août 2026, tableaux 1 et 2), appliqué à la contenance cadastrale : aux parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, notamment sans vigne déclarée au registre, comptées comme terre nue), au tableau 1 des terres libres ; aux parcelles supposées louées, au tableau 2 des terres louées quand le département y figure, sinon au tableau 1, signalé. Les parcelles supposées louées ne sont pas détenues : leur valeur est donnée à titre d’information et n’entre pas dans le total de la société. Faute de table de rattachement des communes aux régions agricoles, la fourchette retenue est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles).</div>
+      <div class="chiffres" id="chiffres-terres" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-terres"><thead><tr><th>Parcelle</th><th>Commune</th><th>Catégorie</th><th class="n">Contenance (m²)</th><th class="n">Barème (€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-terres"></p>
     </div>
 
     <div data-panneau="ecarts" hidden>
@@ -339,7 +344,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.groupe = null; ETAT.batiments = null;
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null;
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -361,6 +366,7 @@ async function analyser(){
   await protections();
   await fermages();
   await valoriser();
+  await valoriserTerres();
   await groupe();
   await batiments();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
@@ -705,6 +711,58 @@ async function valoriser(){
   $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-valeur"><b>' + nf.format(Math.round(bas / 1e5) / 10) + " à " + nf.format(Math.round(haut / 1e5) / 10) + " M€</b><span>valeur indicative au barème (vignes)</span></div>");
 }
 
+/* ---------- envoi 9 (30/11/2026) : barème des terres (tableaux 1 et 2) ----------
+   Arbitrage JFD du 30/11 (réponse « 2 ») : supposées louées non valorisées au barème des vignes ; barème des terres
+   appliqué aux supposées louées ET aux parcelles détenues que le barème des vignes n'évalue pas. Fourchette du
+   département entier tant que la table communes → régions agricoles n'est pas chargée. */
+const NATURE_TERRE = /^(T|TERRES?)$/i, NATURE_PRE = /^(P|PA|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?)$/i;
+async function valoriserTerres(){
+  try{ if(!ETAT.baremeTerres){ const r = await fetch("/bareme-terres-2025.json?v=1"); if(!r.ok) throw new Error("barème des terres introuvable (" + r.status + ")"); ETAT.baremeTerres = await r.json(); } }
+  catch(x){ $("aide-terres").textContent = "Barème des terres indisponible : " + (x.message || x); return; }
+  const T = ETAT.baremeTerres;
+  const fourchette = (table, dep) => { const l = T[table].filter((x) => x[0] === dep && x[3] != null && x[4] != null);
+    return l.length ? {mini: Math.min(...l.map((x) => x[3])), maxi: Math.max(...l.map((x) => x[4])), regions: l.length} : null; };
+  const evaluees = new Set(((ETAT.valorisation || {}).evaluees || []).map((x) => x.ref));
+  const lignes = [], nonCouvertes = new Map();
+  ETAT.parcelles.forEach((p) => {
+    if(evaluees.has(p.ref)) return;
+    const n = (p.natures || []).map((x) => String(x).trim());
+    let cat = null;
+    if(p.vigne) cat = "vigne non évaluée au barème des vignes (terre nue)";
+    else if(n.some((x) => NATURE_TERRE.test(x))) cat = "terre";
+    else if(n.some((x) => NATURE_PRE.test(x))) cat = "pré";
+    if(!cat){ const k = n.join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
+    const dep = p.ref.slice(0, 2), f = fourchette("libres", dep);
+    if(!f){ nonCouvertes.set("département sans valeur au tableau 1", (nonCouvertes.get("département sans valeur au tableau 1") || 0) + 1); return; }
+    const base = p.contenance_m2 || 0;
+    lignes.push({ref: p.ref, commune: p.commune || "", cat, base, mini: f.mini, maxi: f.maxi, table: "tableau 1 (libres)", bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: true});
+  });
+  (ETAT.louees || []).forEach((x) => {
+    const dep = x.ref.slice(0, 2); let f = fourchette("louees", dep), table = "tableau 2 (louées)";
+    if(!f){ f = fourchette("libres", dep); table = "tableau 1 (libres), pas de valeur au tableau 2 dans ce département"; }
+    if(!f) return;
+    const base = x.contenance_m2 || 0;
+    lignes.push({ref: x.ref, commune: x.commune || "", cat: "supposée louée (non détenue)", base, mini: f.mini, maxi: f.maxi, table, bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: false});
+  });
+  lignes.sort((a, b) => (b.detenue - a.detenue) || a.ref.localeCompare(b.ref));
+  const somme = (l, k) => l.reduce((n, x) => n + x[k], 0), det = lignes.filter((x) => x.detenue), lou = lignes.filter((x) => !x.detenue);
+  ETAT.terres = {lignes, nonCouvertes, bareme: {titre: T.titre, texte: T.texte, sources: T.sources},
+    detenues: {n: det.length, surf: somme(det, "base"), bas: somme(det, "bas"), haut: somme(det, "haut")},
+    louees: {n: lou.length, surf: somme(lou, "base"), bas: somme(lou, "bas"), haut: somme(lou, "haut")}};
+  const D = ETAT.terres.detenues, Lo = ETAT.terres.louees, eur = (v) => nf.format(v) + " €";
+  $("chiffres-terres").innerHTML = chiffre(eur(D.bas) + " à " + eur(D.haut), "parcelles détenues au barème des terres (" + D.n + ", " + ha(D.surf) + " ha)")
+    + chiffre(eur(Lo.bas) + " à " + eur(Lo.haut), "supposées louées, pour information (" + Lo.n + ", " + ha(Lo.surf) + " ha)");
+  $("t-terres").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.cat) + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n" title="' + echap(x.table) + '">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + (x.table.includes("pas de valeur") ? " *" : "") + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
+    || '<tr><td colspan="7" class="aide">Aucune parcelle à évaluer au barème des terres.</td></tr>';
+  const notes = [];
+  if(lignes.some((x) => x.table.includes("pas de valeur"))) notes.push("* Département absent du tableau 2 (terres louées) : fourchette du tableau 1 (terres libres) retenue ; une terre louée se vend en principe en dessous.");
+  if(nonCouvertes.size) notes.push("Parcelles détenues non couvertes par ce barème (sols, bois, landes, jardins…) : " + [...nonCouvertes].map(([k, n]) => k + " (" + n + ")").join(", ") + ".");
+  notes.push("Le barème vise les terres d’au moins 70 ares (tableau 1) ; pour une petite parcelle il n’est qu’un ordre de grandeur. " + T.texte + " ; " + T.sources + ".");
+  $("aide-terres").textContent = notes.join(" ");
+  const vieux = $("chiffre-terres"); if(vieux) vieux.remove();
+  $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-terres"><b>' + nf.format(Math.round(D.bas / 1000)) + " à " + nf.format(Math.round(D.haut / 1000)) + " k€</b><span>terres détenues au barème des terres</span></div>");
+}
+
 /* ---------- envoi 6 (30/11/2026) : remontée vers la société mère et organigramme reconstitué ---------- */
 const VITICOLE = /^(01\.21|11\.02)/;
 async function groupe(){
@@ -785,7 +843,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=5");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=6");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -806,7 +864,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, groupe, batiments, constatsBatiment };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, batiments, constatsBatiment };
 </script>
 </body>
 </html>
