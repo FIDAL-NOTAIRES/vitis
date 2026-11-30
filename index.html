@@ -162,6 +162,7 @@
       <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
       <button class="onglet" role="tab" data-onglet="louees" aria-selected="false">Supposées louées<span class="pastille" id="n-louees">0</span></button>
       <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
+      <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
       <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
     </div>
@@ -212,6 +213,14 @@
       <div class="chiffres" id="chiffres-louees" style="margin:10px 0"></div>
       <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-louees">Ne ressortent que les vignes déclarées situées en partie sur les parcelles analysées. Une vigne louée séparée des parcelles de la société n’apparaît pas ici : le relevé du casier viticole la fera apparaître.</p>
+    </div>
+
+    <div data-panneau="batiments" hidden>
+      <div class="explication">Bâtiments et autorisations d’urbanisme, relevés par TRAVAUX sur les parcelles détenues en nature de sol (bâti) : autorisations de la base Sitadel depuis 2013 (permis de construire, d’aménager, de démolir, déclarations), emprise bâtie selon le plan cadastral et selon la BD TOPO de l’IGN. Mêmes règles que MARTEAU : un permis relevé appelle la déclaration d’achèvement et l’attestation de conformité ; un bâti sans autorisation relevée appelle les autorisations antérieures ; un écart d’emprise de plus de 5 % est à regarder. La date d’apparition dans la base de l’IGN n’est pas une date de construction.</div>
+      <div class="etat" id="etat-batiments" aria-live="polite"></div>
+      <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-batiments-tout" hidden>Relever aussi les autres parcelles</button></div>
+      <div class="defile"><table id="t-batiments"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Bâti au cadastre (m²)</th><th class="n">Bâti IGN (m²)</th><th>Autorisations depuis 2013</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.</p>
     </div>
 
     <div data-panneau="groupe" hidden>
@@ -330,7 +339,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.groupe = null;
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.groupe = null; ETAT.batiments = null;
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -353,6 +362,7 @@ async function analyser(){
   await fermages();
   await valoriser();
   await groupe();
+  await batiments();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
@@ -591,6 +601,11 @@ function piecesAReclamer(){
   const louees = ETAT.louees || [];
   if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
   else pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
+  { const rel = ETAT.batiments ? [...ETAT.batiments.releve.values()] : [];
+    const nbAut = rel.reduce((n, x) => n + (x.autorisations || []).length, 0), nbSans = rel.filter((x) => x.statut === "ok" && x.emprises && x.emprises.bati && !(x.autorisations || []).length).length;
+    if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
+    if(nbSans) pieces.push("Autorisations d’urbanisme antérieures à 2013 pour les " + nbSans + " parcelle" + (nbSans > 1 ? "s" : "") + " bâtie" + (nbSans > 1 ? "s" : "") + " sans autorisation relevée (chais, cuvier, logements).");
+  }
   pieces.push("Statuts à jour, registre des mouvements de titres et extrait du registre des bénéficiaires effectifs" + (ETAT.groupe && ETAT.groupe.chaine.length > 1 ? " de la société et des sociétés de la chaîne de contrôle apparente (" + ETAT.groupe.chaine.slice(1).map((m) => m.denomination).join(", ") + ")" : "") + " ; organigramme juridique du groupe.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
@@ -713,13 +728,64 @@ async function groupe(){
   piecesAReclamer();
 }
 
+/* ---------- envoi 8 (30/11/2026) : bâtiments et autorisations par TRAVAUX ----------
+   Parcelles relevées d'office : celles dont une nature de culture est « sol » (bâti), 100 au plus.
+   Les autres parcelles, sur demande (bouton). Lots de 20, deux lots à la fois. */
+const estSol = (p) => (p.natures || []).some((n) => /^S$|^S\b|^sols?\b/i.test(String(n).trim()));
+async function batiments(toutes){
+  const deja = ETAT.batiments ? ETAT.batiments.releve : new Map();
+  let liste = ETAT.parcelles.filter((p) => !deja.has(p.ref) && (toutes ? true : estSol(p)));
+  const plafond = toutes ? 200 : 100, coupees = Math.max(0, liste.length - plafond); liste = liste.slice(0, plafond);
+  $("b-batiments-tout").hidden = true;
+  if(!liste.length && !deja.size){ etat("etat-batiments", "Aucune parcelle en nature de sol (bâti) parmi les parcelles détenues."); $("b-batiments-tout").hidden = false; $("n-batiments").textContent = "0"; return; }
+  const lots = []; for(let i = 0; i < liste.length; i += 20) lots.push(liste.slice(i, i + 20).map((p) => p.ref));
+  let fait = 0, echecs = 0;
+  const releve = deja;
+  const ouvrier = async () => { while(lots.length){ const lot = lots.shift();
+    etat("etat-batiments", "Relevé des bâtiments par TRAVAUX : " + fait + " / " + liste.length + " parcelles…");
+    try{ const r = await fetch("/api/batiments", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      Object.entries(d.parcelles || {}).forEach(([ref, x]) => releve.set(ref, x));
+    }catch(x){ lot.forEach((ref) => releve.set(ref, {statut: "erreur", raison: x.message || String(x)})); echecs += lot.length; }
+    fait += lot.length; } };
+  await Promise.all([ouvrier(), ouvrier()]);
+  ETAT.batiments = {releve};
+  afficherBatiments();
+  etat("etat-batiments", releve.size + " parcelle" + (releve.size > 1 ? "s" : "") + " relevée" + (releve.size > 1 ? "s" : "") + (echecs ? ", dont " + echecs + " sans réponse de TRAVAUX" : "") + (coupees ? " ; " + coupees + " parcelles au-delà du plafond non relevées" : "") + ".", echecs > 0);
+  $("b-batiments-tout").hidden = !!toutes;
+  piecesAReclamer();
+}
+function constatsBatiment(x){
+  const m = [], e = x.emprises || {}, a = x.autorisations || [];
+  if(x.statut === "erreur") m.push("relevé impossible : " + (x.raison || "erreur"));
+  if(a.length) m.push("achèvement et conformité à réclamer pour " + a.length + " autorisation" + (a.length > 1 ? "s" : ""));
+  if(e.bati && !a.length && x.statut === "ok") m.push("bâti sans autorisation relevée depuis 2013 : autorisations antérieures à réclamer");
+  if(e.ecart_significatif) m.push("écart d’emprise entre cadastre et IGN au-delà de 5 %");
+  if(x.sitadel_partiel && x.sitadel_partiel.length) m.push("Sitadel incomplet (" + x.sitadel_partiel.join(", ") + ")");
+  if(e.erreur) m.push(e.erreur);
+  return m;
+}
+function afficherBatiments(){
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), releve = ETAT.batiments ? ETAT.batiments.releve : new Map();
+  const lignes = [...releve].filter(([, x]) => x.statut !== "ok" || (x.emprises && x.emprises.bati) || (x.autorisations || []).length).sort((a, b) => a[0].localeCompare(b[0]));
+  $("t-batiments").tBodies[0].innerHTML = lignes.map(([ref, x]) => { const p = parRef.get(ref) || {}, e = x.emprises || {}, m = constatsBatiment(x);
+    const aut = (x.autorisations || []).map((a) => echap([a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "") + (a.nature ? " (" + a.nature + ")" : ""))).join("<br>") || "—";
+    return '<tr><td class="ref">' + echap(ref) + "</td><td>" + echap(p.commune || "") + '</td><td class="n">' + (e.cadastre_m2 != null ? nf.format(e.cadastre_m2) : "—") + '</td><td class="n">' + (e.ign_m2 != null ? nf.format(e.ign_m2) : "—") + "</td><td>" + aut + '</td><td class="' + (m.length ? "ecart" : "") + '">' + echap(m.join(" ; ") || "—") + "</td></tr>"; }).join("")
+    || '<tr><td colspan="6" class="aide">Aucun bâtiment ni autorisation relevé sur les parcelles examinées.</td></tr>';
+  $("n-batiments").textContent = lignes.length;
+  ETAT.batiments.lignes = lignes.map(([ref, x]) => ({ref, commune: (parRef.get(ref) || {}).commune || "", cadastre_m2: (x.emprises || {}).cadastre_m2, ign_m2: (x.emprises || {}).ign_m2,
+    autorisations: (x.autorisations || []).map((a) => [a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "")), constats: constatsBatiment(x)}));
+  ETAT.batiments.nbReleves = releve.size;
+}
+$("b-batiments-tout").addEventListener("click", () => batiments(true));
+
 /* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
 $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=4");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=5");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -740,7 +806,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, groupe };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, groupe, batiments, constatsBatiment };
 </script>
 </body>
 </html>
