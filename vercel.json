@@ -15,6 +15,9 @@
     },
     "api/protections.js": {
       "maxDuration": 60
+    },
+    "api/fermages.js": {
+      "maxDuration": 60
     }
   }
 }
