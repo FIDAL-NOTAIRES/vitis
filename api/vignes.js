@@ -12,7 +12,10 @@ import { featureCollection } from '@turf/helpers';
 
 const CARTO = 'https://apicarto.ign.fr/api';
 const PARALLELE = 8, MAX = 60;
-const ANNEES_RPG = [new Date().getFullYear() - 1, new Date().getFullYear() - 2, new Date().getFullYear() - 3];
+// 30/11/2026 (essai réel de JFD sur Château Lascombes) : une campagne pas encore chargée répond VIDE, sans erreur ;
+// on remonte donc jusqu'à la première campagne qui renvoie au moins une parcelle déclarée autour du bien
+const ANNEES_RPG = [0, 1, 2, 3, 4, 5].map((k) => new Date().getFullYear() - 1 - k);
+const CLE_IGN = process.env.IGN_APIKEY || '';
 
 async function json(url) {
   const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
@@ -33,18 +36,25 @@ async function geometrie(ref) {
   if (!f) throw new Error('parcelle absente du cadastre');
   return f;
 }
-const libelleAoc = (p) => p.appellation || p.app || p.denomination || p.libelle || p.nom || p.lib_appellation || p.id_app || 'appellation';
+const libelleAoc = (p) => p.appellation || p.app || p.denomination || p.libelle || p.nom || p.lib_appellation || p.idapp || p.id_app || 'appellation';
+// 30/11/2026 (essai réel) : le module des appellations répond 404 en GET ; il s'interroge en POST, la géométrie dans le corps
+// (champs rendus : appellation, idapp, type = AOC / IGP / VSIG). Une clé IGN peut être exigée : variable IGN_APIKEY, facultative.
 async function appellations(parcelle) {
-  const u = new URL(CARTO + '/aoc/appellation-viticole');
-  u.searchParams.set('geom', JSON.stringify(parcelle.geometry));
-  const j = await json(u);
+  const entetes = { Accept: 'application/json', 'Content-Type': 'application/json' };
+  if (CLE_IGN) entetes.apikey = CLE_IGN;
+  const r = await fetch(CARTO + '/aoc/appellation-viticole' + (CLE_IGN ? '?apikey=' + encodeURIComponent(CLE_IGN) : ''),
+    { method: 'POST', headers: entetes, body: JSON.stringify({ geom: parcelle.geometry }), signal: AbortSignal.timeout(15000) });
+  if (r.status === 401 || r.status === 403) throw new Error('le service des appellations demande une clé IGN (variable IGN_APIKEY)');
+  if (!r.ok) throw new Error(`service des appellations : HTTP ${r.status}`);
+  const j = await r.json();
   const total = area(parcelle) || 1, vues = new Map();
   for (const f of j.features || []) {
     let s = 0;
     try { const x = intersect(featureCollection([parcelle, f])); s = x ? area(x) : 0; } catch { s = 0; }
     if (s < 1) continue;
     const nom = String(libelleAoc(f.properties || {})).trim();
-    const e = vues.get(nom) || { appellation: nom, surface_m2: 0, attributs: f.properties || {} };
+    const t = String((f.properties || {}).type || '').toUpperCase();
+    const e = vues.get(nom) || { appellation: nom + (t && t !== 'AOC' ? ' (' + t + ')' : ''), type: t || null, surface_m2: 0, attributs: f.properties || {} };
     e.surface_m2 = Math.max(e.surface_m2, s);   // plusieurs aires d'une même appellation : on garde la plus grande emprise
     vues.set(nom, e);
   }
@@ -58,17 +68,17 @@ async function rpg(parcelle) {
     try {
       const u = new URL(CARTO + '/rpg/v2'); u.searchParams.set('annee', String(annee)); u.searchParams.set('geom', JSON.stringify(parcelle.geometry));
       const j = await json(u);
-      if (!j.features) continue;
-      let s = 0; const cultures = new Set();
+      if (!j.features || !j.features.length) continue;   // campagne vide : pas encore chargée, ou rien de déclaré cette année-là
+      let s = 0; const cultures = new Set(), autres = new Set();
       for (const f of j.features) {
-        if (!estVigneRpg(f.properties || {})) continue;
+        if (!estVigneRpg(f.properties || {})) { autres.add(String((f.properties || {}).code_cultu || '?')); continue; }
         cultures.add(String(f.properties.code_cultu || ''));
         try { const x = intersect(featureCollection([parcelle, f])); if (x) s += area(x); } catch { }
       }
-      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean) };
+      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean), autres_cultures: [...autres] };   // autres codes : pour contrôler la reconnaissance de la vigne
     } catch { /* campagne pas encore publiée : on remonte d'un an */ }
   }
-  return { campagne: null, vigne_m2: null, cultures: [], indisponible: true };
+  return { campagne: null, vigne_m2: null, cultures: [], indisponible: true, motif: 'aucune parcelle déclarée au registre sur les six dernières campagnes' };
 }
 async function traiter(ref) {
   const out = { ref };
