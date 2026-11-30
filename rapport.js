@@ -209,20 +209,32 @@
       }
     } else corps.push(p("Groupe non recherché ou annuaire indisponible."));
 
-    /* 7. bâtiments (envoi 8) */
+    /* 7. urbanisme (envoi 12) */
+    const U = ETAT.urba;
+    corps.push(titre("7. Urbanisme"));
+    corps.push(p("Relevé par URBA sur le Géoportail de l’urbanisme : document opposable, zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions. Pour un vignoble, la zone attendue est agricole ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder. Le certificat d’urbanisme fait foi."));
+    if (U) {
+      if (U.docs.length) corps.push(p("Document(s) d’urbanisme : " + U.docs.join(" ; ") + (U.rnu ? " ; " + U.rnu + " parcelle(s) sous règlement national d’urbanisme" : "") + "."));
+      if (U.zones.size) corps.push(tableau(["Zone", "Libellé", "Parcelles", "Dont en vigne"], [...U.zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => [k, e.libelong, nf.format(e.n), nf.format(e.vigne)]), [2, 3], [15, 55, 15, 15]));
+      if (U.lignes.length) { corps.push(sous("Parcelles à regarder"));
+        corps.push(tableau(["Parcelle", "Commune", "Zone", "Servitudes et prescriptions", "À regarder"], U.lignes.map((x) => [x.ref, x.commune, x.zone, x.sp, x.m.join(" ; ")]), [], [16, 14, 10, 30, 30])); }
+      else corps.push(p("Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée."));
+    } else corps.push(p("Relevé non effectué.", { italics: true, color: GRIS }));
+
+    /* 8. bâtiments (envoi 8) */
     const B8 = ETAT.batiments;
-    corps.push(titre("7. Bâtiments et autorisations d’urbanisme"));
+    corps.push(titre("8. Bâtiments et autorisations d’urbanisme"));
     corps.push(p("Relevé par TRAVAUX sur les parcelles détenues en nature de sol : autorisations de la base Sitadel depuis 2013 et emprise bâtie selon le plan cadastral et selon la BD TOPO de l’IGN. Un permis relevé appelle la déclaration d’achèvement et l’attestation de conformité ; un bâti sans autorisation relevée appelle les autorisations antérieures ; un écart d’emprise de plus de 5 % est à regarder. La date d’apparition dans la base de l’IGN n’est pas une date de construction."));
     if (B8 && B8.lignes && B8.lignes.length) corps.push(tableau(["Parcelle", "Commune", "Bâti cadastre (m²)", "Bâti IGN (m²)", "Autorisations depuis 2013", "À regarder"],
       B8.lignes.map((x) => [x.ref, x.commune, x.cadastre_m2 != null ? nf.format(x.cadastre_m2) : "—", x.ign_m2 != null ? nf.format(x.ign_m2) : "—", x.autorisations.join(" ; ") || "—", x.constats.join(" ; ") || "—"]), [2, 3], [15, 12, 10, 10, 25, 28]));
     else corps.push(p(B8 ? "Aucun bâtiment ni autorisation relevé sur les " + nf.format(B8.nbReleves || 0) + " parcelle(s) examinée(s)." : "Relevé non effectué."));
 
     /* 8. pièces */
-    corps.push(titre("8. Pièces à réclamer au client"));
+    corps.push(titre("9. Pièces à réclamer au client"));
     pieces.forEach((x) => corps.push(puce(x)));
 
     /* 6. sources */
-    corps.push(titre("9. Sources et réserves"));
+    corps.push(titre("10. Sources et réserves"));
     [
       "Parcelles détenues : fichier des propriétaires des personnes morales (DGFiP), par REDPAR. Il ne connaît que la propriété.",
       "Appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), par la Géoplateforme, à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.",
@@ -230,6 +242,7 @@
       "Protections : API Carto de l’IGN (Natura 2000, ZNIEFF, parcs, réserves) et Géoportail de l’urbanisme (servitudes AC1 et AC2).",
       "Barème des terres : même décision, tableaux 1 (terres libres) et 2 (terres louées) ; Groupe Safer, Agreste.",
       "Valorisation : barème indicatif de la valeur vénale moyenne des terres agricoles en 2025, tableau 4 (vignes), décision du 10 août 2026 (Journal officiel du 19 août 2026), article L. 312-4 du code rural et de la pêche maritime ; sources Groupe Safer et Agreste.",
+      "Urbanisme : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN).",
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
