@@ -268,7 +268,7 @@ function motifs(r, p){
   if(p.vigne){
     if(vg === 0) m.push("aucune vigne déclarée au registre");
     else if(vg != null && ecart(cad, vg)) m.push("vigne déclarée différente du cadastre");
-  } else if(vg > Math.max(100, 0.2 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
+  } else if(vg > Math.max(100, 0.15 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
   if(a.erreur) m.push("appellations indisponibles");
   else if(p.vigne && a.liste && !a.liste.length) m.push("vigne hors de toute appellation");
