@@ -159,7 +159,8 @@
     const TE = ETAT.terres;
     if (TE && TE.lignes.length) {
       corps.push(sous("Barème des terres (terres labourables et prairies naturelles)"));
-      corps.push(p("Même décision, tableaux 1 (terres libres) et 2 (terres louées), appliqués à la contenance cadastrale des parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, comptées comme terre nue) et, pour information, des parcelles supposées louées, qui ne sont pas détenues. Fourchette du département entier (plus bas minimum et plus haut maximum de ses régions agricoles), faute de rattachement des communes aux régions agricoles. Le tableau 1 vise les terres d’au moins 70 ares."));
+      corps.push(p("Même décision, tableaux 1 (terres libres) et 2 (terres louées), appliqués à la contenance cadastrale des parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, comptées comme terre nue) et, pour information, des parcelles supposées louées, qui ne sont pas détenues. Le barème étant découpé par région agricole, la région de chaque commune est choisie par l’étude ; à défaut, la fourchette est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles). Le tableau 1 vise les terres d’au moins 70 ares."));
+      if (TE.choix && TE.choix.length) corps.push(p("Régions agricoles retenues : " + TE.choix.map((c) => c.commune + " : " + c.region).join(" ; ") + ".", { size: 18 }));
       corps.push(tableau(["Catégorie", "Parcelles", "Contenance (ha)", "Bas (€)", "Haut (€)"], [
         ["Parcelles détenues", nf.format(TE.detenues.n), ha(TE.detenues.surf), nf.format(TE.detenues.bas), nf.format(TE.detenues.haut)],
         ["Supposées louées (pour information, non détenues)", nf.format(TE.louees.n), ha(TE.louees.surf), nf.format(TE.louees.bas), nf.format(TE.louees.haut)]], [1, 2, 3, 4], [40, 12, 16, 16, 16]));
