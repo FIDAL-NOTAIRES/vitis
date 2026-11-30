@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VITIS — audit du patrimoine viticole</title>
-<!-- VITIS — premier envoi (30/11/2026). Cadrage : arbitrages de JFD des 13 et 16/11/2026 (fiche vitis), couleur d'accent
+<!-- VITIS — premier envoi (30/11/2026) ; correctifs du même jour après l'essai sur Château Lascombes : appellations en POST, registre sur la première campagne non vide, sociétés en lignes. Cadrage : arbitrages de JFD des 13 et 16/11/2026 (fiche vitis), couleur d'accent
      bordeaux n° 1 #5E1224 tranchée le 30/11. Contenu de ce premier envoi : entrée comme MARTEAU (nom ou SIREN, choix de la
      société), parcelles détenues (REDPAR), repérage des vignes, appellations de chaque parcelle avec ventilation des surfaces
      (INAO par API Carto), surface en vigne au registre parcellaire graphique, tableau de comparaison des surfaces, synthèse,
@@ -197,7 +197,7 @@ function afficher(){
     const aoc = r.appellations && r.appellations.liste ? r.appellations.liste.map((a) => '<span class="aoc">' + echap(a.appellation) + " " + Math.round(a.part * 100) + " %</span>").join("") || "<span class=\"aide\">aucune</span>" : '<span class="grave">' + echap((r.appellations || {}).erreur || "indisponible") + "</span>";
     return "<tr><td class=\"ref\">" + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td class=\"n\">" + nf.format(cad) + "</td>"
       + '<td class="n' + (ecart(cad, des) ? " ecart" : "") + '">' + nf.format(des) + "</td>"
-      + '<td class="n' + (vg != null && ecart(cad, vg) ? " ecart" : "") + '">' + (vg == null ? "—" : nf.format(vg)) + "</td><td>" + aoc + "</td>"
+      + '<td class="n' + (vg != null && ecart(cad, vg) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? '<span title="' + echap((r.rpg || {}).motif || "") + '">—</span>' : nf.format(vg)) + "</td><td>" + aoc + "</td>"
       + '<td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
   }).join("");
   $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart de plus de 5 % avec la surface du cadastre.";
