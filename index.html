@@ -33,11 +33,17 @@
   button.second{background:transparent;color:var(--bordeaux)}
   @media (prefers-color-scheme:dark){button.second{color:#E7B9C3;border-color:#E7B9C3}}
   button:disabled{opacity:.55;cursor:default}
-  .cartes{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px;margin-top:12px}
-  .carte{border:1px solid var(--trait);border-radius:10px;padding:10px 12px}
-  .carte h3{margin:0 0 4px;font:600 15px Georgia,serif}
-  .carte p{margin:2px 0;font-size:13px;color:var(--gris)}
-  .carte button{margin-top:8px;padding:6px 12px;font-size:13px}
+  /* 30/11/2026 : les sociétés trouvées en LIGNES (demande de JFD), plus faciles à comparer que des cartes */
+  .societes{margin-top:12px;border-top:1px solid var(--trait)}
+  .societe{display:grid;grid-template-columns:minmax(180px,1.3fr) 110px minmax(160px,1.2fr) minmax(160px,1.5fr) auto;gap:6px 14px;align-items:start;padding:9px 4px;border-bottom:1px solid var(--trait)}
+  .societe:hover{background:var(--bordeaux-clair)}
+  .societe .nom{font:600 14.5px Georgia,serif}
+  .societe .petit{font-size:12.5px;color:var(--gris)}
+  .societe .siren{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+  .societe button{padding:6px 12px;font-size:13px}
+  .societes .entete{font-size:12px;color:var(--gris);font-weight:600;padding-top:6px;padding-bottom:6px}
+  .societes .entete:hover{background:none}
+  @media (max-width:760px){.societe{grid-template-columns:1fr auto}.societe .col-siege,.societe .col-dir,.societes .entete{display:none}}
   .chiffres{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
   .chiffre{background:var(--bordeaux-clair);border-radius:10px;padding:10px 12px}
   .chiffre b{display:block;font:600 22px Georgia,serif;color:var(--bordeaux)}
@@ -72,7 +78,7 @@
       <button type="submit">Chercher</button>
     </form>
     <div class="etat" id="etat-recherche" aria-live="polite"></div>
-    <div class="cartes" id="cartes"></div>
+    <div class="societes" id="cartes"></div>
   </section>
 
   <section id="s-parcelles" hidden>
@@ -129,10 +135,11 @@ $("f-recherche").addEventListener("submit", async (e) => {
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     if(!d.entreprises.length){ etat("etat-recherche", "Aucune société trouvée."); return; }
     etat("etat-recherche", d.total + " résultat" + (d.total > 1 ? "s" : "") + " : choisissez la bonne société.");
-    $("cartes").innerHTML = d.entreprises.map((x, i) => '<div class="carte"><h3>' + echap(x.denomination) + (x.sigle ? " (" + echap(x.sigle) + ")" : "") + "</h3>"
-      + "<p>SIREN " + echap(x.siren) + (x.active ? "" : " — <span class=\"grave\">cessée</span>") + "</p><p>" + echap(x.siege || "") + "</p>"
-      + (x.dirigeants.length ? "<p>" + x.dirigeants.map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + "</p>" : "")
-      + '<button type="button" data-i="' + i + '">Choisir</button></div>').join("");
+    $("cartes").innerHTML = '<div class="societe entete"><span>Société</span><span>SIREN</span><span>Siège</span><span>Dirigeants</span><span></span></div>'
+      + d.entreprises.map((x, i) => '<div class="societe"><div><div class="nom">' + echap(x.denomination) + (x.sigle ? " (" + echap(x.sigle) + ")" : "") + "</div>"
+      + (x.active ? "" : '<div class="petit grave">cessée</div>') + '</div><div class="siren">' + echap(x.siren) + "</div>"
+      + '<div class="petit col-siege">' + echap(x.siege || "") + '</div><div class="petit col-dir">' + x.dirigeants.slice(0, 2).map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + (x.dirigeants.length > 2 ? "…" : "") + "</div>"
+      + '<div><button type="button" data-i="' + i + '">Choisir</button></div></div>').join("");
     $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => choisir(d.entreprises[Number(b.dataset.i)])));
   }catch(x){ etat("etat-recherche", "Annuaire indisponible : " + (x.message || x), true); }
 });
