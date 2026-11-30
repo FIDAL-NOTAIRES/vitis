@@ -104,6 +104,7 @@ async function appellations(parcelle) {
   const couverte = Math.min(total, Math.max(0, ...liste.map((e) => e.surface_m2)));
   return { liste, couche, surface_calculee_m2: total, hors_appellation_m2: Math.max(0, total - couverte) };
 }
+const arrondir = (c) => (typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(arrondir));
 const estVigneRpg = (p) => /^VR|^VI/i.test(String(p.code_cultu || p.code_culture || '')) || /vigne/i.test(String(p.lib_cultu || p.libelle || ''));
 async function rpg(parcelle) {
   for (const annee of ANNEES_RPG) {
@@ -111,13 +112,17 @@ async function rpg(parcelle) {
       const u = new URL(CARTO + '/rpg/v2'); u.searchParams.set('annee', String(annee)); u.searchParams.set('geom', JSON.stringify(parcelle.geometry));
       const j = await json(u);
       if (!j.features || !j.features.length) continue;   // campagne vide : pas encore chargée, ou rien de déclaré cette année-là
-      let s = 0; const cultures = new Set(), autres = new Set();
+      let s = 0; const cultures = new Set(), autres = new Set(), ilots = [];
       for (const f of j.features) {
         if (!estVigneRpg(f.properties || {})) { autres.add(String((f.properties || {}).code_cultu || '?')); continue; }
         cultures.add(String(f.properties.code_cultu || ''));
         try { const x = intersect(featureCollection([parcelle, f])); if (x) s += area(x); } catch { }
+        // 30/11/2026 (envoi 3) : chaque vigne déclarée est rendue avec son dessin, pour le croisement propriété / registre
+        // (api/fermages.js) et pour le plan ; une vigne déclarée d'un seul tenant appartient à UN SEUL exploitant
+        if (f.geometry) ilots.push({ id: String((f.properties || {}).id_parcel || (f.properties || {}).id || ''), code: String(f.properties.code_cultu || ''),
+          campagne: annee, geometrie: { type: f.geometry.type, coordinates: arrondir(f.geometry.coordinates) } });
       }
-      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean), autres_cultures: [...autres] };   // autres codes : pour contrôler la reconnaissance de la vigne
+      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean), autres_cultures: [...autres], vignes_declarees: ilots };   // autres codes : pour contrôler la reconnaissance de la vigne
     } catch { /* campagne pas encore publiée : on remonte d'un an */ }
   }
   return { campagne: null, vigne_m2: null, cultures: [], indisponible: true, motif: 'aucune parcelle déclarée au registre sur les six dernières campagnes' };
@@ -128,8 +133,7 @@ async function traiter(ref) {
     const p = await geometrie(ref);
     out.surface_calculee_m2 = Math.round(area(p));
     // 30/11/2026 : la géométrie (arrondie au millionième de degré) est rendue pour le contrôle des protections, qui la réutilise
-    const arr = (c) => (typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(arr));
-    out.geometrie = { type: p.geometry.type, coordinates: arr(p.geometry.coordinates) };
+    out.geometrie = { type: p.geometry.type, coordinates: arrondir(p.geometry.coordinates) };
     const [a, r] = await Promise.allSettled([appellations(p), rpg(p)]);
     out.appellations = a.status === 'fulfilled' ? a.value : { erreur: String(a.reason && a.reason.message || a.reason) };
     out.rpg = r.status === 'fulfilled' ? r.value : { erreur: String(r.reason && r.reason.message || r.reason) };
