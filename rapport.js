@@ -134,6 +134,7 @@
       ["Parcelles à regarder (écarts)", nf.format(aRegarder.length)],
       ["Protections relevées", nf.format(prot.size)],
       ["Valeur indicative au barème des vignes 2025", V ? nf.format(V.bas) + " € à " + nf.format(V.haut) + " € (" + nf.format(V.evaluees.length) + " parcelles, " + ha(V.surf) + " ha de vigne évaluée)" : "non calculée"],
+      ["Valeur indicative au barème des terres 2025 (parcelles détenues non évaluées en vigne)", ETAT.terres ? nf.format(ETAT.terres.detenues.bas) + " € à " + nf.format(ETAT.terres.detenues.haut) + " € (" + nf.format(ETAT.terres.detenues.n) + " parcelles)" : "non calculée"],
       ["Âge des vignes, cépages, densités", "à tirer du relevé du casier viticole réclamé au client"],
     ], [], [55, 45]));
     if (aoc.size) {
@@ -155,6 +156,15 @@
       if (V.sansLigne.size) notes.push("Appellations sans ligne au barème dans le département : " + [...V.sansLigne.keys()].join(", ") + ".");
       notes.forEach((x) => corps.push(p(x, { size: 17, italics: true, color: GRIS, before: 60 })));
     } else corps.push(p("Aucune parcelle évaluée."));
+    const TE = ETAT.terres;
+    if (TE && TE.lignes.length) {
+      corps.push(sous("Barème des terres (terres labourables et prairies naturelles)"));
+      corps.push(p("Même décision, tableaux 1 (terres libres) et 2 (terres louées), appliqués à la contenance cadastrale des parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, comptées comme terre nue) et, pour information, des parcelles supposées louées, qui ne sont pas détenues. Fourchette du département entier (plus bas minimum et plus haut maximum de ses régions agricoles), faute de rattachement des communes aux régions agricoles. Le tableau 1 vise les terres d’au moins 70 ares."));
+      corps.push(tableau(["Catégorie", "Parcelles", "Contenance (ha)", "Bas (€)", "Haut (€)"], [
+        ["Parcelles détenues", nf.format(TE.detenues.n), ha(TE.detenues.surf), nf.format(TE.detenues.bas), nf.format(TE.detenues.haut)],
+        ["Supposées louées (pour information, non détenues)", nf.format(TE.louees.n), ha(TE.louees.surf), nf.format(TE.louees.bas), nf.format(TE.louees.haut)]], [1, 2, 3, 4], [40, 12, 16, 16, 16]));
+      if (TE.nonCouvertes && TE.nonCouvertes.size) corps.push(p("Parcelles détenues non couvertes par ce barème : " + [...TE.nonCouvertes].map(([k, n]) => k + " (" + n + ")").join(", ") + ".", { size: 17, italics: true, color: GRIS, before: 60 }));
+    }
 
     /* 3. écarts */
     corps.push(titre("3. Comparaison des surfaces et écarts"));
@@ -211,6 +221,7 @@
       "Appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), par la Géoplateforme, à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.",
       "Vigne déclarée : registre parcellaire graphique (ASP), publié une fois par an avec environ un an de retard" + (campagne ? " ; campagne utilisée : " + campagne : "") + ".",
       "Protections : API Carto de l’IGN (Natura 2000, ZNIEFF, parcs, réserves) et Géoportail de l’urbanisme (servitudes AC1 et AC2).",
+      "Barème des terres : même décision, tableaux 1 (terres libres) et 2 (terres louées) ; Groupe Safer, Agreste.",
       "Valorisation : barème indicatif de la valeur vénale moyenne des terres agricoles en 2025, tableau 4 (vignes), décision du 10 août 2026 (Journal officiel du 19 août 2026), article L. 312-4 du code rural et de la pêche maritime ; sources Groupe Safer et Agreste.",
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
