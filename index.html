@@ -4,68 +4,71 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VITIS — audit du patrimoine viticole</title>
-<!-- VITIS — premier envoi (30/11/2026) ; correctifs du même jour après l'essai sur Château Lascombes : appellations en POST, registre sur la première campagne non vide, sociétés en lignes, liste repliée après le choix et barre d'analyse fixe en haut. Cadrage : arbitrages de JFD des 13 et 16/11/2026 (fiche vitis), couleur d'accent
-     bordeaux n° 1 #5E1224 tranchée le 30/11. Contenu de ce premier envoi : entrée comme MARTEAU (nom ou SIREN, choix de la
-     société), parcelles détenues (REDPAR), repérage des vignes, appellations de chaque parcelle avec ventilation des surfaces
-     (INAO par API Carto), surface en vigne au registre parcellaire graphique, tableau de comparaison des surfaces, synthèse,
-     pièces à réclamer, export du tableau. Envois suivants : valorisation (barèmes), baux ruraux et fiche par bail, croisement
-     propriété / registre pour les vignes louées, URBA / RISQUES / REDPAR / TRAVAUX, protections, marques INPI, rapport Word,
-     film d'accueil, accès réservé. -->
+<!-- VITIS — page réorganisée le 30/11/2026 à la demande de JFD (« on s'y perd ») : fil d'étapes ① Société ② Parcelles
+     ③ Analyse, une seule étape affichée à la fois, résultats en quatre onglets (Synthèse, Parcelles, Écarts, Pièces à
+     réclamer), barre fixe en haut avec la société choisie et le bouton d'analyse. Fond inchangé : premier envoi du 30/11
+     (REDPAR, appellations INAO par la Géoplateforme, registre parcellaire graphique). Couleur d'accent : bordeaux n° 1. -->
 <style>
-  :root{--bordeaux:#5E1224;--bordeaux-clair:#F4E8EB;--nuit:#0F2238;--carmin:#A01040;--orange:#B8650F;--canard:#33838B;
-    --fond:#F7F5F4;--papier:#fff;--trait:#E2DADC;--gris:#6B6266;--texte:#1E1418;
+  :root{--bordeaux:#5E1224;--bordeaux-clair:#F4E8EB;--nuit:#0F2238;--carmin:#A01040;--orange:#B8650F;--vert:#2E7D4F;
+    --fond:#F7F5F4;--papier:#fff;--trait:#E2DADC;--gris:#6B6266;--texte:#1E1418;--accent-texte:#5E1224;
     box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;color-scheme:dark}}
-  :root[data-theme="dark"]{--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;color-scheme:dark}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;--accent-texte:#E7B9C3;--vert:#6CC293;color-scheme:dark}}
+  :root[data-theme="dark"]{--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;--accent-texte:#E7B9C3;--vert:#6CC293;color-scheme:dark}
   *{box-sizing:inherit}
   body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-  header{background:var(--bordeaux);color:#fff;padding:18px 22px 16px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-  header h1{margin:0;font:600 26px/1.1 Georgia,"Times New Roman",serif;letter-spacing:3px}
+  header{background:var(--bordeaux);color:#fff;padding:14px 22px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  header h1{margin:0;font:600 24px/1.1 Georgia,"Times New Roman",serif;letter-spacing:3px}
   header p{margin:0;color:rgba(255,255,255,.75);font-size:13.5px}
-  main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+  main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
+  /* barre fixe : fil d'étapes + société + bouton */
+  .tete{position:sticky;top:0;z-index:5;background:var(--fond);border-bottom:1px solid var(--trait);margin:0 -16px 18px;padding:10px 16px}
+  .etapes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .etape{all:unset;display:flex;gap:8px;align-items:center;padding:6px 12px 6px 6px;border-radius:999px;font-size:14px;color:var(--gris);cursor:default}
+  .etape .rond{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--trait);font-weight:700;font-size:13px}
+  .etape.faite{color:var(--texte);cursor:pointer}
+  .etape.faite .rond{background:var(--vert);border-color:var(--vert);color:#fff}
+  .etape.faite:hover{background:var(--bordeaux-clair)}
+  .etape.active{color:var(--accent-texte);font-weight:600}
+  .etape.active .rond{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
+  .fleche{color:var(--trait)}
+  .qui{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}
+  .qui .nom{font:600 15px Georgia,serif;margin-right:auto}
+  .qui .nom small{display:block;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
   section{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:16px 18px;margin-bottom:16px}
-  h2{margin:0 0 10px;font:600 18px Georgia,serif;color:var(--bordeaux)}
-  @media (prefers-color-scheme:dark){h2{color:#E7B9C3}}
+  h2{margin:0 0 10px;font:600 18px Georgia,serif;color:var(--accent-texte)}
+  h3{font:600 15px Georgia,serif;margin:16px 0 6px}
   .ligne{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
   input[type=text]{flex:1 1 280px;padding:11px 12px;border:1px solid var(--trait);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:16px}
   input:focus,button:focus-visible{outline:2px solid var(--bordeaux);outline-offset:1px}
-  button{padding:10px 15px;border-radius:10px;border:1px solid var(--bordeaux);background:var(--bordeaux);color:#fff;font:inherit;font-weight:600;cursor:pointer}
-  button.second{background:transparent;color:var(--bordeaux)}
-  @media (prefers-color-scheme:dark){button.second{color:#E7B9C3;border-color:#E7B9C3}}
-  button:disabled{opacity:.55;cursor:default}
-  /* 30/11/2026 : les sociétés trouvées en LIGNES (demande de JFD), plus faciles à comparer que des cartes */
+  button.b{padding:10px 15px;border-radius:10px;border:1px solid var(--bordeaux);background:var(--bordeaux);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  button.b.second{background:transparent;color:var(--accent-texte);border-color:var(--accent-texte)}
+  button.b:disabled{opacity:.55;cursor:default}
+  label.coche{display:flex;gap:6px;align-items:center;font-size:13.5px}
   .societes{margin-top:12px;border-top:1px solid var(--trait)}
   .societe{display:grid;grid-template-columns:minmax(180px,1.3fr) 110px minmax(160px,1.2fr) minmax(160px,1.5fr) auto;gap:6px 14px;align-items:start;padding:9px 4px;border-bottom:1px solid var(--trait)}
   .societe:hover{background:var(--bordeaux-clair)}
   .societe .nom{font:600 14.5px Georgia,serif}
-  .societe .petit{font-size:12.5px;color:var(--gris)}
   .societe .siren{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
   .societe button{padding:6px 12px;font-size:13px}
-  .societes .entete{font-size:12px;color:var(--gris);font-weight:600;padding-top:6px;padding-bottom:6px}
+  .societes .entete{font-size:12px;color:var(--gris);font-weight:600}
   .societes .entete:hover{background:none}
-  /* 30/11/2026 (demande de JFD) : une fois la société choisie, les autres se replient ; barre d'analyse toujours à portée */
-  .societe.choisie{background:var(--bordeaux-clair);border-left:3px solid var(--bordeaux)}
-  .societes.replie .societe:not(.choisie):not(.entete){display:none}
-  .societes.replie .entete{display:none}
-  .deplier{margin-top:8px;background:none;border:0;padding:4px 0;color:var(--bordeaux);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
-  @media (prefers-color-scheme:dark){.deplier{color:#E7B9C3}}
-  .barre-action{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;margin:0 -16px 16px;
-    background:var(--fond);border-bottom:1px solid var(--trait);box-shadow:0 4px 10px rgba(0,0,0,.08)}
-  .barre-action .qui{font:600 15px Georgia,serif;margin-right:auto}
-  .barre-action .qui small{display:block;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
+  .petit{font-size:12.5px;color:var(--gris)}
   @media (max-width:760px){.societe{grid-template-columns:1fr auto}.societe .col-siege,.societe .col-dir,.societes .entete{display:none}}
   .chiffres{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
   .chiffre{background:var(--bordeaux-clair);border-radius:10px;padding:10px 12px}
-  .chiffre b{display:block;font:600 22px Georgia,serif;color:var(--bordeaux)}
-  @media (prefers-color-scheme:dark){.chiffre b{color:#F0C9D2}}
+  .chiffre b{display:block;font:600 22px Georgia,serif;color:var(--accent-texte)}
   .chiffre span{font-size:12.5px;color:var(--gris)}
+  .onglets{display:flex;gap:4px;border-bottom:2px solid var(--trait);margin:4px 0 14px;overflow-x:auto}
+  .onglet{all:unset;padding:9px 14px;cursor:pointer;font-weight:600;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
+  .onglet[aria-selected="true"]{color:var(--accent-texte);border-bottom-color:var(--bordeaux)}
+  .onglet .pastille{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px;text-align:center}
   .defile{overflow-x:auto}
   table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px}
   th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--trait);vertical-align:top}
   th{font-weight:600;color:var(--gris);font-size:12.5px}
   td.n,th.n{text-align:right;white-space:nowrap}
-  .ref{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
-  .aoc{display:inline-block;margin:1px 4px 2px 0;padding:1px 8px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px}
+  .ref{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:nowrap}
+  .aoc{display:inline-block;margin:1px 4px 2px 0;padding:1px 8px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px;white-space:nowrap}
   .ecart{color:var(--orange);font-weight:600}
   .grave{color:var(--carmin);font-weight:600}
   .aide{color:var(--gris);font-size:13px;margin:6px 0 0}
@@ -73,72 +76,119 @@
   .etat.erreur{color:var(--carmin)}
   .explication{background:var(--bordeaux-clair);border-left:3px solid var(--bordeaux);padding:8px 12px;border-radius:6px;font-size:13.5px;margin-bottom:10px}
   ul.pieces{margin:6px 0 0;padding-left:20px}
-  .barre{height:6px;background:var(--trait);border-radius:3px;overflow:hidden;margin-top:6px}
+  ul.pieces li{margin-bottom:6px}
+  .barre{height:6px;background:var(--trait);border-radius:3px;overflow:hidden;margin-top:8px}
   .barre i{display:block;height:100%;background:var(--bordeaux);width:0}
-  label.coche{display:flex;gap:6px;align-items:center;font-size:13.5px}
+  [hidden]{display:none !important}
 </style>
 </head>
 <body>
 <header><h1>VITIS</h1><p>Audit du patrimoine viticole d’une société</p></header>
 <main>
-  <div class="barre-action" id="barre-action" hidden>
-    <div class="qui" id="qui-societe"></div>
-    <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
-    <button type="button" id="b-analyser">Analyser les appellations et les surfaces</button>
+  <div class="tete">
+    <nav class="etapes" aria-label="Étapes">
+      <button class="etape active" data-etape="1"><span class="rond">1</span>Société</button><span class="fleche">›</span>
+      <button class="etape" data-etape="2"><span class="rond">2</span>Parcelles</button><span class="fleche">›</span>
+      <button class="etape" data-etape="3"><span class="rond">3</span>Analyse</button>
+    </nav>
+    <div class="qui" id="qui" hidden>
+      <div class="nom" id="qui-societe"></div>
+      <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
+      <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
+    </div>
+    <div class="barre" hidden id="barre"><i></i></div>
   </div>
-  <section id="s-societe">
-    <h2>La société</h2>
+
+  <!-- ① Société -->
+  <section id="v1">
+    <h2>① Choisir la société</h2>
     <form id="f-recherche" class="ligne">
       <input type="text" id="q" placeholder="Nom de la société ou SIREN" aria-label="Nom de la société ou SIREN" autocomplete="off">
-      <button type="submit">Chercher</button>
+      <button type="submit" class="b">Chercher</button>
     </form>
     <div class="etat" id="etat-recherche" aria-live="polite"></div>
     <div class="societes" id="cartes"></div>
-    <button type="button" class="deplier" id="b-deplier" hidden></button>
   </section>
 
-  <section id="s-parcelles" hidden>
-    <h2 id="titre-societe">Parcelles détenues</h2>
+  <!-- ② Parcelles -->
+  <section id="v2" hidden>
+    <h2 id="titre-parcelles">② Parcelles détenues</h2>
     <div class="chiffres" id="chiffres-parcelles"></div>
-    <div class="barre" hidden id="barre"><i></i></div>
-    <div class="etat" id="etat-analyse" aria-live="polite"></div>
+    <div class="etat" id="etat-parcelles" aria-live="polite"></div>
     <p class="aide" id="aide-parcelles"></p>
+    <div class="ligne" style="margin-top:14px"><button type="button" class="b" id="b-analyser-2" disabled>Analyser les appellations et les surfaces</button></div>
   </section>
 
-  <section id="s-synthese" hidden>
-    <h2>Synthèse</h2>
-    <div class="chiffres" id="chiffres-synthese"></div>
-    <h3 style="font:600 15px Georgia,serif;margin:16px 0 6px">Répartition par appellation</h3>
-    <p class="aide" style="margin-top:0">Surface de vos parcelles comprise dans l’aire de chaque appellation. Une parcelle peut relever de plusieurs appellations emboîtées (régionale, village, cru) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
-    <div class="defile"><table id="t-aoc"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
-    <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
-    <p class="aide">Valorisation indicative (fourchette par appellation, barèmes du ministère et des SAFER, ventes DVF) : prochain envoi.</p>
-  </section>
+  <!-- ③ Analyse -->
+  <section id="v3" hidden>
+    <h2>③ Analyse</h2>
+    <div class="etat" id="etat-analyse" aria-live="polite"></div>
+    <div class="onglets" role="tablist">
+      <button class="onglet" role="tab" data-onglet="synthese" aria-selected="true">Synthèse</button>
+      <button class="onglet" role="tab" data-onglet="parcelles" aria-selected="false">Parcelles<span class="pastille" id="n-parcelles">0</span></button>
+      <button class="onglet" role="tab" data-onglet="ecarts" aria-selected="false">Écarts<span class="pastille" id="n-ecarts">0</span></button>
+      <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
+    </div>
 
-  <section id="s-surfaces" hidden>
-    <h2>Comparaison des surfaces, parcelle par parcelle</h2>
-    <div class="explication">Pourquoi cette comparaison : la surface du cadastre, celle de la parcelle dessinée et celle déclarée en vigne au registre parcellaire graphique doivent concorder. Un écart peut signaler une vigne arrachée ou non plantée, une déclaration erronée, ou une parcelle exploitée en partie seulement. Le relevé du casier viticole, réclamé au client, permettra de trancher.</div>
-    <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="second" id="b-export">Exporter le tableau</button></div>
-    <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
-    <p class="aide" id="aide-rpg"></p>
-  </section>
+    <div data-panneau="synthese">
+      <div class="chiffres" id="chiffres-synthese"></div>
+      <h3>Répartition par appellation</h3>
+      <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
+      <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
+      <p class="aide">Valorisation indicative (fourchette par appellation, barèmes du ministère et des SAFER, ventes DVF) : prochain envoi.</p>
+    </div>
 
-  <section id="s-pieces" hidden>
-    <h2>Pièces à réclamer</h2>
-    <ul class="pieces" id="pieces"></ul>
+    <div data-panneau="parcelles" hidden>
+      <div class="explication">Pourquoi cette comparaison : la surface du cadastre, celle de la parcelle dessinée et celle déclarée en vigne au registre parcellaire graphique doivent concorder. Un écart peut signaler une vigne arrachée ou non plantée, une déclaration erronée, ou une parcelle exploitée en partie seulement. Le relevé du casier viticole, réclamé au client, permettra de trancher.</div>
+      <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="b second" id="b-export">Exporter le tableau</button></div>
+      <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-rpg"></p>
+    </div>
+
+    <div data-panneau="ecarts" hidden>
+      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ou la vigne déclarée au registre, vigne absente du registre, parcelle hors de toute appellation, ou parcelle sans réponse.</p>
+      <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-panneau="pieces" hidden>
+      <ul class="pieces" id="pieces"></ul>
+    </div>
   </section>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 const echap = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf = new Intl.NumberFormat("fr-FR"), ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
-const ETAT = { societe: null, parcelles: [], resultats: new Map() };
+const ETAT = { societe: null, parcelles: [], resultats: new Map(), faites: new Set() };
 const ECART_SEUIL = 0.05;   /* écart signalé au-delà de 5 % entre deux sources de surface */
 
 function chiffre(valeur, libelle){ return '<div class="chiffre"><b>' + valeur + "</b><span>" + libelle + "</span></div>"; }
 function etat(id, t, erreur){ $(id).textContent = t || ""; $(id).className = "etat" + (erreur ? " erreur" : ""); }
 
-/* ---------- 1. la société (comme MARTEAU : chercher, puis choisir) ---------- */
+/* ---------- le fil d'étapes : une seule étape affichée à la fois ---------- */
+function allerA(n){
+  [1, 2, 3].forEach((k) => { $("v" + k).hidden = k !== n; });
+  document.querySelectorAll(".etape").forEach((b) => {
+    const k = Number(b.dataset.etape);
+    b.classList.toggle("active", k === n);
+    b.classList.toggle("faite", k !== n && ETAT.faites.has(k));
+    b.querySelector(".rond").textContent = (k !== n && ETAT.faites.has(k)) ? "✓" : String(k);
+  });
+  window.scrollTo({top: 0});
+}
+document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", () => {
+  const k = Number(b.dataset.etape);
+  if(ETAT.faites.has(k) || k === 1) allerA(k);
+}));
+/* ---------- les onglets de l'analyse ---------- */
+function onglet(nom){
+  document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
+  document.querySelectorAll("[data-panneau]").forEach((p) => { p.hidden = p.dataset.panneau !== nom; });
+}
+document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
+
+/* ---------- ① la société (comme MARTEAU : chercher, puis choisir) ---------- */
 $("f-recherche").addEventListener("submit", async (e) => {
   e.preventDefault();
   const q = $("q").value.trim(); if(q.length < 2) return;
@@ -152,52 +202,41 @@ $("f-recherche").addEventListener("submit", async (e) => {
       + d.entreprises.map((x, i) => '<div class="societe"><div><div class="nom">' + echap(x.denomination) + (x.sigle ? " (" + echap(x.sigle) + ")" : "") + "</div>"
       + (x.active ? "" : '<div class="petit grave">cessée</div>') + '</div><div class="siren">' + echap(x.siren) + "</div>"
       + '<div class="petit col-siege">' + echap(x.siege || "") + '</div><div class="petit col-dir">' + x.dirigeants.slice(0, 2).map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + (x.dirigeants.length > 2 ? "…" : "") + "</div>"
-      + '<div><button type="button" data-i="' + i + '">Choisir</button></div></div>').join("");
-    $("cartes").classList.remove("replie"); $("b-deplier").hidden = true;
-    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
-      $("cartes").querySelectorAll(".societe").forEach((l) => l.classList.remove("choisie"));
-      b.closest(".societe").classList.add("choisie");
-      $("cartes").classList.add("replie");
-      const n = d.entreprises.length - 1;
-      $("b-deplier").hidden = n < 1; $("b-deplier").textContent = "Voir les " + n + " autre" + (n > 1 ? "s" : "") + " société" + (n > 1 ? "s" : "") + " trouvée" + (n > 1 ? "s" : "");
-      choisir(d.entreprises[Number(b.dataset.i)]);
-    }));
+      + '<div><button type="button" class="b" data-i="' + i + '">Choisir</button></div></div>').join("");
+    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => choisir(d.entreprises[Number(b.dataset.i)])));
   }catch(x){ etat("etat-recherche", "Annuaire indisponible : " + (x.message || x), true); }
 });
 
-$("b-deplier").addEventListener("click", () => {
-  const ouvert = $("cartes").classList.toggle("replie") === false;
-  const n = $("cartes").querySelectorAll(".societe:not(.entete)").length - 1;
-  $("b-deplier").textContent = ouvert ? "Replier la liste" : "Voir les " + n + " autre" + (n > 1 ? "s" : "") + " société" + (n > 1 ? "s" : "") + " trouvée" + (n > 1 ? "s" : "");
-});
-/* ---------- 2. les parcelles détenues ---------- */
+/* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc){
-  ETAT.societe = soc; ETAT.resultats.clear();
-  ["s-synthese", "s-surfaces", "s-pieces"].forEach((s) => $(s).hidden = true);
-  $("s-parcelles").hidden = false; $("titre-societe").textContent = "Parcelles détenues par " + soc.denomination;
-  $("barre-action").hidden = false; $("b-analyser").disabled = true;
+  ETAT.societe = soc; ETAT.resultats.clear(); ETAT.faites = new Set([1]);
+  $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
-  $("chiffres-parcelles").innerHTML = ""; etat("etat-analyse", "Lecture des parcelles (REDPAR)…");
+  $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
+  $("chiffres-parcelles").innerHTML = ""; $("aide-parcelles").textContent = ""; etat("etat-parcelles", "Lecture des parcelles (REDPAR)…");
+  allerA(2);
   try{
     const r = await fetch("/api/parcelles?siren=" + soc.siren); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
-    ETAT.parcelles = d.parcelles;
+    ETAT.parcelles = d.parcelles; ETAT.faites.add(2);
     $("chiffres-parcelles").innerHTML = chiffre(nf.format(d.total), "parcelles détenues") + chiffre(ha(d.contenance_m2) + " ha", "surface cadastrale")
       + chiffre(nf.format(d.vignes), "parcelles en nature de vigne") + chiffre(ha(d.contenance_vigne_m2) + " ha", "surface en vigne au cadastre");
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
       + " Le fichier ne connaît que la propriété : les vignes exploitées en fermage seront repérées par le croisement avec le registre parcellaire graphique (prochain envoi).";
-    etat("etat-analyse", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
+    etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = d.vignes > 0;
-    $("b-analyser").disabled = !d.total;
+    $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
     $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — " + nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne</small>";
-  }catch(x){ etat("etat-analyse", "Parcelles indisponibles : " + (x.message || x), true); $("qui-societe").innerHTML = echap(soc.denomination) + "<small>parcelles indisponibles</small>"; }
+    allerA(2);
+  }catch(x){ etat("etat-parcelles", "Parcelles indisponibles : " + (x.message || x), true); $("qui-societe").innerHTML = echap(soc.denomination) + "<small>parcelles indisponibles</small>"; }
 }
 
-/* ---------- 3. appellations et surfaces, par lots de 30 ---------- */
-$("b-analyser").addEventListener("click", async () => {
+/* ---------- ③ appellations et surfaces, par lots de 30 ---------- */
+async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
-  if(!liste.length){ etat("etat-analyse", "Aucune parcelle à analyser."); return; }
-  const b = $("b-analyser"); b.disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
+  if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
+  $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
+  allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
     const lot = liste.slice(i, i + 30).map((p) => p.ref);
@@ -210,56 +249,84 @@ $("b-analyser").addEventListener("click", async () => {
     fait = Math.min(liste.length, i + lot.length);
     $("barre").firstElementChild.style.width = Math.round(fait / liste.length * 100) + "%";
   }
-  etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (voir le tableau)" : "") + ".");
-  b.disabled = false; afficher();
-  if($("s-synthese").scrollIntoView) $("s-synthese").scrollIntoView({behavior: "smooth", block: "start"});
-});
+  etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
+  $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
+  ETAT.faites.add(3); afficher(); allerA(3);
+}
+$("b-analyser").addEventListener("click", analyser);
+$("b-analyser-2").addEventListener("click", analyser);
+
+/* motifs d'écart d'une parcelle */
+function motifs(r, p){
+  const m = [], cad = p.contenance_m2 || 0;
+  if(r.erreur) return ["sans réponse : " + r.erreur];
+  const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
+  if(ecart(cad, r.surface_calculee_m2)) m.push("surface dessinée différente du cadastre");
+  const vg = r.rpg && r.rpg.vigne_m2;
+  if(vg === 0) m.push("aucune vigne déclarée au registre");
+  else if(vg != null && ecart(cad, vg)) m.push("vigne déclarée différente du cadastre");
+  const a = r.appellations || {};
+  if(a.erreur) m.push("appellations indisponibles");
+  else if(a.liste && !a.liste.length) m.push("hors de toute appellation");
+  else if(a.hors_appellation_m2 > Math.max(10, 0.05 * (r.surface_calculee_m2 || 0))) m.push("en partie hors appellation");
+  return m;
+}
 
 function afficher(){
   const lignes = [...ETAT.resultats.values()], parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
-  /* tableau des surfaces */
   let campagne = null;
+  const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
+  const aocHtml = (r) => r.appellations && r.appellations.liste
+    ? (r.appellations.liste.map((a) => '<span class="aoc">' + echap(a.appellation) + " " + Math.round(a.part * 100) + " %</span>").join("") || '<span class="aide">aucune</span>')
+    : '<span class="grave">' + echap((r.appellations || {}).erreur || "indisponible") + "</span>";
+  /* onglet Parcelles */
   $("t-parcelles").tBodies[0].innerHTML = lignes.map((r) => {
     const p = parRef.get(r.ref) || {}, cad = p.contenance_m2 || 0;
-    if(r.erreur) return "<tr><td class=\"ref\">" + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td class=\"n\">" + nf.format(cad) + '</td><td colspan="4" class="grave">' + echap(r.erreur) + "</td></tr>";
+    if(r.erreur) return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + '</td><td colspan="4" class="grave">' + echap(r.erreur) + "</td></tr>";
     const des = r.surface_calculee_m2 || 0, vg = r.rpg && r.rpg.vigne_m2;
     if(r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
-    const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
-    const aoc = r.appellations && r.appellations.liste ? r.appellations.liste.map((a) => '<span class="aoc">' + echap(a.appellation) + " " + Math.round(a.part * 100) + " %</span>").join("") || "<span class=\"aide\">aucune</span>" : '<span class="grave">' + echap((r.appellations || {}).erreur || "indisponible") + "</span>";
-    return "<tr><td class=\"ref\">" + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td class=\"n\">" + nf.format(cad) + "</td>"
+    return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + "</td>"
       + '<td class="n' + (ecart(cad, des) ? " ecart" : "") + '">' + nf.format(des) + "</td>"
-      + '<td class="n' + (vg != null && ecart(cad, vg) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? '<span title="' + echap((r.rpg || {}).motif || "") + '">—</span>' : nf.format(vg)) + "</td><td>" + aoc + "</td>"
-      + '<td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
+      + '<td class="n' + (vg != null && ecart(cad, vg) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? "—" : nf.format(vg)) + "</td>"
+      + "<td>" + aocHtml(r) + '</td><td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
   }).join("");
-  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart de plus de 5 % avec la surface du cadastre.";
-  /* synthèse */
-  const aoc = new Map(); let totCad = 0, totVigne = 0, nbVigne = 0;
+  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart de plus de 5 % avec la surface du cadastre. Au survol de la colonne du registre : les autres cultures déclarées.";
+  $("n-parcelles").textContent = lignes.length;
+  /* onglet Écarts */
+  const aRegarder = lignes.map((r) => ({r, p: parRef.get(r.ref) || {}, m: motifs(r, parRef.get(r.ref) || {})})).filter((x) => x.m.length);
+  $("t-ecarts").tBodies[0].innerHTML = aRegarder.map(({r, p, m}) => '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td>" + m.map(echap).join(" ; ") + '</td><td class="n">' + nf.format(p.contenance_m2 || 0) + '</td><td class="n">' + (r.surface_calculee_m2 ? nf.format(r.surface_calculee_m2) : "—") + '</td><td class="n">' + (r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—") + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Aucun écart relevé.</td></tr>';
+  $("n-ecarts").textContent = aRegarder.length;
+  /* onglet Synthèse */
+  const aoc = new Map(); let totCad = 0, totVigne = 0;
   lignes.forEach((r) => {
     const p = parRef.get(r.ref) || {}; totCad += p.contenance_m2 || 0;
-    if(r.rpg && r.rpg.vigne_m2){ totVigne += r.rpg.vigne_m2; nbVigne++; }
+    if(r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2;
     ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || {n: 0, s: 0}; e.n++; e.s += a.surface_m2; aoc.set(a.appellation, e); });
   });
   $("chiffres-synthese").innerHTML = chiffre(nf.format(lignes.length), "parcelles analysées") + chiffre(ha(totCad) + " ha", "surface cadastrale analysée")
-    + chiffre(ha(totVigne) + " ha", "vigne déclarée au registre" + (campagne ? " (" + campagne + ")" : "")) + chiffre(nf.format(aoc.size), "appellations rencontrées");
+    + chiffre(ha(totVigne) + " ha", "vigne déclarée au registre" + (campagne ? " (" + campagne + ")" : "")) + chiffre(nf.format(aoc.size), "appellations rencontrées")
+    + chiffre(nf.format(aRegarder.length), "parcelles à regarder");
   $("t-aoc").tBodies[0].innerHTML = [...aoc].sort((a, b) => b[1].s - a[1].s).map(([nom, e]) => "<tr><td>" + echap(nom) + '</td><td class="n">' + e.n + '</td><td class="n">' + ha(e.s) + "</td></tr>").join("")
     || '<tr><td colspan="3" class="aide">Aucune parcelle comprise dans une aire d’appellation viticole.</td></tr>';
-  /* pièces à réclamer : le casier d'office (13/11), plus ce que les écarts appellent */
-  const ecarts = lignes.filter((r) => { const p = parRef.get(r.ref) || {}; return r.rpg && r.rpg.vigne_m2 != null && p.contenance_m2 && Math.abs(p.contenance_m2 - r.rpg.vigne_m2) / p.contenance_m2 > ECART_SEUIL; }).length;
+  /* onglet Pièces à réclamer : le casier d'office (13/11), plus ce que les écarts appellent */
+  const nbEcartsSurface = aRegarder.filter((x) => x.m.some((t) => /différente|aucune vigne/.test(t))).length;
   const multi = lignes.filter((r) => ((r.appellations || {}).liste || []).length > 1).length;
-  $("pieces").innerHTML = "<li>Relevé du casier viticole informatisé de l’exploitation (douanes) : ventilation par appellation, cépages, âge des vignes, densités" + (multi ? " — indispensable pour les " + multi + " parcelles relevant de plusieurs appellations" : "") + ".</li>"
-    + (ecarts ? "<li>Explication des écarts de surface relevés sur " + ecarts + " parcelle" + (ecarts > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).</li>" : "")
-    + "<li>Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.</li>"
-    + "<li>Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.</li>";
-  ["s-synthese", "s-surfaces", "s-pieces"].forEach((s) => $(s).hidden = false);
+  const pieces = ["Relevé du casier viticole informatisé de l’exploitation (douanes) : ventilation par appellation, cépages, âge des vignes, densités" + (multi ? " — indispensable pour les " + multi + " parcelles relevant de plusieurs appellations" : "") + "."];
+  if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
+  pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
+  pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
+  $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
+  $("n-pieces").textContent = pieces.length;
 }
 
 /* ---------- export du tableau (tableur) ---------- */
 $("b-export").addEventListener("click", () => {
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
-  const l = [["Parcelle", "Commune", "Cadastre (m2)", "Dessinée (m2)", "Vigne au registre (m2)", "Campagne du registre", "Appellations (part)", "Hors appellation (m2)"]];
+  const l = [["Parcelle", "Commune", "Cadastre (m2)", "Dessinée (m2)", "Vigne au registre (m2)", "Campagne du registre", "Appellations (part)", "Hors appellation (m2)", "À regarder"]];
   ETAT.resultats.forEach((r) => { const p = parRef.get(r.ref) || {};
     l.push([r.ref, p.commune || "", p.contenance_m2 || "", r.surface_calculee_m2 || "", r.rpg && r.rpg.vigne_m2 != null ? r.rpg.vigne_m2 : "", r.rpg && r.rpg.campagne || "",
-      ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(" ; ") || r.erreur || "", r.appellations && r.appellations.hors_appellation_m2 != null ? Math.round(r.appellations.hors_appellation_m2) : ""]); });
+      ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(" ; ") || r.erreur || "", r.appellations && r.appellations.hors_appellation_m2 != null ? Math.round(r.appellations.hors_appellation_m2) : "", motifs(r, p).join(" ; ")]); });
   const csv = "\ufeff" + l.map((x) => x.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
