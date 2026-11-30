@@ -24,6 +24,9 @@
     },
     "api/batiments.js": {
       "maxDuration": 60
+    },
+    "api/urbanisme.js": {
+      "maxDuration": 60
     }
   }
 }
