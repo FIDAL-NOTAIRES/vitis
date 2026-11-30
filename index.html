@@ -211,6 +211,10 @@
       <div class="etat" id="etat-protections" aria-live="polite"></div>
       <div class="defile"><table id="t-protections" style="min-width:620px"><thead><tr><th>Protection</th><th>Nom</th><th class="n">Parcelles</th><th class="n">Surface touchée (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-protections"></p>
+      <h3>État des risques (RISQUES)</h3>
+      <div class="explication">Commande à RISQUES, l’outil d’état des risques de l’étude : un bien par commune, toutes les parcelles analysées de la commune, avec les quinze rubriques du rapport de synthèse (plans de prévention, sismicité, radon, sols pollués, installations classées, argiles, remontée de nappe, catastrophes naturelles…) et un état des risques par bien. Une parcelle dont les rubriques divergent du reste de sa commune est sortie en bien distinct. Le travail prend plusieurs minutes ; le rapport et les états des risques restent disponibles trente jours.</div>
+      <div class="ligne" style="margin:8px 0;gap:10px;align-items:center"><button type="button" class="b second" id="b-risques">Commander l’état des risques</button><span class="etat" id="etat-risques" aria-live="polite"></span></div>
+      <div id="resultat-risques"></div>
     </div>
 
     <div data-panneau="louees" hidden>
@@ -345,7 +349,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null;
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -853,13 +857,62 @@ function afficherBatiments(){
 }
 $("b-batiments-tout").addEventListener("click", () => batiments(true));
 
+/* ---------- envoi 11 (30/11/2026) : branchement de RISQUES (portefeuille en mode différé) ----------
+   POST https://risques.vercel.app/api/portefeuille { societe, appelant, dossier, groupes } → 202 { travail, interroger } ;
+   chaque GET ?travail=… fait avancer le travail d'une tranche (≈ 40 s) ; à la fin { statut: "termine", rapport, erps, biens }.
+   Un bien = une commune (groupes repris tels quels par RISQUES, qui sort une parcelle divergente en bien distinct). */
+const RISQUES = "https://risques.vercel.app";
+const refRisques = (ref) => ref.slice(0, 5) + "-" + ref.slice(5, 8) + "-" + ref.slice(8, ref.length - 4).padStart(2, "0") + "-" + ref.slice(-4);
+$("b-risques").addEventListener("click", async () => {
+  const b = $("b-risques"); b.disabled = true;
+  const refs = [...ETAT.resultats.keys()];
+  if(!refs.length){ etat("etat-risques", "Lancez d’abord l’analyse.", true); b.disabled = false; return; }
+  if(refs.length > 400){ etat("etat-risques", refs.length + " parcelles : RISQUES en accepte 400 au plus par commande. Cochez « Vignes seules » et relancez l’analyse.", true); b.disabled = false; return; }
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), communes = new Map();
+  refs.forEach((r) => { const k = r.slice(0, 5); const e = communes.get(k) || {nom: (parRef.get(r) || {}).commune || k, parcelles: []}; e.parcelles.push(refRisques(r)); communes.set(k, e); });
+  const ordre = [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom));
+  ETAT.risques = {communes: ordre.map(([k, e], i) => ({numero: String(i + 1), commune: e.nom, n: e.parcelles.length}))};
+  etat("etat-risques", "Commande envoyée à RISQUES…");
+  try{
+    const r = await fetch(RISQUES + "/api/portefeuille", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({societe: ETAT.societe ? ETAT.societe.denomination : null, appelant: "VITIS", dossier: ETAT.societe ? "SIREN " + ETAT.societe.siren : null,
+        groupes: ordre.map(([k, e], i) => ({numero: String(i + 1), parcelles: e.parcelles}))})});
+    const d = await r.json(); if(r.status !== 202 && !r.ok) throw new Error(d.cause || "erreur " + r.status);
+    ETAT.risques.travail = d.travail; ETAT.risques.interroger = d.interroger || (RISQUES + "/api/portefeuille?travail=" + d.travail);
+    suivreRisques();
+  }catch(x){ etat("etat-risques", "RISQUES indisponible : " + (x.message || x), true); b.disabled = false; }
+});
+async function suivreRisques(){
+  const R = ETAT.risques; if(!R || !R.interroger) return;
+  try{
+    const r = await fetch(R.interroger), d = await r.json();
+    if(d.statut === "termine"){ R.fin = d; afficherRisques(); return; }
+    if(d.statut === "expire" || d.statut === "echec" || !r.ok) throw new Error(d.cause || d.statut || "erreur " + r.status);
+    etat("etat-risques", "RISQUES travaille" + (d.phase ? " (" + d.phase + (d.total ? ", " + (d.fait || 0) + " / " + d.total : "") + ")" : "") + "… " + (d.message || ""));
+  }catch(x){ etat("etat-risques", "Suivi interrompu : " + (x.message || x) + ". Le travail continue côté RISQUES : cliquez de nouveau pour reprendre.", true);
+    $("b-risques").disabled = false; $("b-risques").textContent = "Reprendre le suivi"; $("b-risques").onclick = () => { $("b-risques").disabled = true; suivreRisques(); }; return; }
+  ETAT.risquesMinuterie = setTimeout(suivreRisques, 3000);
+}
+function afficherRisques(){
+  const R = ETAT.risques, F = R.fin, nomBien = (numero) => { const base = String(numero).split(".")[0], c = R.communes.find((x) => x.numero === base); return (c ? c.commune : "bien " + numero) + (String(numero).includes(".") ? " (bien " + numero + ", parcelle divergente)" : ""); };
+  etat("etat-risques", "État des risques établi par RISQUES" + (F.expire_le ? ", disponible jusqu’au " + new Date(F.expire_le).toLocaleDateString("fr-FR") : "") + ".");
+  const concerne = (F.biens || []).map((b) => ({numero: b.numero, nom: nomBien(b.numero), jaune: b.jaune, rubriques: (b.rubriques || []).filter((x) => x.statut === "concerne")}));
+  R.resume = concerne.map((b) => ({bien: b.nom, rubriques: b.rubriques.map((x) => x.intitule), jaune: b.jaune}));
+  $("resultat-risques").innerHTML = (F.rapport ? '<p><a class="b" href="' + echap(F.rapport) + '" target="_blank" rel="noopener">Ouvrir le rapport de synthèse (PDF)</a></p>' : "")
+    + '<div class="defile"><table style="min-width:620px"><thead><tr><th>Bien</th><th>Rubriques qui concernent le bien</th><th>État des risques</th></tr></thead><tbody>'
+    + concerne.map((b) => { const e = (F.erps || []).find((x) => String(x.numero) === String(b.numero));
+      return "<tr><td>" + echap(b.nom) + (b.jaune ? ' <span class="ecart">documentation incomplète</span>' : "") + "</td><td>" + (b.rubriques.map((x) => echap(x.intitule) + (x.maximal ? " <b>(niveau maximal)</b>" : "")).join("<br>") || "aucune") + "</td><td>" + (e ? '<a href="' + echap(e.url) + '" target="_blank" rel="noopener">ERP</a>' : "—") + "</td></tr>"; }).join("")
+    + "</tbody></table></div>";
+  $("b-risques").disabled = false; $("b-risques").textContent = "Commander de nouveau";
+}
+
 /* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
 $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=7");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=8");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
