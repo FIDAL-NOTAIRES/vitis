@@ -106,6 +106,10 @@
     @page{size:A4 landscape;margin:10mm}
   }
   [hidden]{display:none !important}
+  /* envoi 4 : boîte de choix des fonds du plan lisible en thème sombre */
+  .leaflet-control-layers{background:#fff !important;color:#1E1418 !important;border-radius:8px !important}
+  .leaflet-control-layers label,.leaflet-control-layers span{color:#1E1418 !important;font-size:13px}
+  .leaflet-popup-content{color:#1E1418}
 </style>
 </head>
 <body>
@@ -121,6 +125,7 @@
       <div class="nom" id="qui-societe"></div>
       <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
+      <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
   </div>
@@ -304,6 +309,7 @@ async function analyser(){
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = [];
+  $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
@@ -323,6 +329,7 @@ async function analyser(){
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await protections();
   await fermages();
+  $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
@@ -442,7 +449,7 @@ function dessinerPlan(){
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), aRegarder = new Set((ETAT.aRegarder || []).map((x) => x.r.ref));
   const calque = ETAT.calque; calque.clearLayers();
   const ajout = (geom, style, html) => { const c = L.geoJSON({type: "Feature", properties: {}, geometry: geom}, {style}); if(html) c.bindPopup(html); c.addTo(calque); return c; };
-  (ETAT.vignesDeclarees || []).forEach((v) => ajout(v.geometrie, {color: "#2E7D4F", weight: 2, dashArray: "5 4", fill: false},
+  (ETAT.vignesDeclarees || []).forEach((v) => ajout(v.geometrie, {color: "#3CD070", weight: 3, dashArray: "7 4", fill: true, fillColor: "#3CD070", fillOpacity: .08},
     "<b>Vigne déclarée au registre</b><br>Campagne " + echap(v.campagne) + (v.code ? ", culture " + echap(v.code) : "")));
   (ETAT.louees || []).forEach((x) => ajout(x.geometrie, {color: "#1F5F9E", weight: 2, fillColor: "#1F5F9E", fillOpacity: .3},
     '<b class="ref">' + echap(x.ref) + "</b> — supposée louée<br>" + echap(x.commune) + "<br>Vigne déclarée dessus : " + nf.format(x.recouvre_m2) + " m²<br>D’un seul tenant avec : " + x.avec.map(echap).join(", ")));
@@ -561,6 +568,7 @@ function piecesAReclamer(){
   if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
   else pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
+  ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
 }
@@ -580,6 +588,22 @@ function filtrerEcarts(motif){
   $("filtre-ecarts").hidden = !f;
   $("filtre-ecarts").textContent = f ? vues + " parcelle" + (vues > 1 ? "s" : "") + " : « " + f + " ». Cliquez de nouveau sur la catégorie pour tout réafficher." : "";
 }
+
+/* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
+function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
+$("b-rapport").addEventListener("click", async () => {
+  const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
+  try{
+    if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=1");
+    const doc = window.VITIS_RAPPORT(ETAT, window.docx);
+    const blob = await window.docx.Packer.toBlob(doc);
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+    const jour = new Date().toISOString().slice(0, 10);
+    a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + jour + ".docx"; a.click();
+  }catch(x){ alert("Rapport impossible : " + (x.message || x)); }
+  b.disabled = false; b.textContent = avant;
+});
 
 /* ---------- export du tableau (tableur) ---------- */
 $("b-export").addEventListener("click", () => {
