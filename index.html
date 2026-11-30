@@ -162,6 +162,7 @@
       <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
       <button class="onglet" role="tab" data-onglet="louees" aria-selected="false">Supposées louées<span class="pastille" id="n-louees">0</span></button>
       <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
+      <button class="onglet" role="tab" data-onglet="urbanisme" aria-selected="false">Urbanisme<span class="pastille" id="n-urbanisme">0</span></button>
       <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
       <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
@@ -223,6 +224,17 @@
       <div class="chiffres" id="chiffres-louees" style="margin:10px 0"></div>
       <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-louees">Ne ressortent que les vignes déclarées situées en partie sur les parcelles analysées. Une vigne louée séparée des parcelles de la société n’apparaît pas ici : le relevé du casier viticole la fera apparaître.</p>
+    </div>
+
+    <div data-panneau="urbanisme" hidden>
+      <div class="explication">Urbanisme des parcelles analysées, relevé par URBA sur le Géoportail de l’urbanisme : document opposable (plan local d’urbanisme, carte communale ou règlement national), zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions (espaces boisés classés, éléments de paysage protégés…). Pour un vignoble, la zone attendue est agricole (A) ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder. Faits relevés, sans conclusion : le certificat d’urbanisme fait foi.</div>
+      <div class="etat" id="etat-urbanisme" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-urbanisme" style="margin:10px 0"></div>
+      <h3>Zones rencontrées</h3>
+      <div class="defile"><table id="t-zones" style="min-width:520px"><thead><tr><th>Zone</th><th>Libellé</th><th class="n">Parcelles</th><th class="n">Dont en vigne</th></tr></thead><tbody></tbody></table></div>
+      <h3>Parcelles à regarder</h3>
+      <div class="defile"><table id="t-urbanisme"><thead><tr><th>Parcelle</th><th>Commune</th><th>Document</th><th>Zone</th><th>Servitudes et prescriptions</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN). Seuls les documents numérisés au Géoportail y figurent.</p>
     </div>
 
     <div data-panneau="batiments" hidden>
@@ -349,7 +361,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -373,6 +385,7 @@ async function analyser(){
   await valoriser();
   await valoriserTerres();
   await groupe();
+  await urbanisme();
   await batiments();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
@@ -617,6 +630,7 @@ function piecesAReclamer(){
     if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
     if(nbSans) pieces.push("Autorisations d’urbanisme antérieures à 2013 pour les " + nbSans + " parcelle" + (nbSans > 1 ? "s" : "") + " bâtie" + (nbSans > 1 ? "s" : "") + " sans autorisation relevée (chais, cuvier, logements).");
   }
+  if(ETAT.urba && ETAT.urba.lignes.length) pieces.push("Certificats d’urbanisme d’information pour les " + ETAT.urba.lignes.length + " parcelle" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " relevée" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " à regarder dans l’onglet Urbanisme (zone, servitudes, prescriptions).");
   pieces.push("Statuts à jour, registre des mouvements de titres et extrait du registre des bénéficiaires effectifs" + (ETAT.groupe && ETAT.groupe.chaine.length > 1 ? " de la société et des sociétés de la chaîne de contrôle apparente (" + ETAT.groupe.chaine.slice(1).map((m) => m.denomination).join(", ") + ")" : "") + " ; organigramme juridique du groupe.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
@@ -806,6 +820,56 @@ async function groupe(){
   piecesAReclamer();
 }
 
+/* ---------- envoi 12 (30/11/2026) : urbanisme par URBA ----------
+   Toutes les parcelles analysées, lots de 40, deux lots à la fois. À regarder : parcelle en vigne hors zone agricole
+   (zone dont le code ne commence pas par A), toute parcelle en zone d'urbanisation (U, AU), ZAC, servitude ou prescription. */
+async function urbanisme(){
+  const refs = [...ETAT.resultats.keys()];
+  if(!refs.length) return;
+  const lots = []; for(let i = 0; i < refs.length; i += 40) lots.push(refs.slice(i, i + 40));
+  const releve = new Map(); let fait = 0, echecs = 0;
+  const ouvrier = async () => { while(lots.length){ const lot = lots.shift();
+    etat("etat-urbanisme", "Urbanisme par URBA : " + fait + " / " + refs.length + " parcelles…");
+    try{ const r = await fetch("/api/urbanisme", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      Object.entries(d.parcelles || {}).forEach(([ref, x]) => releve.set(ref, x));
+    }catch(x){ lot.forEach((ref) => releve.set(ref, {statut: "erreur", raison: x.message || String(x)})); echecs += lot.length; }
+    fait += lot.length; } };
+  await Promise.all([ouvrier(), ouvrier()]);
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [];
+  let docs = new Set(), rnu = 0;
+  releve.forEach((x, ref) => {
+    const p = parRef.get(ref) || {}, m = [];
+    if(x.statut !== "ok"){ m.push(x.statut === "introuvable" ? "parcelle absente du cadastre en ligne" : "relevé impossible : " + (x.raison || "erreur")); }
+    else {
+      (x.documents || []).forEach((d) => docs.add([d.type, d.nom].filter(Boolean).join(" ")));
+      if(x.rnu) rnu++;
+      const z = (x.zones || [])[0];
+      (x.zones || []).forEach((z) => { const k = z.libelle || "?"; const e = zones.get(k) || {libelong: z.libelong || "", n: 0, vigne: 0}; e.n++; if(p.vigne) e.vigne++; zones.set(k, e); });
+      const code = z ? String(z.libelle || "").toUpperCase().trim() : "";
+      if(p.vigne && z && !/^A(?!U)/.test(code)) m.push("parcelle en vigne hors zone agricole (" + code + ")");
+      if(z && /^(U|AU|\dAU)/.test(code) && !p.vigne) m.push("zone d’urbanisation (" + code + ")");
+      if((x.zac || []).length) m.push("zone d’aménagement concerté");
+      if((x.servitudes || []).length) m.push((x.servitudes.length > 1 ? x.servitudes.length + " servitudes" : "servitude") + " d’utilité publique");
+      if((x.prescriptions || []).length) m.push("prescription" + (x.prescriptions.length > 1 ? "s" : ""));
+      if(x.partiel) m.push("relevé partiel");
+    }
+    if(m.length) lignes.push({ref, commune: p.commune || x.commune || "", document: x.rnu ? "règlement national" : (x.documents || []).map((d) => d.type).filter(Boolean).join(", ") || "—",
+      zone: (x.zones || []).map((z) => z.libelle).join(", ") || "—",
+      sp: (x.servitudes || []).map((s) => s.categorie + (s.libelle ? " " + s.libelle : "")).concat(x.prescriptions || []).join(" ; ") || "—", m});
+  });
+  lignes.sort((a, b) => a.ref.localeCompare(b.ref));
+  ETAT.urba = {releve, zones, lignes, docs: [...docs], rnu, echecs};
+  $("chiffres-urbanisme").innerHTML = chiffre(nf.format(releve.size - echecs), "parcelles relevées") + chiffre(nf.format(zones.size), "zones rencontrées") + chiffre(nf.format(lignes.length), "parcelles à regarder");
+  $("t-zones").tBodies[0].innerHTML = [...zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => "<tr><td>" + echap(k) + "</td><td>" + echap(e.libelong) + '</td><td class="n">' + e.n + '</td><td class="n">' + e.vigne + "</td></tr>").join("")
+    || '<tr><td colspan="4" class="aide">Aucune zone relevée (document non numérisé au Géoportail, ou règlement national d’urbanisme).</td></tr>';
+  $("t-urbanisme").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée.</td></tr>';
+  $("n-urbanisme").textContent = lignes.length;
+  etat("etat-urbanisme", (docs.size ? "Document" + (docs.size > 1 ? "s" : "") + " : " + [...docs].join(" ; ") + ". " : "") + (rnu ? rnu + " parcelle(s) sous règlement national d’urbanisme. " : "") + (echecs ? echecs + " parcelle(s) sans réponse d’URBA." : ""), echecs > 0);
+  piecesAReclamer();
+}
+
 /* ---------- envoi 8 (30/11/2026) : bâtiments et autorisations par TRAVAUX ----------
    Parcelles relevées d'office : celles dont une nature de culture est « sol » (bâti), 100 au plus.
    Les autres parcelles, sur demande (bouton). Lots de 20, deux lots à la fois. */
@@ -912,7 +976,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=8");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=9");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -933,7 +997,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, batiments, constatsBatiment };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, urbanisme, batiments, constatsBatiment };
 </script>
 </body>
 </html>
