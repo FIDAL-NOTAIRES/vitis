@@ -192,7 +192,8 @@
       <div class="defile"><table id="t-valeur"><thead><tr><th>Parcelle</th><th>Commune</th><th>Appellation retenue</th><th class="n">Vigne évaluée (m²)</th><th class="n">Barème (k€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-valeur"></p>
       <h3>Barème des terres : parcelles non évaluées en vigne et supposées louées</h3>
-      <div class="explication">Barème indicatif 2025 des terres labourables et prairies naturelles (même décision du 10 août 2026, tableaux 1 et 2), appliqué à la contenance cadastrale : aux parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, notamment sans vigne déclarée au registre, comptées comme terre nue), au tableau 1 des terres libres ; aux parcelles supposées louées, au tableau 2 des terres louées quand le département y figure, sinon au tableau 1, signalé. Les parcelles supposées louées ne sont pas détenues : leur valeur est donnée à titre d’information et n’entre pas dans le total de la société. Faute de table de rattachement des communes aux régions agricoles, la fourchette retenue est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles).</div>
+      <div class="explication">Barème indicatif 2025 des terres labourables et prairies naturelles (même décision du 10 août 2026, tableaux 1 et 2), appliqué à la contenance cadastrale : aux parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, notamment sans vigne déclarée au registre, comptées comme terre nue), au tableau 1 des terres libres ; aux parcelles supposées louées, au tableau 2 des terres louées quand le département y figure, sinon au tableau 1, signalé. Les parcelles supposées louées ne sont pas détenues : leur valeur est donnée à titre d’information et n’entre pas dans le total de la société. Le barème est découpé par région agricole : choisissez ci-dessous la région agricole de chaque commune. Tant qu’aucune n’est choisie, la fourchette est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles).</div>
+      <div id="choix-regions" style="margin:10px 0;display:grid;gap:6px"></div>
       <div class="chiffres" id="chiffres-terres" style="margin:10px 0"></div>
       <div class="defile"><table id="t-terres"><thead><tr><th>Parcelle</th><th>Commune</th><th>Catégorie</th><th class="n">Contenance (m²)</th><th class="n">Barème (€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-terres"></p>
@@ -317,7 +318,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc){
-  ETAT.societe = soc; ETAT.resultats.clear(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -720,8 +721,14 @@ async function valoriserTerres(){
   try{ if(!ETAT.baremeTerres){ const r = await fetch("/bareme-terres-2025.json?v=1"); if(!r.ok) throw new Error("barème des terres introuvable (" + r.status + ")"); ETAT.baremeTerres = await r.json(); } }
   catch(x){ $("aide-terres").textContent = "Barème des terres indisponible : " + (x.message || x); return; }
   const T = ETAT.baremeTerres;
-  const fourchette = (table, dep) => { const l = T[table].filter((x) => x[0] === dep && x[3] != null && x[4] != null);
-    return l.length ? {mini: Math.min(...l.map((x) => x[3])), maxi: Math.max(...l.map((x) => x[4])), regions: l.length} : null; };
+  ETAT.regionsChoisies = ETAT.regionsChoisies || new Map();
+  /* fourchette d'une commune : la région agricole choisie si elle a une valeur dans la table, sinon le département entier */
+  const fourchette = (table, dep, commune) => {
+    const choix = commune ? ETAT.regionsChoisies.get(commune) : null;
+    if(choix){ const r = T[table].find((x) => x[0] === dep && x[1] === choix && x[3] != null && x[4] != null);
+      if(r) return {mini: r[3], maxi: r[4], portee: choix}; }
+    const l = T[table].filter((x) => x[0] === dep && x[3] != null && x[4] != null);
+    return l.length ? {mini: Math.min(...l.map((x) => x[3])), maxi: Math.max(...l.map((x) => x[4])), portee: "département entier" + (choix ? " (« " + choix + " » sans valeur dans cette table)" : "")} : null; };
   const evaluees = new Set(((ETAT.valorisation || {}).evaluees || []).map((x) => x.ref));
   const lignes = [], nonCouvertes = new Map();
   ETAT.parcelles.forEach((p) => {
@@ -732,27 +739,36 @@ async function valoriserTerres(){
     else if(n.some((x) => NATURE_TERRE.test(x))) cat = "terre";
     else if(n.some((x) => NATURE_PRE.test(x))) cat = "pré";
     if(!cat){ const k = n.join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
-    const dep = p.ref.slice(0, 2), f = fourchette("libres", dep);
+    const dep = p.ref.slice(0, 2), f = fourchette("libres", dep, p.ref.slice(0, 5));
     if(!f){ nonCouvertes.set("département sans valeur au tableau 1", (nonCouvertes.get("département sans valeur au tableau 1") || 0) + 1); return; }
     const base = p.contenance_m2 || 0;
-    lignes.push({ref: p.ref, commune: p.commune || "", cat, base, mini: f.mini, maxi: f.maxi, table: "tableau 1 (libres)", bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: true});
+    lignes.push({ref: p.ref, commune: p.commune || "", cle: p.ref.slice(0, 5), cat, base, mini: f.mini, maxi: f.maxi, portee: f.portee, table: "tableau 1 (libres)", bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: true});
   });
   (ETAT.louees || []).forEach((x) => {
-    const dep = x.ref.slice(0, 2); let f = fourchette("louees", dep), table = "tableau 2 (louées)";
-    if(!f){ f = fourchette("libres", dep); table = "tableau 1 (libres), pas de valeur au tableau 2 dans ce département"; }
+    const dep = x.ref.slice(0, 2), cle = x.ref.slice(0, 5); let f = fourchette("louees", dep, cle), table = "tableau 2 (louées)";
+    if(!f){ f = fourchette("libres", dep, cle); table = "tableau 1 (libres), pas de valeur au tableau 2 dans ce département"; }
     if(!f) return;
     const base = x.contenance_m2 || 0;
-    lignes.push({ref: x.ref, commune: x.commune || "", cat: "supposée louée (non détenue)", base, mini: f.mini, maxi: f.maxi, table, bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: false});
+    lignes.push({ref: x.ref, commune: x.commune || "", cle, cat: "supposée louée (non détenue)", base, mini: f.mini, maxi: f.maxi, portee: f.portee, table, bas: Math.round(base / 10000 * f.mini), haut: Math.round(base / 10000 * f.maxi), detenue: false});
   });
   lignes.sort((a, b) => (b.detenue - a.detenue) || a.ref.localeCompare(b.ref));
   const somme = (l, k) => l.reduce((n, x) => n + x[k], 0), det = lignes.filter((x) => x.detenue), lou = lignes.filter((x) => !x.detenue);
-  ETAT.terres = {lignes, nonCouvertes, bareme: {titre: T.titre, texte: T.texte, sources: T.sources},
+  /* sélecteurs : une ligne par commune concernée, régions agricoles du département au tableau 1 */
+  const communes = new Map(); lignes.forEach((x) => { if(!communes.has(x.cle)) communes.set(x.cle, x.commune || x.cle); });
+  $("choix-regions").innerHTML = [...communes].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).map(([cle, nom]) => {
+    const dep = cle.slice(0, 2), regions = T.libres.filter((x) => x[0] === dep && x[3] != null), choix = ETAT.regionsChoisies.get(cle) || "";
+    return '<label class="petit" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="min-width:210px"><b>' + echap(nom) + "</b> — région agricole</span>"
+      + '<select data-commune="' + cle + '"><option value="">Département entier (' + dep + ")</option>" + regions.map((r) => '<option value="' + echap(r[1]) + '"' + (r[1] === choix ? " selected" : "") + ">" + echap(r[1]) + " (" + nf.format(r[3]) + " à " + nf.format(r[4]) + " €/ha)</option>").join("") + "</select></label>"; }).join("");
+  $("choix-regions").querySelectorAll("select").forEach((sel) => sel.addEventListener("change", () => {
+    if(sel.value) ETAT.regionsChoisies.set(sel.dataset.commune, sel.value); else ETAT.regionsChoisies.delete(sel.dataset.commune);
+    valoriserTerres(); }));
+  ETAT.terres = {lignes, nonCouvertes, choix: [...communes].map(([cle, nom]) => ({commune: nom, region: ETAT.regionsChoisies.get(cle) || "département entier"})), bareme: {titre: T.titre, texte: T.texte, sources: T.sources},
     detenues: {n: det.length, surf: somme(det, "base"), bas: somme(det, "bas"), haut: somme(det, "haut")},
     louees: {n: lou.length, surf: somme(lou, "base"), bas: somme(lou, "bas"), haut: somme(lou, "haut")}};
   const D = ETAT.terres.detenues, Lo = ETAT.terres.louees, eur = (v) => nf.format(v) + " €";
   $("chiffres-terres").innerHTML = chiffre(eur(D.bas) + " à " + eur(D.haut), "parcelles détenues au barème des terres (" + D.n + ", " + ha(D.surf) + " ha)")
     + chiffre(eur(Lo.bas) + " à " + eur(Lo.haut), "supposées louées, pour information (" + Lo.n + ", " + ha(Lo.surf) + " ha)");
-  $("t-terres").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.cat) + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n" title="' + echap(x.table) + '">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + (x.table.includes("pas de valeur") ? " *" : "") + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
+  $("t-terres").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.cat) + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n" title="' + echap(x.table + " — " + x.portee) + '">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + (x.table.includes("pas de valeur") ? " *" : "") + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune parcelle à évaluer au barème des terres.</td></tr>';
   const notes = [];
   if(lignes.some((x) => x.table.includes("pas de valeur"))) notes.push("* Département absent du tableau 2 (terres louées) : fourchette du tableau 1 (terres libres) retenue ; une terre louée se vend en principe en dessous.");
@@ -843,7 +859,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=6");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=7");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
