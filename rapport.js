@@ -1,7 +1,7 @@
 /* VITIS — rapport d'audit Word (envoi 4, 30/11/2026). Arbitrages : 13/11 « rapport d'audit Word sur la trame FIDAL, sur le
    modèle de MARTEAU, couleur d'accent BORDEAUX à la place du bleu » ; 16/11 « synthèse chiffrée d'une page en tête » ;
    30/11 rapport Word classé en premier rang, bordeaux n° 1 (#5E1224). Faits relevés seulement, sans conclusion (SAFER,
-   marques, supposées louées). Construit dans le navigateur avec la bibliothèque docx 8.5.0, à partir de l'état de la page.
+   marques, supposées louées). Envoi 5 : section valorisation (barème des vignes 2025). Construit dans le navigateur avec la bibliothèque docx 8.5.0, à partir de l'état de la page.
    Exposé : window.VITIS_RAPPORT(ETAT, docx) → Document. */
 (function (racine) {
   const BORDEAUX = "5E1224", BORDEAUX_CLAIR = "F4E8EB", GRIS = "6B6266", ORANGE = "B8650F", POLICE = "Arial";
@@ -46,6 +46,7 @@
     const pieces = ETAT.piecesTexte || [];
     const nbDetenues = (ETAT.parcelles || []).length, contDetenue = (ETAT.parcelles || []).reduce((n, x) => n + (x.contenance_m2 || 0), 0);
 
+    const V = ETAT.valorisation;
     const corps = [];
     /* page de garde */
     corps.push(p("", { after: 1600 }));
@@ -68,7 +69,7 @@
       ["Appellations rencontrées", nf.format(aoc.size)],
       ["Parcelles à regarder (écarts)", nf.format(aRegarder.length)],
       ["Protections relevées", nf.format(prot.size)],
-      ["Valorisation indicative", "à venir (barèmes du ministère et des SAFER, fourchette par parcelle)"],
+      ["Valeur indicative au barème des vignes 2025", V ? nf.format(V.bas) + " € à " + nf.format(V.haut) + " € (" + nf.format(V.evaluees.length) + " parcelles, " + ha(V.surf) + " ha de vigne évaluée)" : "non calculée"],
       ["Âge des vignes, cépages, densités", "à tirer du relevé du casier viticole réclamé au client"],
     ], [], [55, 45]));
     if (aoc.size) {
@@ -77,8 +78,22 @@
       corps.push(p("Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.", { size: 17, italics: true, color: GRIS, before: 80 }));
     }
 
-    /* 2. écarts */
-    corps.push(titre("2. Comparaison des surfaces et écarts"));
+    /* 2. valorisation indicative (envoi 5) */
+    corps.push(titre("2. Valorisation indicative"));
+    corps.push(p("Fourchette tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste), parcelle par parcelle : l’appellation du barème la mieux valorisée parmi celles qui couvrent la parcelle, appliquée à la vigne déclarée au registre parcellaire, dans la limite de la surface comprise dans cette appellation. Seuls le minimum et le maximum du barème sont retenus, sans valeur moyenne. Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente. Élément d’appréciation et non estimation : l’âge des vignes, l’encépagement et l’état du vignoble pèsent sur la valeur réelle."));
+    if (V && V.evaluees.length) {
+      corps.push(tableau(["Appellation retenue (ligne du barème)", "Parcelles", "Vigne évaluée (ha)", "Bas (€)", "Haut (€)"],
+        [...V.parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([n, e]) => [n, nf.format(e.n), ha(e.s), nf.format(e.bas), nf.format(e.haut)])
+          .concat([["Total", nf.format(V.evaluees.length), ha(V.surf), nf.format(V.bas), nf.format(V.haut)]]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
+      const notes = [];
+      if (V.sansVigne.length) notes.push(V.sansVigne.length + " parcelle(s) en nature de vigne et en aire d’appellation sans vigne déclarée au registre : non évaluée(s).");
+      if (V.nonDiffuse.length) notes.push(V.nonDiffuse.length + " parcelle(s) dont la ligne du barème n’est pas diffusée : non évaluée(s).");
+      if (V.sansLigne.size) notes.push("Appellations sans ligne au barème dans le département : " + [...V.sansLigne.keys()].join(", ") + ".");
+      notes.forEach((x) => corps.push(p(x, { size: 17, italics: true, color: GRIS, before: 60 })));
+    } else corps.push(p("Aucune parcelle évaluée."));
+
+    /* 3. écarts */
+    corps.push(titre("3. Comparaison des surfaces et écarts"));
     corps.push(p("La surface du cadastre, celle de la parcelle dessinée et celle déclarée en vigne au registre parcellaire graphique doivent concorder. Un écart peut signaler une vigne arrachée ou non plantée, une déclaration erronée, ou une parcelle exploitée en partie seulement. Seuils retenus : 5 % et 100 m² entre cadastre et parcelle dessinée ; 10 % et 500 m² entre cadastre et vigne déclarée. Le relevé du casier viticole permettra de trancher."));
     if (parMotif.size) corps.push(tableau(["Motif", "Parcelles"], [...parMotif].sort((a, b) => b[1] - a[1]).map(([m, n]) => [m, nf.format(n)]), [1], [80, 20]));
     if (aRegarder.length) {
@@ -88,32 +103,41 @@
     } else corps.push(p("Aucun écart relevé."));
 
     /* 3. supposées louées */
-    corps.push(titre("3. Parcelles supposées louées"));
+    corps.push(titre("4. Parcelles supposées louées"));
     corps.push(p("Le registre parcellaire graphique est anonyme, mais une vigne déclarée d’un seul tenant l’est par un seul exploitant. Quand elle couvre à la fois des parcelles de la société et des parcelles qui ne sont pas à son nom, ces dernières sont exploitées par le même exploitant : si la société exploite elle-même ses vignes, elles sont probablement prises à bail ou mises à disposition. Fait relevé, sans conclusion. Une vigne louée séparée des parcelles de la société n’est pas repérée par ce moyen."));
     if (louees.length) corps.push(tableau(["Parcelle non détenue", "Commune", "Contenance (m²)", "Vigne déclarée (m²)", "D’un seul tenant avec"],
       louees.map((x) => [x.ref, x.commune || "", nf.format(x.contenance_m2 || 0), nf.format(x.recouvre_m2 || 0), (x.avec || []).join(", ")]), [2, 3], [17, 15, 13, 13, 42]));
     else corps.push(p("Aucune parcelle supposée louée."));
 
     /* 4. protections */
-    corps.push(titre("4. Protections patrimoniales et environnementales"));
+    corps.push(titre("5. Protections patrimoniales et environnementales"));
     corps.push(p("Natura 2000, ZNIEFF, parcs, réserves naturelles, monuments historiques et leurs abords, sites inscrits ou classés. Faits relevés, sans conclusion. Les servitudes de monuments historiques et de sites ne ressortent que là où elles sont numérisées au Géoportail de l’urbanisme."));
     if (prot.size) corps.push(tableau(["Protection", "Nom", "Parcelles", "Surface touchée (ha)"],
       [...prot.values()].sort((a, b) => a.famille.localeCompare(b.famille) || b.s - a.s).map((e) => [e.famille, e.nom, nf.format(e.refs.length), ha(e.s)]), [2, 3], [32, 40, 12, 16]));
     else corps.push(p("Aucune protection relevée sur les parcelles analysées."));
 
     /* 5. pièces */
-    corps.push(titre("5. Pièces à réclamer au client"));
+    corps.push(titre("6. Pièces à réclamer au client"));
     pieces.forEach((x) => corps.push(puce(x)));
 
     /* 6. sources */
-    corps.push(titre("6. Sources et réserves"));
+    corps.push(titre("7. Sources et réserves"));
     [
       "Parcelles détenues : fichier des propriétaires des personnes morales (DGFiP), par REDPAR. Il ne connaît que la propriété.",
       "Appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), par la Géoplateforme, à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.",
       "Vigne déclarée : registre parcellaire graphique (ASP), publié une fois par an avec environ un an de retard" + (campagne ? " ; campagne utilisée : " + campagne : "") + ".",
       "Protections : API Carto de l’IGN (Natura 2000, ZNIEFF, parcs, réserves) et Géoportail de l’urbanisme (servitudes AC1 et AC2).",
+      "Valorisation : barème indicatif de la valeur vénale moyenne des terres agricoles en 2025, tableau 4 (vignes), décision du 10 août 2026 (Journal officiel du 19 août 2026), article L. 312-4 du code rural et de la pêche maritime ; sources Groupe Safer et Agreste.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
+
+    /* annexe : valorisation parcelle par parcelle */
+    if (V && V.evaluees.length) {
+      corps.push(new Paragraph({ children: [new PageBreak()] }));
+      corps.push(titre("Annexe — valorisation parcelle par parcelle"));
+      corps.push(tableau(["Parcelle", "Commune", "Appellation retenue", "Vigne (m²)", "Barème (k€/ha)", "Bas (€)", "Haut (€)"],
+        V.evaluees.map((x) => [x.ref, x.commune, x.libelle, nf.format(x.base), nf.format(x.mini) + " à " + nf.format(x.maxi), nf.format(x.bas), nf.format(x.haut)]), [3, 4, 5, 6], [15, 13, 24, 10, 12, 13, 13]));
+    }
 
     /* annexe : toutes les parcelles analysées */
     corps.push(new Paragraph({ children: [new PageBreak()] }));
