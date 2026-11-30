@@ -21,6 +21,9 @@
     },
     "api/groupe.js": {
       "maxDuration": 60
+    },
+    "api/batiments.js": {
+      "maxDuration": 60
     }
   }
 }
