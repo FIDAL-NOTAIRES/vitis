@@ -127,6 +127,9 @@ async function traiter(ref) {
   try {
     const p = await geometrie(ref);
     out.surface_calculee_m2 = Math.round(area(p));
+    // 30/11/2026 : la géométrie (arrondie au millionième de degré) est rendue pour le contrôle des protections, qui la réutilise
+    const arr = (c) => (typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(arr));
+    out.geometrie = { type: p.geometry.type, coordinates: arr(p.geometry.coordinates) };
     const [a, r] = await Promise.allSettled([appellations(p), rpg(p)]);
     out.appellations = a.status === 'fulfilled' ? a.value : { erreur: String(a.reason && a.reason.message || a.reason) };
     out.rpg = r.status === 'fulfilled' ? r.value : { erreur: String(r.reason && r.reason.message || r.reason) };
