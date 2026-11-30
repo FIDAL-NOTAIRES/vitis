@@ -215,6 +215,18 @@
         corps.push(tableau(["Société", "SIREN", "Dirigée par", "Activité"], G.filiales.map((f) => [f.denomination, f.siren, f.dirigee_par.map((x) => x.denomination + (x.qualite ? " (" + x.qualite + ")" : "")).join(", "), f.ape || ""]), [], [35, 15, 35, 15]));
       }
     } else corps.push(p("Groupe non recherché ou annuaire indisponible."));
+    /* envoi 14 : actes et comptes déposés au RNE */
+    const R6 = ETAT.rne;
+    if (R6 && R6.lignes.length) {
+      const dfr = (d) => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "—";
+      corps.push(sous("Actes et comptes annuels déposés au Registre national des entreprises"));
+      corps.push(tableau(["Société", "SIREN", "Derniers statuts déposés", "Actes", "Derniers comptes (clôture)"],
+        R6.lignes.map((x) => [(x.denomination || "") + " — " + x.role, x.siren,
+          x.erreur ? "non interrogé : " + x.erreur : (x.statuts ? dfr(x.statuts.depose_le) : "aucuns statuts déposés"),
+          x.erreur ? "—" : String(x.actes.length),
+          x.erreur ? "—" : (x.compte ? dfr(x.compte.cloture) + (x.compte.type ? " (" + x.compte.type + ")" : "") : "aucun compte déposé")]), [3], [34, 13, 20, 8, 25]));
+      corps.push(p("Les pièces sont téléchargeables dans l’onglet Groupe de VITIS. Les actes et comptes déclarés confidentiels ne sont pas diffusés par le registre." + (R6.nonTraitees ? " " + R6.nonTraitees + " société(s) au-delà de 20 non interrogée(s)." : ""), { italics: true, color: GRIS }));
+    }
 
     /* 7. urbanisme (envoi 12) */
     const U = ETAT.urba;
@@ -252,6 +264,7 @@
       "Urbanisme : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN).",
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
+      "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
 
