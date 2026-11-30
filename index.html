@@ -58,6 +58,10 @@
   .chiffre{background:var(--bordeaux-clair);border-radius:10px;padding:10px 12px}
   .chiffre b{display:block;font:600 22px Georgia,serif;color:var(--accent-texte)}
   .chiffre span{font-size:12.5px;color:var(--gris)}
+  /* 30/11/2026 (demande de JFD) : un clic sur une catégorie d'écart ne garde que ses parcelles ; second clic, tout revient */
+  button.chiffre{all:unset;box-sizing:border-box;display:block;background:var(--bordeaux-clair);border-radius:10px;padding:10px 12px;cursor:pointer;border:2px solid transparent}
+  button.chiffre:hover{border-color:var(--trait)}
+  button.chiffre[aria-pressed="true"]{border-color:var(--bordeaux);box-shadow:0 0 0 1px var(--bordeaux)}
   .onglets{display:flex;gap:4px;border-bottom:2px solid var(--trait);margin:4px 0 14px;overflow-x:auto}
   .onglet{all:unset;padding:9px 14px;cursor:pointer;font-weight:600;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
   .onglet[aria-selected="true"]{color:var(--accent-texte);border-bottom-color:var(--bordeaux)}
@@ -150,6 +154,7 @@
     <div data-panneau="ecarts" hidden>
       <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % et de 100 m² entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente de plus de 10 % et de 500 m², ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
       <div class="chiffres" id="motifs-ecarts" style="margin:10px 0"></div>
+      <p class="aide" id="filtre-ecarts" hidden></p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
     </div>
 
@@ -350,12 +355,16 @@ function afficher(){
   $("n-parcelles").textContent = lignes.length;
   /* onglet Écarts */
   const aRegarder = lignes.map((r) => ({r, p: parRef.get(r.ref) || {}, m: motifs(r, parRef.get(r.ref) || {})})).filter((x) => x.m.length);
+  ETAT.aRegarder = aRegarder;
   $("t-ecarts").tBodies[0].innerHTML = aRegarder.map(({r, p, m}) => '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td>" + m.map(echap).join(" ; ") + '</td><td class="n">' + nf.format(p.contenance_m2 || 0) + '</td><td class="n">' + (r.surface_calculee_m2 ? nf.format(r.surface_calculee_m2) : "—") + '</td><td class="n">' + (r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—") + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Aucun écart relevé.</td></tr>';
   $("n-ecarts").textContent = aRegarder.length;
   const parMotif = new Map();
   aRegarder.forEach((x) => x.m.forEach((t) => { const k = t.startsWith("sans réponse") ? "sans réponse" : t; parMotif.set(k, (parMotif.get(k) || 0) + 1); }));
-  $("motifs-ecarts").innerHTML = [...parMotif].sort((a, b) => b[1] - a[1]).map(([t, n]) => chiffre(nf.format(n), echap(t))).join("");
+  ETAT.filtreEcart = null;
+  $("motifs-ecarts").innerHTML = [...parMotif].sort((a, b) => b[1] - a[1]).map(([t, n]) => '<button type="button" class="chiffre" aria-pressed="false" data-motif="' + echap(t) + '"><b>' + nf.format(n) + "</b><span>" + echap(t) + "</span></button>").join("");
+  $("motifs-ecarts").querySelectorAll("[data-motif]").forEach((b) => b.addEventListener("click", () => filtrerEcarts(b.dataset.motif)));
+  $("filtre-ecarts").hidden = true;
   /* onglet Synthèse */
   const aoc = new Map(); let totCad = 0, totVigne = 0;
   lignes.forEach((r) => {
@@ -377,6 +386,22 @@ function afficher(){
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
+}
+
+/* tri par catégorie d'écart : ne garder que les parcelles du motif choisi (second clic : tout réafficher) */
+function filtrerEcarts(motif){
+  ETAT.filtreEcart = ETAT.filtreEcart === motif ? null : motif;
+  const f = ETAT.filtreEcart;
+  $("motifs-ecarts").querySelectorAll("[data-motif]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.motif === f)));
+  const lignes = $("t-ecarts").tBodies[0].rows;
+  let vues = 0;
+  (ETAT.aRegarder || []).forEach((x, i) => {
+    const garde = !f || x.m.some((t) => (t.startsWith("sans réponse") ? "sans réponse" : t) === f);
+    if(lignes[i]) lignes[i].hidden = !garde;
+    if(garde) vues++;
+  });
+  $("filtre-ecarts").hidden = !f;
+  $("filtre-ecarts").textContent = f ? vues + " parcelle" + (vues > 1 ? "s" : "") + " : « " + f + " ». Cliquez de nouveau sur la catégorie pour tout réafficher." : "";
 }
 
 /* ---------- export du tableau (tableur) ---------- */
