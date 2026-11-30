@@ -86,14 +86,19 @@ async function appellations(parcelle) {
     let sf = 0;
     try { const x = intersect(featureCollection([parcelle, f])); sf = x ? area(x) : 0; } catch { sf = 0; }
     if (sf < 1) continue;   // aire voisine qui touche seulement la boîte englobante
+    // 30/11/2026 (essai réel, Lascombes) : la couche servie par la Géoplateforme regroupe les appellations d'une même aire
+    // dans UN champ, séparées par des virgules (« Bordeaux,Bordeaux supérieur,…,Margaux,Médoc ») : on les sépare, chacune
+    // reçoit la surface de l'aire. Le champ est cherché parmi les noms possibles, sans supposer lequel est rempli.
     const p = f.properties || {};
-    const app = String(p.app || p.appellation || 'appellation').trim(), denom = String(p.denom || '').trim();
-    const nom = app + (denom && denom !== app ? ' — ' + denom : '');
+    const brutNoms = [p.app, p.appellation, p.appellations, p.denom, p.denomination, p.libelle, p.nom]
+      .map((v) => (v == null ? '' : String(v).trim())).filter((v) => v && !/^appellation$/i.test(v));
+    const noms = [...new Set(brutNoms.join(',').split(/\s*[,;|]\s*/).map((v) => v.trim()).filter(Boolean))];
     const signe = String(p.signe || '').toUpperCase();
-    const e = vues.get(nom) || { appellation: nom + (signe && signe !== 'AOC' ? ' (' + signe + ')' : ''), signe: signe || null,
-      denomination_complementaire: /compl/i.test(String(p.type_denom || '')), id_app: p.id_app || null, surface_m2: 0 };
-    e.surface_m2 = Math.max(e.surface_m2, sf);   // une même appellation en plusieurs morceaux : on garde la plus grande emprise
-    vues.set(nom, e);
+    for (const nom of (noms.length ? noms : ['appellation non nommée'])) {
+      const e = vues.get(nom) || { appellation: nom + (signe && signe !== 'AOC' ? ' (' + signe + ')' : ''), signe: signe || null, surface_m2: 0 };
+      e.surface_m2 = Math.max(e.surface_m2, sf);   // une même appellation en plusieurs morceaux : on garde la plus grande emprise
+      vues.set(nom, e);
+    }
   }
   const liste = [...vues.values()].map((e) => ({ ...e, part: Math.min(1, e.surface_m2 / total) })).sort((a, b) => b.surface_m2 - a.surface_m2);
   const couverte = Math.min(total, Math.max(0, ...liste.map((e) => e.surface_m2)));
