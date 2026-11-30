@@ -148,7 +148,8 @@
     </div>
 
     <div data-panneau="ecarts" hidden>
-      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
+      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente de plus de 10 % ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
+      <div class="chiffres" id="motifs-ecarts" style="margin:10px 0"></div>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
     </div>
 
@@ -169,7 +170,8 @@ const $ = (id) => document.getElementById(id);
 const echap = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const nf = new Intl.NumberFormat("fr-FR"), ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const ETAT = { societe: null, parcelles: [], resultats: new Map(), faites: new Set() };
-const ECART_SEUIL = 0.05;   /* écart signalé au-delà de 5 % entre deux sources de surface */
+const ECART_SEUIL = 0.05;     /* cadastre / parcelle dessinée : écart signalé au-delà de 5 % */
+const ECART_REGISTRE = 0.10;  /* cadastre / vigne au registre : 10 % (arbitrage du 30/11/2026 — le registre dessine la vigne plantée, sans tournières ni chemins) */
 
 function chiffre(valeur, libelle){ return '<div class="chiffre"><b>' + valeur + "</b><span>" + libelle + "</span></div>"; }
 function etat(id, t, erreur){ $(id).textContent = t || ""; $(id).className = "etat" + (erreur ? " erreur" : ""); }
@@ -307,14 +309,14 @@ $("b-analyser-2").addEventListener("click", analyser);
 function motifs(r, p){
   const m = [], cad = p.contenance_m2 || 0;
   if(r.erreur) return ["sans réponse : " + r.erreur];
-  const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
-  if(ecart(cad, r.surface_calculee_m2)) m.push("surface dessinée différente du cadastre");
+  const ecart = (a, b, seuil) => a && b && Math.abs(a - b) / Math.max(a, b) > seuil;
+  if(ecart(cad, r.surface_calculee_m2, ECART_SEUIL)) m.push("surface dessinée différente du cadastre");
   /* 30/11/2026 (essai Lascombes, 215 écarts sur 363) : le registre ne se compare qu'aux parcelles EN NATURE DE VIGNE au cadastre ;
      pour les autres (bois, sols, bâtiments), seule une vigne déclarée sur une parcelle non classée en vigne est à regarder */
   const vg = r.rpg && r.rpg.vigne_m2;
   if(p.vigne){
     if(vg === 0) m.push("aucune vigne déclarée au registre");
-    else if(vg != null && ecart(cad, vg)) m.push("vigne déclarée différente du cadastre");
+    else if(vg != null && ecart(cad, vg, ECART_REGISTRE)) m.push("vigne déclarée différente du cadastre");
   } else if(vg > Math.max(100, 0.15 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
   if(a.erreur) m.push("appellations indisponibles");
@@ -326,7 +328,7 @@ function motifs(r, p){
 function afficher(){
   const lignes = [...ETAT.resultats.values()], parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
   let campagne = null;
-  const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
+  const ecart = (a, b, seuil) => a && b && Math.abs(a - b) / Math.max(a, b) > (seuil || ECART_SEUIL);
   const aocHtml = (r) => r.appellations && r.appellations.liste
     ? (r.appellations.liste.map((a) => '<span class="aoc">' + echap(a.appellation) + " " + Math.round(a.part * 100) + " %</span>").join("") || '<span class="aide">aucune</span>')
     : '<span class="grave">' + echap((r.appellations || {}).erreur || "indisponible") + "</span>";
@@ -338,16 +340,19 @@ function afficher(){
     if(r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
     return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + "</td>"
       + '<td class="n' + (ecart(cad, des) ? " ecart" : "") + '">' + nf.format(des) + "</td>"
-      + '<td class="n' + (vg != null && ecart(cad, vg) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? "—" : nf.format(vg)) + "</td>"
+      + '<td class="n' + (vg != null && ecart(cad, vg, ECART_REGISTRE) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? "—" : nf.format(vg)) + "</td>"
       + "<td>" + aocHtml(r) + '</td><td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
   }).join("");
-  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart de plus de 5 % avec la surface du cadastre. Au survol de la colonne du registre : les autres cultures déclarées.";
+  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart avec la surface du cadastre de plus de 5 % pour la parcelle dessinée, de plus de 10 % pour la vigne déclarée. Au survol de la colonne du registre : les autres cultures déclarées.";
   $("n-parcelles").textContent = lignes.length;
   /* onglet Écarts */
   const aRegarder = lignes.map((r) => ({r, p: parRef.get(r.ref) || {}, m: motifs(r, parRef.get(r.ref) || {})})).filter((x) => x.m.length);
   $("t-ecarts").tBodies[0].innerHTML = aRegarder.map(({r, p, m}) => '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td>" + m.map(echap).join(" ; ") + '</td><td class="n">' + nf.format(p.contenance_m2 || 0) + '</td><td class="n">' + (r.surface_calculee_m2 ? nf.format(r.surface_calculee_m2) : "—") + '</td><td class="n">' + (r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—") + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Aucun écart relevé.</td></tr>';
   $("n-ecarts").textContent = aRegarder.length;
+  const parMotif = new Map();
+  aRegarder.forEach((x) => x.m.forEach((t) => { const k = t.startsWith("sans réponse") ? "sans réponse" : t; parMotif.set(k, (parMotif.get(k) || 0) + 1); }));
+  $("motifs-ecarts").innerHTML = [...parMotif].sort((a, b) => b[1] - a[1]).map(([t, n]) => chiffre(nf.format(n), echap(t))).join("");
   /* onglet Synthèse */
   const aoc = new Map(); let totCad = 0, totVigne = 0;
   lignes.forEach((r) => {
