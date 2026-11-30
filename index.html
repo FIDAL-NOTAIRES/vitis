@@ -147,7 +147,7 @@
     </div>
 
     <div data-panneau="ecarts" hidden>
-      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ou la vigne déclarée au registre, vigne absente du registre, parcelle hors de toute appellation, ou parcelle sans réponse.</p>
+      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
     </div>
 
@@ -262,13 +262,17 @@ function motifs(r, p){
   if(r.erreur) return ["sans réponse : " + r.erreur];
   const ecart = (a, b) => a && b && Math.abs(a - b) / Math.max(a, b) > ECART_SEUIL;
   if(ecart(cad, r.surface_calculee_m2)) m.push("surface dessinée différente du cadastre");
+  /* 30/11/2026 (essai Lascombes, 215 écarts sur 363) : le registre ne se compare qu'aux parcelles EN NATURE DE VIGNE au cadastre ;
+     pour les autres (bois, sols, bâtiments), seule une vigne déclarée sur une parcelle non classée en vigne est à regarder */
   const vg = r.rpg && r.rpg.vigne_m2;
-  if(vg === 0) m.push("aucune vigne déclarée au registre");
-  else if(vg != null && ecart(cad, vg)) m.push("vigne déclarée différente du cadastre");
+  if(p.vigne){
+    if(vg === 0) m.push("aucune vigne déclarée au registre");
+    else if(vg != null && ecart(cad, vg)) m.push("vigne déclarée différente du cadastre");
+  } else if(vg > Math.max(100, 0.2 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
   if(a.erreur) m.push("appellations indisponibles");
-  else if(a.liste && !a.liste.length) m.push("hors de toute appellation");
-  else if(a.hors_appellation_m2 > Math.max(10, 0.05 * (r.surface_calculee_m2 || 0))) m.push("en partie hors appellation");
+  else if(p.vigne && a.liste && !a.liste.length) m.push("vigne hors de toute appellation");
+  else if(p.vigne && a.hors_appellation_m2 > Math.max(10, 0.05 * (r.surface_calculee_m2 || 0))) m.push("vigne en partie hors appellation");
   return m;
 }
 
