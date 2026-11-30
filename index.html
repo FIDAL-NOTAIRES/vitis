@@ -841,7 +841,7 @@ async function groupe(){
    Société auditée, chaîne de contrôle apparente et sociétés dirigées (20 au plus), deux à la fois.
    Les statuts sont repérés dans la nature de l'acte (« Statuts », « Statuts mis à jour », « Statuts constitutifs »…). */
 const dateFrRne = (d) => d ? d.slice(8, 10) + "/" + d.slice(5, 7) + "/" + d.slice(0, 4) : "—";
-const estStatuts = (a) => a.natures.some((n) => /statuts/i.test(n));
+const estStatuts = (a) => a.natures.concat(a.libelle || []).some((n) => /statuts/i.test(n));   /* 01/12 : les dépôts récents n'ont qu'un libellé (« Copie des statuts mis à jour ») */
 async function rne(){
   const G = ETAT.groupe, vus = new Set(), liste = [];
   const ajouter = (siren, denomination, role) => { if(siren && !vus.has(siren)){ vus.add(siren); liste.push({siren, denomination, role}); } };
