@@ -7,7 +7,10 @@
 <!-- VITIS — page réorganisée le 30/11/2026 à la demande de JFD (« on s'y perd ») : fil d'étapes ① Société ② Parcelles
      ③ Analyse, une seule étape affichée à la fois, résultats en quatre onglets (Synthèse, Parcelles, Écarts, Pièces à
      réclamer), barre fixe en haut avec la société choisie et le bouton d'analyse. Fond inchangé : premier envoi du 30/11
-     (REDPAR, appellations INAO par la Géoplateforme, registre parcellaire graphique). Couleur d'accent : bordeaux n° 1. -->
+     (REDPAR, appellations INAO par la Géoplateforme, registre parcellaire graphique). Couleur d'accent : bordeaux n° 1.
+     Envoi 3 (30/11/2026, premier rang des priorités classées par JFD) : onglet « Supposées louées » (croisement propriété /
+     registre parcellaire, api/fermages.js) et onglet « Plan » (fond cadastral et photographies aériennes de l'IGN, parcelles
+     détenues, vignes déclarées, parcelles supposées louées ; impression du plan). -->
 <style>
   :root{--bordeaux:#5E1224;--bordeaux-clair:#F4E8EB;--nuit:#0F2238;--carmin:#A01040;--orange:#B8650F;--vert:#2E7D4F;
     --fond:#F7F5F4;--papier:#fff;--trait:#E2DADC;--gris:#6B6266;--texte:#1E1418;--accent-texte:#5E1224;
@@ -83,6 +86,25 @@
   ul.pieces li{margin-bottom:6px}
   .barre{height:6px;background:var(--trait);border-radius:3px;overflow:hidden;margin-top:8px}
   .barre i{display:block;height:100%;background:var(--bordeaux);width:0}
+  /* envoi 3 : plan */
+  .carte{height:560px;border:1px solid var(--trait);border-radius:10px;overflow:hidden;background:var(--bordeaux-clair)}
+  .legende{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px}
+  .legende span{display:inline-flex;align-items:center;gap:6px}
+  .legende i{display:inline-block;width:18px;height:12px;border-radius:2px;border:2px solid}
+  select{padding:9px 10px;border:1px solid var(--trait);border-radius:10px;background:var(--papier);color:inherit;font:inherit}
+  .titre-impression{display:none}
+  @media (max-width:760px){.carte{height:420px}}
+  @media print{
+    body.impression-plan header,body.impression-plan .tete,body.impression-plan #v1,body.impression-plan #v2,
+    body.impression-plan .onglets,body.impression-plan #etat-analyse,body.impression-plan [data-panneau]:not([data-panneau="plan"]),
+    body.impression-plan .pas-imprime{display:none !important}
+    body.impression-plan{background:#fff;color:#000}
+    body.impression-plan main{max-width:none;padding:0}
+    body.impression-plan section{border:0;padding:0}
+    body.impression-plan .titre-impression{display:block;font:600 16px Georgia,serif;margin:0 0 6px}
+    body.impression-plan .carte{height:170mm;border:1px solid #999}
+    @page{size:A4 landscape;margin:10mm}
+  }
   [hidden]{display:none !important}
 </style>
 </head>
@@ -132,6 +154,8 @@
       <button class="onglet" role="tab" data-onglet="parcelles" aria-selected="false">Parcelles<span class="pastille" id="n-parcelles">0</span></button>
       <button class="onglet" role="tab" data-onglet="ecarts" aria-selected="false">Écarts<span class="pastille" id="n-ecarts">0</span></button>
       <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
+      <button class="onglet" role="tab" data-onglet="louees" aria-selected="false">Supposées louées<span class="pastille" id="n-louees">0</span></button>
+      <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
     </div>
 
@@ -163,6 +187,32 @@
       <div class="etat" id="etat-protections" aria-live="polite"></div>
       <div class="defile"><table id="t-protections" style="min-width:620px"><thead><tr><th>Protection</th><th>Nom</th><th class="n">Parcelles</th><th class="n">Surface touchée (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-protections"></p>
+    </div>
+
+    <div data-panneau="louees" hidden>
+      <div class="explication">Pourquoi ce relevé : le registre parcellaire graphique est anonyme, mais une vigne déclarée d’un seul tenant l’est par un seul exploitant. Quand elle couvre à la fois des parcelles de la société et des parcelles qui ne sont pas à son nom, ces dernières sont exploitées par le même exploitant. Si la société exploite elle-même ses vignes, elles sont probablement prises à bail ou mises à disposition. Fait relevé, sans conclusion : les baux sont réclamés pour ces parcelles précises.</div>
+      <div class="etat" id="etat-louees" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-louees" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-louees">Ne ressortent que les vignes déclarées situées en partie sur les parcelles analysées. Une vigne louée séparée des parcelles de la société n’apparaît pas ici : le relevé du casier viticole la fera apparaître.</p>
+    </div>
+
+    <div data-panneau="plan" hidden>
+      <p class="titre-impression" id="titre-impression"></p>
+      <div class="ligne pas-imprime" style="margin-bottom:10px">
+        <label for="plan-commune" class="petit">Commune</label><select id="plan-commune"></select>
+        <span style="flex:1"></span>
+        <button type="button" class="b second" id="b-imprimer">Imprimer le plan</button>
+      </div>
+      <div class="carte" id="carte"></div>
+      <div class="legende">
+        <span><i style="background:rgba(94,18,36,.38);border-color:#5E1224"></i>Parcelle détenue, en vigne</span>
+        <span><i style="background:rgba(107,98,102,.18);border-color:#6B6266"></i>Parcelle détenue, autre nature</span>
+        <span><i style="background:transparent;border-color:#B8650F"></i>Parcelle à regarder (onglet Écarts)</span>
+        <span><i style="background:transparent;border-color:#2E7D4F;border-style:dashed"></i>Vigne déclarée au registre</span>
+        <span><i style="background:rgba(31,95,158,.3);border-color:#1F5F9E"></i>Supposée louée</span>
+      </div>
+      <p class="aide">Fonds : plan cadastral (PCI vecteur) et photographies aériennes de l’IGN, par la Géoplateforme. Seules les parcelles analysées sont dessinées. Ce plan est un document de travail : l’extrait officiel du plan cadastral se commande sur <a href="https://www.cadastre.gouv.fr" target="_blank" rel="noopener">cadastre.gouv.fr</a>.</p>
     </div>
 
     <div data-panneau="pieces" hidden>
@@ -201,6 +251,7 @@ document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", (
 function onglet(nom){
   document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
   document.querySelectorAll("[data-panneau]").forEach((p) => { p.hidden = p.dataset.panneau !== nom; });
+  if(nom === "plan") ouvrirPlan();
 }
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
@@ -238,7 +289,7 @@ async function choisir(soc){
     $("chiffres-parcelles").innerHTML = chiffre(nf.format(d.total), "parcelles détenues") + chiffre(ha(d.contenance_m2) + " ha", "surface cadastrale")
       + chiffre(nf.format(d.vignes), "parcelles en nature de vigne") + chiffre(ha(d.contenance_vigne_m2) + " ha", "surface en vigne au cadastre");
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
-      + " Le fichier ne connaît que la propriété : les vignes exploitées en fermage seront repérées par le croisement avec le registre parcellaire graphique (prochain envoi).";
+      + " Le fichier ne connaît que la propriété : les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées »).";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = d.vignes > 0;
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
@@ -252,6 +303,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = [];
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
@@ -268,7 +320,9 @@ async function analyser(){
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); afficher(); allerA(3);
+  ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await protections();
+  await fermages();
 }
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
@@ -312,6 +366,122 @@ function afficherProtections(){
 }
 $("b-analyser").addEventListener("click", analyser);
 $("b-analyser-2").addEventListener("click", analyser);
+
+/* ---------- envoi 3 (30/11/2026) : croisement propriété / registre parcellaire — parcelles supposées louées ---------- */
+async function fermages(){
+  const vues = new Map();
+  ETAT.resultats.forEach((r) => ((r.rpg || {}).vignes_declarees || []).forEach((v) => {
+    const k = v.id || JSON.stringify(v.geometrie.coordinates).slice(0, 80);
+    if(!vues.has(k)) vues.set(k, v);
+  }));
+  ETAT.vignesDeclarees = [...vues.values()]; ETAT.louees = []; ETAT.loueesErreurs = 0;
+  $("n-louees").textContent = "…";
+  $("t-louees").tBodies[0].innerHTML = '<tr><td colspan="5" class="aide">Croisement en cours…</td></tr>';
+  if(!ETAT.vignesDeclarees.length){ etat("etat-louees", "Aucune vigne déclarée au registre sur les parcelles analysées : croisement sans objet."); afficherFermages(); return; }
+  const detenues = ETAT.parcelles.map((p) => p.ref), parRef = new Map();
+  for(let i = 0; i < ETAT.vignesDeclarees.length; i += 40){
+    etat("etat-louees", "Croisement avec le cadastre : " + i + " / " + ETAT.vignesDeclarees.length + " vignes déclarées…");
+    const lot = ETAT.vignesDeclarees.slice(i, i + 40);
+    try{
+      const r = await fetch("/api/fermages", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({vignes: lot, detenues})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      d.resultats.forEach((x) => {
+        if(x.erreur){ ETAT.loueesErreurs++; return; }
+        (x.hors_detention || []).forEach((h) => {
+          const e = parRef.get(h.ref) || {ref: h.ref, commune: h.commune, contenance_m2: h.contenance_m2, recouvre_m2: 0, avec: new Set(), geometrie: h.geometrie};
+          e.recouvre_m2 += h.recouvre_m2; x.detenues_touchees.forEach((t) => e.avec.add(t)); parRef.set(h.ref, e);
+        });
+      });
+    }catch(x){ ETAT.loueesErreurs += lot.length; }
+  }
+  ETAT.louees = [...parRef.values()].map((e) => ({...e, recouvre_m2: Math.min(e.recouvre_m2, e.contenance_m2 || e.recouvre_m2), avec: [...e.avec].sort()})).sort((a, b) => a.ref.localeCompare(b.ref));
+  etat("etat-louees", ETAT.loueesErreurs ? ETAT.loueesErreurs + " vigne" + (ETAT.loueesErreurs > 1 ? "s" : "") + " déclarée" + (ETAT.loueesErreurs > 1 ? "s" : "") + " sans réponse du cadastre : relancer l’analyse pour les reprendre." : "", ETAT.loueesErreurs > 0);
+  afficherFermages();
+}
+function afficherFermages(){
+  const l = ETAT.louees || [], tot = l.reduce((n, x) => n + x.recouvre_m2, 0);
+  $("t-louees").tBodies[0].innerHTML = l.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + nf.format(x.contenance_m2 || 0) + '</td><td class="n">' + nf.format(x.recouvre_m2) + '</td><td class="ref" style="white-space:normal">' + x.avec.map(echap).join(", ") + "</td></tr>").join("")
+    || '<tr><td colspan="5" class="aide">Aucune parcelle non détenue sous une vigne déclarée d’un seul tenant avec les parcelles de la société.</td></tr>';
+  $("chiffres-louees").innerHTML = chiffre(nf.format(l.length), "parcelles supposées louées") + chiffre(ha(tot) + " ha", "vigne déclarée sur ces parcelles") + chiffre(nf.format((ETAT.vignesDeclarees || []).length), "vignes déclarées examinées");
+  $("n-louees").textContent = l.length;
+  const vieux = $("chiffre-louees"); if(vieux) vieux.remove();
+  $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-louees"><b>' + nf.format(l.length) + "</b><span>parcelles supposées louées (" + ha(tot) + " ha)</span></div>");
+  piecesAReclamer();
+  if(ETAT.carte) dessinerPlan();
+}
+
+/* ---------- envoi 3 (30/11/2026) : le plan — fonds IGN (Géoplateforme, sans clé), Leaflet chargé à la première ouverture ---------- */
+function chargerLeaflet(){
+  if(window.L) return Promise.resolve();
+  if(ETAT.leaflet) return ETAT.leaflet;
+  ETAT.leaflet = new Promise((ok, ko) => {
+    const css = document.createElement("link"); css.rel = "stylesheet"; css.href = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"; document.head.appendChild(css);
+    const js = document.createElement("script"); js.src = "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js";
+    js.onload = () => ok(); js.onerror = () => { ETAT.leaflet = null; ko(new Error("bibliothèque de carte non chargée")); }; document.head.appendChild(js);
+  });
+  return ETAT.leaflet;
+}
+const tuileIGN = (couche, style, format) => "https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=" + couche + "&STYLE=" + encodeURIComponent(style) + "&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}&FORMAT=" + format;
+async function ouvrirPlan(){
+  try{ await chargerLeaflet(); }catch(x){ $("carte").innerHTML = '<p class="etat erreur" style="padding:12px">Plan indisponible : ' + echap(x.message) + "</p>"; return; }
+  if(!ETAT.carte){
+    const attr = '<a href="https://geoservices.ign.fr" target="_blank" rel="noopener">IGN</a>';
+    const plan = L.tileLayer(tuileIGN("GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2", "normal", "image/png"), {maxZoom: 20, maxNativeZoom: 18, attribution: attr});
+    const photo = L.tileLayer(tuileIGN("ORTHOIMAGERY.ORTHOPHOTOS", "normal", "image/jpeg"), {maxZoom: 20, maxNativeZoom: 19, attribution: attr});
+    const cadastre = L.tileLayer(tuileIGN("CADASTRALPARCELS.PARCELLAIRE_EXPRESS", "PCI vecteur", "image/png"), {maxZoom: 20, maxNativeZoom: 19, attribution: attr + " — cadastre"});
+    ETAT.carte = L.map("carte", {layers: [photo, cadastre], zoomSnap: 0.5});
+    L.control.layers({"Photographies aériennes": photo, "Plan IGN": plan}, {"Plan cadastral": cadastre}, {collapsed: false}).addTo(ETAT.carte);
+    L.control.scale({imperial: false}).addTo(ETAT.carte);
+    ETAT.calque = L.featureGroup().addTo(ETAT.carte);
+  }
+  dessinerPlan();
+  setTimeout(() => ETAT.carte && ETAT.carte.invalidateSize(), 60);
+}
+function dessinerPlan(){
+  if(!ETAT.carte) return;
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), aRegarder = new Set((ETAT.aRegarder || []).map((x) => x.r.ref));
+  const calque = ETAT.calque; calque.clearLayers();
+  const ajout = (geom, style, html) => { const c = L.geoJSON({type: "Feature", properties: {}, geometry: geom}, {style}); if(html) c.bindPopup(html); c.addTo(calque); return c; };
+  (ETAT.vignesDeclarees || []).forEach((v) => ajout(v.geometrie, {color: "#2E7D4F", weight: 2, dashArray: "5 4", fill: false},
+    "<b>Vigne déclarée au registre</b><br>Campagne " + echap(v.campagne) + (v.code ? ", culture " + echap(v.code) : "")));
+  (ETAT.louees || []).forEach((x) => ajout(x.geometrie, {color: "#1F5F9E", weight: 2, fillColor: "#1F5F9E", fillOpacity: .3},
+    '<b class="ref">' + echap(x.ref) + "</b> — supposée louée<br>" + echap(x.commune) + "<br>Vigne déclarée dessus : " + nf.format(x.recouvre_m2) + " m²<br>D’un seul tenant avec : " + x.avec.map(echap).join(", ")));
+  const communes = new Map();
+  ETAT.resultats.forEach((r) => {
+    if(!r.geometrie) return;
+    const p = parRef.get(r.ref) || {}, regarder = aRegarder.has(r.ref);
+    const style = p.vigne ? {color: regarder ? "#B8650F" : "#5E1224", weight: regarder ? 3 : 1.5, fillColor: "#5E1224", fillOpacity: .38}
+                          : {color: regarder ? "#B8650F" : "#6B6266", weight: regarder ? 3 : 1, fillColor: "#6B6266", fillOpacity: .18};
+    const aoc = ((r.appellations || {}).liste || []).map((a) => echap(a.appellation) + " " + Math.round(a.part * 100) + " %").join(", ");
+    const m = regarder ? (ETAT.aRegarder.find((x) => x.r.ref === r.ref) || {m: []}).m : [];
+    const c = ajout(r.geometrie, style, '<b class="ref">' + echap(r.ref) + "</b><br>" + echap(p.commune || "") + "<br>Cadastre : " + nf.format(p.contenance_m2 || 0) + " m²"
+      + (r.rpg && r.rpg.vigne_m2 != null ? "<br>Vigne au registre : " + nf.format(r.rpg.vigne_m2) + " m²" : "") + (aoc ? "<br>" + aoc : "")
+      + (m.length ? '<br><span class="ecart">' + m.map(echap).join(" ; ") + "</span>" : ""));
+    const k = r.ref.slice(0, 5), e = communes.get(k) || {nom: p.commune || k, b: L.latLngBounds([])};
+    e.b.extend(c.getBounds()); communes.set(k, e);
+  });
+  ETAT.communesPlan = communes;
+  const sel = $("plan-commune"), avant = sel.value;
+  sel.innerHTML = '<option value="">Toutes les communes (' + communes.size + ")</option>" + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, e]) => '<option value="' + k + '">' + echap(e.nom) + "</option>").join("");
+  if(avant && communes.has(avant)) sel.value = avant;
+  cadrer();
+}
+function cadrer(){
+  const k = $("plan-commune").value, e = k && ETAT.communesPlan && ETAT.communesPlan.get(k);
+  const b = e ? e.b : ETAT.calque.getBounds();
+  if(b && b.isValid()) ETAT.carte.fitBounds(b, {padding: [20, 20], maxZoom: 18});
+  else ETAT.carte.setView([46.6, 2.4], 6);
+}
+$("plan-commune").addEventListener("change", cadrer);
+$("b-imprimer").addEventListener("click", () => {
+  if(!ETAT.carte) return;
+  const k = $("plan-commune").value, e = k && ETAT.communesPlan.get(k);
+  $("titre-impression").textContent = "VITIS — " + (ETAT.societe ? ETAT.societe.denomination + " (SIREN " + ETAT.societe.siren + ")" : "") + (e ? " — " + e.nom : "") + " — plan de travail du " + new Date().toLocaleDateString("fr-FR");
+  document.body.classList.add("impression-plan");
+  ETAT.carte.invalidateSize(); cadrer();
+  setTimeout(() => window.print(), 700);   /* le temps que les tuiles se chargent à la taille de la page */
+});
+window.addEventListener("afterprint", () => { document.body.classList.remove("impression-plan"); if(ETAT.carte){ ETAT.carte.invalidateSize(); cadrer(); } });
 
 /* motifs d'écart d'une parcelle */
 function motifs(r, p){
@@ -380,9 +550,16 @@ function afficher(){
   /* onglet Pièces à réclamer : le casier d'office (13/11), plus ce que les écarts appellent */
   const nbEcartsSurface = aRegarder.filter((x) => x.m.some((t) => /différente|aucune vigne/.test(t))).length;
   const multi = lignes.filter((r) => ((r.appellations || {}).liste || []).length > 1).length;
+  ETAT.piecesBase = {multi, nbEcartsSurface};
+  piecesAReclamer();
+}
+function piecesAReclamer(){
+  const {multi, nbEcartsSurface} = ETAT.piecesBase || {multi: 0, nbEcartsSurface: 0};
   const pieces = ["Relevé du casier viticole informatisé de l’exploitation (douanes) : ventilation par appellation, cépages, âge des vignes, densités" + (multi ? " — indispensable pour les " + multi + " parcelles relevant de plusieurs appellations" : "") + "."];
   if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
-  pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
+  const louees = ETAT.louees || [];
+  if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
+  else pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
@@ -415,7 +592,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan };
 </script>
 </body>
 </html>
