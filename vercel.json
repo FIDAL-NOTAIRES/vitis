@@ -18,6 +18,9 @@
     },
     "api/fermages.js": {
       "maxDuration": 60
+    },
+    "api/groupe.js": {
+      "maxDuration": 60
     }
   }
 }
