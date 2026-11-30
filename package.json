@@ -1,0 +1,15 @@
+{
+  "name": "vitis",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VITIS — audit du patrimoine viticole d'une société. Premier envoi : société, parcelles, appellations, surfaces.",
+  "engines": {
+    "node": "22.x"
+  },
+  "dependencies": {
+    "@turf/area": "^7.2.0",
+    "@turf/helpers": "^7.2.0",
+    "@turf/intersect": "^7.2.0"
+  }
+}
