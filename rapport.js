@@ -1,7 +1,7 @@
 /* VITIS — rapport d'audit Word (envoi 4, 30/11/2026). Arbitrages : 13/11 « rapport d'audit Word sur la trame FIDAL, sur le
    modèle de MARTEAU, couleur d'accent BORDEAUX à la place du bleu » ; 16/11 « synthèse chiffrée d'une page en tête » ;
    30/11 rapport Word classé en premier rang, bordeaux n° 1 (#5E1224). Faits relevés seulement, sans conclusion (SAFER,
-   marques, supposées louées). Envoi 5 : section valorisation (barème des vignes 2025). Construit dans le navigateur avec la bibliothèque docx 8.5.0, à partir de l'état de la page.
+   marques, supposées louées). Envoi 7 : plans de cadastre par commune. Envoi 5 : section valorisation (barème des vignes 2025). Construit dans le navigateur avec la bibliothèque docx 8.5.0, à partir de l'état de la page.
    Exposé : window.VITIS_RAPPORT(ETAT, docx) → Document. */
 (function (racine) {
   const BORDEAUX = "5E1224", BORDEAUX_CLAIR = "F4E8EB", GRIS = "6B6266", ORANGE = "B8650F", POLICE = "Arial";
@@ -9,9 +9,73 @@
   const ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const auj = () => new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-  function construire(ETAT, d) {
+  /* ---------- envoi 7 (30/11/2026) : plans de cadastre dans le rapport, une page par commune ----------
+     Dessin vectoriel des parcelles (sans fond de carte, donc sans dépendre d'un serveur de tuiles) :
+     détenues en vigne (bordeaux), autres (gris), à regarder (contour orange), supposées louées (bleu),
+     vignes déclarées au registre (pointillé vert), numéro de parcelle, échelle et nord. */
+  const L_IMG = 1700, H_IMG = 1150;
+  function anneaux(g) {
+    if (!g) return [];
+    if (g.type === "Polygon") return g.coordinates;
+    if (g.type === "MultiPolygon") return g.coordinates.flat();
+    return [];
+  }
+  function etiquette(ref) {
+    const sect = ref.slice(8, ref.length - 4).replace(/^0+/, ""), num = parseInt(ref.slice(-4), 10);
+    return (sect || "") + (isNaN(num) ? "" : num);
+  }
+  function dessinerCommune(cle, ETAT, outils) {
+    const parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
+    const aRegarder = new Set((ETAT.aRegarder || []).map((x) => x.r.ref));
+    const parcelles = [...(ETAT.resultats || new Map()).values()].filter((r) => r.geometrie && r.ref.slice(0, 5) === cle);
+    const louees = (ETAT.louees || []).filter((x) => x.geometrie && x.ref.slice(0, 5) === cle);
+    if (!parcelles.length) return null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    parcelles.concat(louees).forEach((r) => anneaux(r.geometrie).forEach((a) => a.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); })));
+    const lat = (y0 + y1) / 2, kx = Math.cos(lat * Math.PI / 180);
+    const marge = 60, bas = 70, larg = (x1 - x0) * kx || 1e-6, haut = (y1 - y0) || 1e-6;
+    const ech = Math.min((L_IMG - 2 * marge) / larg, (H_IMG - marge - bas) / haut);
+    const ox = (L_IMG - larg * ech) / 2, oy = marge + ((H_IMG - marge - bas) - haut * ech) / 2;
+    const P = ([x, y]) => [ox + (x - x0) * kx * ech, oy + (y1 - y) * ech];
+    const cv = outils.canevas(L_IMG, H_IMG), c = cv.getContext("2d");
+    c.fillStyle = "#FFFFFF"; c.fillRect(0, 0, L_IMG, H_IMG);
+    const trace = (g) => { c.beginPath(); anneaux(g).forEach((a) => a.forEach((pt, i) => { const [u, v] = P(pt); if (i) c.lineTo(u, v); else c.moveTo(u, v); }) || c.closePath()); };
+    const peindre = (g, fond, trait, ep, tirets) => { trace(g); if (fond) { c.fillStyle = fond; c.fill("evenodd"); } c.setLineDash(tirets || []); c.strokeStyle = trait; c.lineWidth = ep; c.stroke(); c.setLineDash([]); };
+    louees.forEach((x) => peindre(x.geometrie, "rgba(31,95,158,0.30)", "#1F5F9E", 1.5));
+    parcelles.forEach((r) => { const v = (parRef.get(r.ref) || {}).vigne;
+      peindre(r.geometrie, v ? "rgba(94,18,36,0.38)" : "rgba(107,98,102,0.18)", v ? "#5E1224" : "#6B6266", 1.2); });
+    (ETAT.vignesDeclarees || []).forEach((v) => { const a = anneaux(v.geometrie); if (!a.length) return;
+      const [u, w] = P(a[0][0]); if (u < -500 || u > L_IMG + 500 || w < -500 || w > H_IMG + 500) return;
+      peindre(v.geometrie, null, "#1E9E4F", 2.2, [9, 6]); });
+    parcelles.filter((r) => aRegarder.has(r.ref)).forEach((r) => peindre(r.geometrie, null, "#B8650F", 3.2));
+    /* numéros : au centre de la boîte du plus grand anneau, si la parcelle est assez grande à l'échelle */
+    c.font = "bold 22px Arial, Helvetica, sans-serif"; c.textAlign = "center"; c.textBaseline = "middle";
+    parcelles.concat(louees).forEach((r) => {
+      const a = anneaux(r.geometrie)[0]; if (!a) return;
+      let ux0 = Infinity, uy0 = Infinity, ux1 = -Infinity, uy1 = -Infinity;
+      a.forEach((pt) => { const [u, v] = P(pt); ux0 = Math.min(ux0, u); ux1 = Math.max(ux1, u); uy0 = Math.min(uy0, v); uy1 = Math.max(uy1, v); });
+      if (ux1 - ux0 < 46 || uy1 - uy0 < 22) return;
+      const t = etiquette(r.ref), u = (ux0 + ux1) / 2, v = (uy0 + uy1) / 2;
+      c.lineWidth = 5; c.strokeStyle = "rgba(255,255,255,0.9)"; c.strokeText(t, u, v); c.fillStyle = "#1E1418"; c.fillText(t, u, v);
+    });
+    /* échelle : une longueur ronde d'environ un cinquième de la largeur */
+    const mParPx = 111320 / ech, cible = (L_IMG / 5) * mParPx, pas = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000];
+    const m = pas.reduce((b, x) => (Math.abs(x - cible) < Math.abs(b - cible) ? x : b), pas[0]), px = m / mParPx;
+    c.fillStyle = "#1E1418"; c.fillRect(marge, H_IMG - 42, px, 9); c.font = "22px Arial, Helvetica, sans-serif"; c.textAlign = "left";
+    c.fillText(m >= 1000 ? m / 1000 + " km" : m + " m", marge + px + 12, H_IMG - 36);
+    c.textAlign = "center"; c.font = "bold 28px Arial, Helvetica, sans-serif"; c.fillText("N", L_IMG - marge, H_IMG - 62);
+    c.beginPath(); c.moveTo(L_IMG - marge, H_IMG - 52); c.lineTo(L_IMG - marge - 10, H_IMG - 22); c.lineTo(L_IMG - marge + 10, H_IMG - 22); c.closePath(); c.fill();
+    return { png: outils.versPng(cv), nb: parcelles.length, nbLouees: louees.length };
+  }
+  const OUTILS_NAVIGATEUR = {
+    canevas: (l, h) => { const cv = document.createElement("canvas"); cv.width = l; cv.height = h; return cv; },
+    versPng: (cv) => { const b = atob(cv.toDataURL("image/png").split(",")[1]), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; },
+  };
+
+  function construire(ETAT, d, outils) {
+    outils = outils || (typeof document !== "undefined" ? OUTILS_NAVIGATEUR : null);
     const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType,
-            Header, Footer, PageNumber, PageBreak, HeadingLevel } = d;
+            Header, Footer, PageNumber, PageBreak, HeadingLevel, ImageRun } = d;
     const t = (texte, o = {}) => new TextRun({ text: String(texte == null ? "" : texte), font: POLICE, size: o.size || 20, bold: o.bold, italics: o.italics, color: o.color });
     const p = (texte, o = {}) => new Paragraph({ children: Array.isArray(texte) ? texte : [t(texte, o)], spacing: { after: o.after == null ? 120 : o.after, before: o.before || 0 }, alignment: o.align });
     const titre = (texte) => new Paragraph({ children: [t(texte, { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 140 },
@@ -152,6 +216,22 @@
         V.evaluees.map((x) => [x.ref, x.commune, x.libelle, nf.format(x.base), nf.format(x.mini) + " à " + nf.format(x.maxi), nf.format(x.bas), nf.format(x.haut)]), [3, 4, 5, 6], [15, 13, 24, 10, 12, 13, 13]));
     }
 
+    /* annexe : plans de cadastre, une page par commune (envoi 7) */
+    if (outils && ImageRun) {
+      const communes = new Map();
+      lignes.forEach((r) => { if (!r.geometrie) return; const k = r.ref.slice(0, 5); if (!communes.has(k)) communes.set(k, (parRef.get(r.ref) || {}).commune || k); });
+      [...communes].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).forEach(([k, nomCommune]) => {
+        let img = null; try { img = dessinerCommune(k, ETAT, outils); } catch (e) { img = null; }
+        if (!img) return;
+        corps.push(new Paragraph({ children: [new PageBreak()] }));
+        corps.push(titre("Plan — " + nomCommune));
+        corps.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: img.png, transformation: { width: 640, height: Math.round(640 * H_IMG / L_IMG) } })] }));
+        corps.push(p([t("■ ", { color: BORDEAUX }), t("parcelle détenue en vigne   "), t("■ ", { color: "A9A3A5" }), t("autre parcelle détenue   "), t("□ ", { color: ORANGE, bold: true }), t("parcelle à regarder   "),
+          t("■ ", { color: "1F5F9E" }), t("supposée louée   "), t("┅ ", { color: "1E9E4F", bold: true }), t("vigne déclarée au registre")], { before: 120 }));
+        corps.push(p(nf.format(img.nb) + " parcelle(s) analysée(s)" + (img.nbLouees ? ", " + nf.format(img.nbLouees) + " supposée(s) louée(s)" : "") + ". Dessin établi à partir de la géométrie cadastrale (API Carto de l’IGN), sans valeur d’extrait officiel : le plan cadastral officiel se commande sur cadastre.gouv.fr.", { size: 17, italics: true, color: GRIS }));
+      });
+    }
+
     /* annexe : toutes les parcelles analysées */
     corps.push(new Paragraph({ children: [new PageBreak()] }));
     corps.push(titre("Annexe — parcelles analysées"));
@@ -170,4 +250,5 @@
       sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }] });
   }
   racine.VITIS_RAPPORT = construire;
+  racine.VITIS_PLAN_COMMUNE = dessinerCommune;
 })(typeof window !== "undefined" ? window : globalThis);
