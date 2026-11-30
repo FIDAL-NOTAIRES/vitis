@@ -162,6 +162,7 @@
       <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
       <button class="onglet" role="tab" data-onglet="louees" aria-selected="false">Supposées louées<span class="pastille" id="n-louees">0</span></button>
       <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
+      <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
     </div>
 
@@ -211,6 +212,16 @@
       <div class="chiffres" id="chiffres-louees" style="margin:10px 0"></div>
       <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-louees">Ne ressortent que les vignes déclarées situées en partie sur les parcelles analysées. Une vigne louée séparée des parcelles de la société n’apparaît pas ici : le relevé du casier viticole la fera apparaître.</p>
+    </div>
+
+    <div data-panneau="groupe" hidden>
+      <div class="explication">Organigramme reconstitué à partir de l’annuaire officiel des entreprises : on remonte de dirigeant personne morale en dirigeant personne morale (président de SAS, gérant…), puis on relève les sociétés que dirigent les sociétés de cette chaîne. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital. Le registre des bénéficiaires effectifs est d’accès restreint : il se réclame, avec les statuts et le registre des mouvements de titres.</div>
+      <div class="etat" id="etat-groupe" aria-live="polite"></div>
+      <h3>Remontée vers la société mère</h3>
+      <div class="defile"><table id="t-chaine" style="min-width:620px"><thead><tr><th>Niveau</th><th>Société</th><th>SIREN</th><th>Lien avec le niveau inférieur</th><th>Siège</th></tr></thead><tbody></tbody></table></div>
+      <h3>Sociétés dirigées par les sociétés de la chaîne</h3>
+      <div class="defile"><table id="t-filiales" style="min-width:620px"><thead><tr><th>Société</th><th>SIREN</th><th>Dirigée par</th><th>Siège</th><th>Activité</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-groupe">Activité 01.21Z : culture de la vigne ; 11.02A : fabrication de vins effervescents ; 11.02B : vinification. Les sociétés viticoles du groupe sont à auditer à leur tour (marques, parcelles).</p>
     </div>
 
     <div data-panneau="plan" hidden>
@@ -319,7 +330,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null;
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.groupe = null;
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -341,6 +352,7 @@ async function analyser(){
   await protections();
   await fermages();
   await valoriser();
+  await groupe();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
@@ -579,6 +591,7 @@ function piecesAReclamer(){
   const louees = ETAT.louees || [];
   if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
   else pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
+  pieces.push("Statuts à jour, registre des mouvements de titres et extrait du registre des bénéficiaires effectifs" + (ETAT.groupe && ETAT.groupe.chaine.length > 1 ? " de la société et des sociétés de la chaîne de contrôle apparente (" + ETAT.groupe.chaine.slice(1).map((m) => m.denomination).join(", ") + ")" : "") + " ; organigramme juridique du groupe.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
@@ -677,13 +690,36 @@ async function valoriser(){
   $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-valeur"><b>' + nf.format(Math.round(bas / 1e5) / 10) + " à " + nf.format(Math.round(haut / 1e5) / 10) + " M€</b><span>valeur indicative au barème (vignes)</span></div>");
 }
 
+/* ---------- envoi 6 (30/11/2026) : remontée vers la société mère et organigramme reconstitué ---------- */
+const VITICOLE = /^(01\.21|11\.02)/;
+async function groupe(){
+  etat("etat-groupe", "Recherche du groupe dans l’annuaire des entreprises…");
+  try{
+    const r = await fetch("/api/groupe?siren=" + encodeURIComponent(ETAT.societe.siren));
+    const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    ETAT.groupe = d;
+  }catch(x){ etat("etat-groupe", "Groupe indisponible : " + (x.message || x), true); $("n-groupe").textContent = "!"; return; }
+  const d = ETAT.groupe, lien = (s) => '<a href="https://annuaire-entreprises.data.gouv.fr/entreprise/' + s + '" target="_blank" rel="noopener" class="ref">' + s + "</a>";
+  const viti = (ape) => ape && VITICOLE.test(ape) ? ' <span class="ecart">viticole</span>' : "";
+  $("t-chaine").tBodies[0].innerHTML = d.chaine.map((m) => '<tr><td class="n">' + m.niveau + "</td><td>" + echap(m.denomination) + (m.niveau ? "" : " <b>(société auditée)</b>") + (m.active === false ? ' <span class="ecart">fermée</span>' : "") + viti(m.ape)
+    + "</td><td>" + lien(m.siren) + "</td><td>" + echap(m.qualite_envers_le_niveau_inferieur || "—") + ((m.autres_dirigeants_morales || []).length ? '<br><span class="aide">autres dirigeants personnes morales : ' + m.autres_dirigeants_morales.map((o) => echap(o.denomination || o.siren)).join(", ") + "</span>" : "")
+    + "</td><td>" + echap(m.siege || "") + "</td></tr>").join("");
+  $("t-filiales").tBodies[0].innerHTML = d.filiales.map((f) => "<tr><td>" + echap(f.denomination) + (f.active === false ? ' <span class="ecart">fermée</span>' : "") + "</td><td>" + lien(f.siren) + "</td><td>"
+    + f.dirigee_par.map((x) => echap(x.denomination) + (x.qualite ? " (" + echap(x.qualite) + ")" : "")).join("<br>") + "</td><td>" + echap(f.siege || "") + "</td><td>" + echap(f.ape || "") + viti(f.ape) + "</td></tr>").join("")
+    || '<tr><td colspan="5" class="aide">Aucune autre société dirigée par les sociétés de la chaîne.</td></tr>';
+  const nb = d.chaine.length - 1 + d.filiales.length;
+  $("n-groupe").textContent = nb;
+  etat("etat-groupe", d.chaine.length > 1 ? "Société de tête apparente : " + d.chaine[d.chaine.length - 1].denomination + " (" + (d.chaine.length - 1) + " niveau" + (d.chaine.length > 2 ? "x" : "") + " au-dessus)." : "Aucun dirigeant personne morale : pas de société mère apparente dans l’annuaire.");
+  piecesAReclamer();
+}
+
 /* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
 $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=2");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=3");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -704,7 +740,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, groupe };
 </script>
 </body>
 </html>
