@@ -37,15 +37,16 @@ async function geometrie(ref) {
   return f;
 }
 const libelleAoc = (p) => p.appellation || p.app || p.denomination || p.libelle || p.nom || p.lib_appellation || p.idapp || p.id_app || 'appellation';
-// 30/11/2026 (essai réel) : le module des appellations répond 404 en GET ; il s'interroge en POST, la géométrie dans le corps
-// (champs rendus : appellation, idapp, type = AOC / IGP / VSIG). Une clé IGN peut être exigée : variable IGN_APIKEY, facultative.
+// 30/11/2026 (essais réels) : le module des appellations s'interroge en POST et EXIGE trois paramètres (code source d'API Carto,
+// controllers/aoc) : la géométrie, la source « prd » et une CLÉ IGN (la couche de l'INAO est servie par la Géoplateforme privée).
+// Sans clé : réponse 400. La clé se pose dans la variable IGN_APIKEY du projet Vercel « vitis ».
 async function appellations(parcelle) {
-  const entetes = { Accept: 'application/json', 'Content-Type': 'application/json' };
-  if (CLE_IGN) entetes.apikey = CLE_IGN;
-  const r = await fetch(CARTO + '/aoc/appellation-viticole' + (CLE_IGN ? '?apikey=' + encodeURIComponent(CLE_IGN) : ''),
-    { method: 'POST', headers: entetes, body: JSON.stringify({ geom: parcelle.geometry }), signal: AbortSignal.timeout(15000) });
-  if (r.status === 401 || r.status === 403) throw new Error('le service des appellations demande une clé IGN (variable IGN_APIKEY)');
-  if (!r.ok) throw new Error(`service des appellations : HTTP ${r.status}`);
+  if (!CLE_IGN) throw new Error('clé IGN manquante (variable IGN_APIKEY)');
+  const r = await fetch(CARTO + '/aoc/appellation-viticole', {
+    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ geom: parcelle.geometry, source: 'prd', apikey: CLE_IGN }), signal: AbortSignal.timeout(20000) });
+  if (r.status === 401 || r.status === 403) throw new Error('clé IGN refusée pour la couche des appellations');
+  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { } throw new Error(`service des appellations : HTTP ${r.status}${m ? ' — ' + String(m).slice(0, 120) : ''}`); }
   const j = await r.json();
   const total = area(parcelle) || 1, vues = new Map();
   for (const f of j.features || []) {
