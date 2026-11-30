@@ -190,6 +190,12 @@
     if (prot.size) corps.push(tableau(["Protection", "Nom", "Parcelles", "Surface touchée (ha)"],
       [...prot.values()].sort((a, b) => a.famille.localeCompare(b.famille) || b.s - a.s).map((e) => [e.famille, e.nom, nf.format(e.refs.length), ha(e.s)]), [2, 3], [32, 40, 12, 16]));
     else corps.push(p("Aucune protection relevée sur les parcelles analysées."));
+    const RQ = ETAT.risques;
+    corps.push(sous("État des risques (RISQUES)"));
+    if (RQ && RQ.fin) {
+      corps.push(p("Rapport de synthèse et états des risques établis par RISQUES, un bien par commune" + (RQ.fin.expire_le ? " ; documents disponibles jusqu’au " + new Date(RQ.fin.expire_le).toLocaleDateString("fr-FR") : "") + (RQ.fin.rapport ? " : " + RQ.fin.rapport : "") + "."));
+      if (RQ.resume && RQ.resume.length) corps.push(tableau(["Bien", "Rubriques qui concernent le bien"], RQ.resume.map((b) => [b.bien + (b.jaune ? " (documentation incomplète)" : ""), b.rubriques.join(" ; ") || "aucune"]), [], [35, 65]));
+    } else corps.push(p("État des risques non commandé à RISQUES lors de cet audit.", { italics: true, color: GRIS }));
 
     /* 6. groupe (envoi 6) */
     const G = ETAT.groupe;
