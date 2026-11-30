@@ -1,6 +1,6 @@
 // VITIS — POST /api/vignes { parcelles: ["33063000AB0012", …] } — pour chaque parcelle (30/11/2026, premier envoi) :
 //   1) sa géométrie cadastrale (API Carto, module cadastre) ;
-//   2) les APPELLATIONS viticoles dont elle relève (API Carto, module AOC — délimitation parcellaire de l'INAO),
+//   2) les APPELLATIONS viticoles dont elle relève (jeu ouvert de l'INAO servi par la Géoplateforme, voir plus bas),
 //      TOUTES, avec la surface de la parcelle comprise dans chaque aire, et la part hors appellation (arbitrages du 13/11) ;
 //   3) la surface déclarée en VIGNE au registre parcellaire graphique sur cette parcelle (API Carto, module RPG),
 //      pour le tableau de comparaison des surfaces (arbitrage du 16/11). Le registre est publié une fois par an avec
@@ -15,7 +15,6 @@ const PARALLELE = 8, MAX = 60;
 // 30/11/2026 (essai réel de JFD sur Château Lascombes) : une campagne pas encore chargée répond VIDE, sans erreur ;
 // on remonte donc jusqu'à la première campagne qui renvoie au moins une parcelle déclarée autour du bien
 const ANNEES_RPG = [0, 1, 2, 3, 4, 5].map((k) => new Date().getFullYear() - 1 - k);
-const CLE_IGN = process.env.IGN_APIKEY || '';
 
 async function json(url) {
   const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
@@ -36,32 +35,69 @@ async function geometrie(ref) {
   if (!f) throw new Error('parcelle absente du cadastre');
   return f;
 }
-const libelleAoc = (p) => p.appellation || p.app || p.denomination || p.libelle || p.nom || p.lib_appellation || p.idapp || p.id_app || 'appellation';
-// 30/11/2026 (essais réels) : le module des appellations s'interroge en POST et EXIGE trois paramètres (code source d'API Carto,
-// controllers/aoc) : la géométrie, la source « prd » et une CLÉ IGN (la couche de l'INAO est servie par la Géoplateforme privée).
-// Sans clé : réponse 400. La clé se pose dans la variable IGN_APIKEY du projet Vercel « vitis ».
+// 30/11/2026 (arbitrage de JFD : « ok ») — APPELLATIONS tirées du JEU OUVERT de l'INAO (« Délimitation parcellaire des AOC
+// viticoles », Licence ouverte, à titre informatif, encore incomplet), que l'INAO diffuse aussi par la Géoplateforme en accès
+// libre (service WFS public data.geopf.fr) : plus de clé IGN. Le nom de la couche est trouvé dans le catalogue du service (mis
+// en cache), ou imposé par la variable facultative VITIS_COUCHE_AOC. Champs de l'INAO : app, denom, signe, type_denom, id_app.
+const WFS = 'https://data.geopf.fr/wfs/ows';
+let coucheAoc = process.env.VITIS_COUCHE_AOC || null, couchesVues = [], enCours = null;
+function trouverCouche() {   // un seul appel au catalogue, même quand huit parcelles le demandent en même temps
+  if (coucheAoc) return Promise.resolve(coucheAoc);
+  if (!enCours) enCours = lireCatalogue().catch((e) => { enCours = null; throw e; });
+  return enCours;
+}
+async function lireCatalogue() {
+  const r = await fetch(WFS + '?SERVICE=WFS&VERSION=2.0.0&REQUEST=GetCapabilities', { signal: AbortSignal.timeout(25000) });
+  if (!r.ok) throw new Error(`catalogue de la Géoplateforme : HTTP ${r.status}`);
+  const xml = await r.text();
+  const noms = [...xml.matchAll(/<(?:wfs:)?Name>([^<]+)<\/(?:wfs:)?Name>/g)].map((m) => m[1]);
+  couchesVues = noms.filter((n) => /inao|aoc|appellation/i.test(n));
+  const choix = couchesVues.find((n) => /inao/i.test(n) && /viti/i.test(n) && /parcel/i.test(n))
+    || couchesVues.find((n) => /aoc/i.test(n) && /viti/i.test(n)) || couchesVues.find((n) => /inao/i.test(n));
+  if (!choix) throw new Error('couche des appellations introuvable dans le catalogue de la Géoplateforme');
+  coucheAoc = choix; return choix;
+}
+function boite(geom) {
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+  const voir = (c) => { if (typeof c[0] === 'number') { x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]); y0 = Math.min(y0, c[1]); y1 = Math.max(y1, c[1]); } else c.forEach(voir); };
+  voir(geom.coordinates); return [x0, y0, x1, y1];
+}
+// certains serveurs rendent les coordonnées en latitude, longitude : en France la latitude dépasse 40, la longitude jamais
+function remettreDansLOrdre(f) {
+  const premier = (c) => (typeof c[0] === 'number' ? c : premier(c[0]));
+  const p = f.geometry && premier(f.geometry.coordinates);
+  if (!p || p[0] < 40) return f;
+  const inv = (c) => (typeof c[0] === 'number' ? [c[1], c[0]] : c.map(inv));
+  return { ...f, geometry: { ...f.geometry, coordinates: inv(f.geometry.coordinates) } };
+}
 async function appellations(parcelle) {
-  if (!CLE_IGN) throw new Error('clé IGN manquante (variable IGN_APIKEY)');
-  const r = await fetch(CARTO + '/aoc/appellation-viticole', {
-    method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ geom: parcelle.geometry, source: 'prd', apikey: CLE_IGN }), signal: AbortSignal.timeout(20000) });
-  if (r.status === 401 || r.status === 403) throw new Error('clé IGN refusée pour la couche des appellations');
-  if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch { } throw new Error(`service des appellations : HTTP ${r.status}${m ? ' — ' + String(m).slice(0, 120) : ''}`); }
+  const couche = await trouverCouche();
+  const [x0, y0, x1, y1] = boite(parcelle.geometry);
+  const u = new URL(WFS);
+  for (const [k, v] of Object.entries({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: couche, OUTPUTFORMAT: 'application/json',
+    SRSNAME: 'EPSG:4326', COUNT: '200', BBOX: `${y0},${x0},${y1},${x1},urn:ogc:def:crs:EPSG::4326` })) u.searchParams.set(k, v);
+  const r = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error(`appellations (couche ${couche}) : HTTP ${r.status}`);
   const j = await r.json();
   const total = area(parcelle) || 1, vues = new Map();
-  for (const f of j.features || []) {
-    let s = 0;
-    try { const x = intersect(featureCollection([parcelle, f])); s = x ? area(x) : 0; } catch { s = 0; }
-    if (s < 1) continue;
-    const nom = String(libelleAoc(f.properties || {})).trim();
-    const t = String((f.properties || {}).type || '').toUpperCase();
-    const e = vues.get(nom) || { appellation: nom + (t && t !== 'AOC' ? ' (' + t + ')' : ''), type: t || null, surface_m2: 0, attributs: f.properties || {} };
-    e.surface_m2 = Math.max(e.surface_m2, s);   // plusieurs aires d'une même appellation : on garde la plus grande emprise
+  for (const brut of j.features || []) {
+    const f = remettreDansLOrdre(brut);
+    if (!f.geometry) continue;
+    let sf = 0;
+    try { const x = intersect(featureCollection([parcelle, f])); sf = x ? area(x) : 0; } catch { sf = 0; }
+    if (sf < 1) continue;   // aire voisine qui touche seulement la boîte englobante
+    const p = f.properties || {};
+    const app = String(p.app || p.appellation || 'appellation').trim(), denom = String(p.denom || '').trim();
+    const nom = app + (denom && denom !== app ? ' — ' + denom : '');
+    const signe = String(p.signe || '').toUpperCase();
+    const e = vues.get(nom) || { appellation: nom + (signe && signe !== 'AOC' ? ' (' + signe + ')' : ''), signe: signe || null,
+      denomination_complementaire: /compl/i.test(String(p.type_denom || '')), id_app: p.id_app || null, surface_m2: 0 };
+    e.surface_m2 = Math.max(e.surface_m2, sf);   // une même appellation en plusieurs morceaux : on garde la plus grande emprise
     vues.set(nom, e);
   }
   const liste = [...vues.values()].map((e) => ({ ...e, part: Math.min(1, e.surface_m2 / total) })).sort((a, b) => b.surface_m2 - a.surface_m2);
   const couverte = Math.min(total, Math.max(0, ...liste.map((e) => e.surface_m2)));
-  return { liste, surface_calculee_m2: total, hors_appellation_m2: Math.max(0, total - couverte) };
+  return { liste, couche, surface_calculee_m2: total, hors_appellation_m2: Math.max(0, total - couverte) };
 }
 const estVigneRpg = (p) => /^VR|^VI/i.test(String(p.code_cultu || p.code_culture || '')) || /vigne/i.test(String(p.lib_cultu || p.libelle || ''));
 async function rpg(parcelle) {
@@ -101,7 +137,7 @@ export default async function handler(req, res) {
   const res2 = []; let i = 0;
   await Promise.all(Array.from({ length: Math.min(PARALLELE, refs.length) }, async () => { while (i < refs.length) { const k = i++; res2[k] = await traiter(refs[k]); } }));
   return res.status(200).json({ resultats: res2, sources: {
-    appellations: 'API Carto (IGN), module AOC — délimitation parcellaire des appellations viticoles (INAO)',
+    appellations: 'INAO — délimitation parcellaire des AOC viticoles (Licence ouverte), par la Géoplateforme ; à titre informatif, les plans opposables sont ceux de l\'INAO',
     rpg: 'API Carto (IGN), module RPG — registre parcellaire graphique (ASP), publié avec environ un an de retard',
     cadastre: 'API Carto (IGN), module cadastre' } });
 }
