@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>VITIS — audit du patrimoine viticole</title>
-<!-- VITIS — premier envoi (30/11/2026) ; correctifs du même jour après l'essai sur Château Lascombes : appellations en POST, registre sur la première campagne non vide, sociétés en lignes. Cadrage : arbitrages de JFD des 13 et 16/11/2026 (fiche vitis), couleur d'accent
+<!-- VITIS — premier envoi (30/11/2026) ; correctifs du même jour après l'essai sur Château Lascombes : appellations en POST, registre sur la première campagne non vide, sociétés en lignes, liste repliée après le choix et barre d'analyse fixe en haut. Cadrage : arbitrages de JFD des 13 et 16/11/2026 (fiche vitis), couleur d'accent
      bordeaux n° 1 #5E1224 tranchée le 30/11. Contenu de ce premier envoi : entrée comme MARTEAU (nom ou SIREN, choix de la
      société), parcelles détenues (REDPAR), repérage des vignes, appellations de chaque parcelle avec ventilation des surfaces
      (INAO par API Carto), surface en vigne au registre parcellaire graphique, tableau de comparaison des surfaces, synthèse,
@@ -43,6 +43,16 @@
   .societe button{padding:6px 12px;font-size:13px}
   .societes .entete{font-size:12px;color:var(--gris);font-weight:600;padding-top:6px;padding-bottom:6px}
   .societes .entete:hover{background:none}
+  /* 30/11/2026 (demande de JFD) : une fois la société choisie, les autres se replient ; barre d'analyse toujours à portée */
+  .societe.choisie{background:var(--bordeaux-clair);border-left:3px solid var(--bordeaux)}
+  .societes.replie .societe:not(.choisie):not(.entete){display:none}
+  .societes.replie .entete{display:none}
+  .deplier{margin-top:8px;background:none;border:0;padding:4px 0;color:var(--bordeaux);font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer}
+  @media (prefers-color-scheme:dark){.deplier{color:#E7B9C3}}
+  .barre-action{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px 16px;margin:0 -16px 16px;
+    background:var(--fond);border-bottom:1px solid var(--trait);box-shadow:0 4px 10px rgba(0,0,0,.08)}
+  .barre-action .qui{font:600 15px Georgia,serif;margin-right:auto}
+  .barre-action .qui small{display:block;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
   @media (max-width:760px){.societe{grid-template-columns:1fr auto}.societe .col-siege,.societe .col-dir,.societes .entete{display:none}}
   .chiffres{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
   .chiffre{background:var(--bordeaux-clair);border-radius:10px;padding:10px 12px}
@@ -71,6 +81,11 @@
 <body>
 <header><h1>VITIS</h1><p>Audit du patrimoine viticole d’une société</p></header>
 <main>
+  <div class="barre-action" id="barre-action" hidden>
+    <div class="qui" id="qui-societe"></div>
+    <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
+    <button type="button" id="b-analyser">Analyser les appellations et les surfaces</button>
+  </div>
   <section id="s-societe">
     <h2>La société</h2>
     <form id="f-recherche" class="ligne">
@@ -79,15 +94,12 @@
     </form>
     <div class="etat" id="etat-recherche" aria-live="polite"></div>
     <div class="societes" id="cartes"></div>
+    <button type="button" class="deplier" id="b-deplier" hidden></button>
   </section>
 
   <section id="s-parcelles" hidden>
     <h2 id="titre-societe">Parcelles détenues</h2>
     <div class="chiffres" id="chiffres-parcelles"></div>
-    <div class="ligne" style="margin-top:12px">
-      <label class="coche"><input type="checkbox" id="vignes-seules" checked> Analyser les seules parcelles en nature de vigne</label>
-      <button type="button" id="b-analyser">Analyser les appellations et les surfaces</button>
-    </div>
     <div class="barre" hidden id="barre"><i></i></div>
     <div class="etat" id="etat-analyse" aria-live="polite"></div>
     <p class="aide" id="aide-parcelles"></p>
@@ -140,15 +152,30 @@ $("f-recherche").addEventListener("submit", async (e) => {
       + (x.active ? "" : '<div class="petit grave">cessée</div>') + '</div><div class="siren">' + echap(x.siren) + "</div>"
       + '<div class="petit col-siege">' + echap(x.siege || "") + '</div><div class="petit col-dir">' + x.dirigeants.slice(0, 2).map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + (x.dirigeants.length > 2 ? "…" : "") + "</div>"
       + '<div><button type="button" data-i="' + i + '">Choisir</button></div></div>').join("");
-    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => choisir(d.entreprises[Number(b.dataset.i)])));
+    $("cartes").classList.remove("replie"); $("b-deplier").hidden = true;
+    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => {
+      $("cartes").querySelectorAll(".societe").forEach((l) => l.classList.remove("choisie"));
+      b.closest(".societe").classList.add("choisie");
+      $("cartes").classList.add("replie");
+      const n = d.entreprises.length - 1;
+      $("b-deplier").hidden = n < 1; $("b-deplier").textContent = "Voir les " + n + " autre" + (n > 1 ? "s" : "") + " société" + (n > 1 ? "s" : "") + " trouvée" + (n > 1 ? "s" : "");
+      choisir(d.entreprises[Number(b.dataset.i)]);
+    }));
   }catch(x){ etat("etat-recherche", "Annuaire indisponible : " + (x.message || x), true); }
 });
 
+$("b-deplier").addEventListener("click", () => {
+  const ouvert = $("cartes").classList.toggle("replie") === false;
+  const n = $("cartes").querySelectorAll(".societe:not(.entete)").length - 1;
+  $("b-deplier").textContent = ouvert ? "Replier la liste" : "Voir les " + n + " autre" + (n > 1 ? "s" : "") + " société" + (n > 1 ? "s" : "") + " trouvée" + (n > 1 ? "s" : "");
+});
 /* ---------- 2. les parcelles détenues ---------- */
 async function choisir(soc){
   ETAT.societe = soc; ETAT.resultats.clear();
   ["s-synthese", "s-surfaces", "s-pieces"].forEach((s) => $(s).hidden = true);
   $("s-parcelles").hidden = false; $("titre-societe").textContent = "Parcelles détenues par " + soc.denomination;
+  $("barre-action").hidden = false; $("b-analyser").disabled = true;
+  $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("chiffres-parcelles").innerHTML = ""; etat("etat-analyse", "Lecture des parcelles (REDPAR)…");
   try{
     const r = await fetch("/api/parcelles?siren=" + soc.siren); const d = await r.json();
@@ -160,7 +187,9 @@ async function choisir(soc){
       + " Le fichier ne connaît que la propriété : les vignes exploitées en fermage seront repérées par le croisement avec le registre parcellaire graphique (prochain envoi).";
     etat("etat-analyse", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = d.vignes > 0;
-  }catch(x){ etat("etat-analyse", "Parcelles indisponibles : " + (x.message || x), true); }
+    $("b-analyser").disabled = !d.total;
+    $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — " + nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne</small>";
+  }catch(x){ etat("etat-analyse", "Parcelles indisponibles : " + (x.message || x), true); $("qui-societe").innerHTML = echap(soc.denomination) + "<small>parcelles indisponibles</small>"; }
 }
 
 /* ---------- 3. appellations et surfaces, par lots de 30 ---------- */
@@ -182,6 +211,7 @@ $("b-analyser").addEventListener("click", async () => {
   }
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (voir le tableau)" : "") + ".");
   b.disabled = false; afficher();
+  if($("s-synthese").scrollIntoView) $("s-synthese").scrollIntoView({behavior: "smooth", block: "start"});
 });
 
 function afficher(){
