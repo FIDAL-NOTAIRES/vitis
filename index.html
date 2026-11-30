@@ -127,6 +127,7 @@
       <button class="onglet" role="tab" data-onglet="synthese" aria-selected="true">Synthèse</button>
       <button class="onglet" role="tab" data-onglet="parcelles" aria-selected="false">Parcelles<span class="pastille" id="n-parcelles">0</span></button>
       <button class="onglet" role="tab" data-onglet="ecarts" aria-selected="false">Écarts<span class="pastille" id="n-ecarts">0</span></button>
+      <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
     </div>
 
@@ -149,6 +150,13 @@
     <div data-panneau="ecarts" hidden>
       <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
+    </div>
+
+    <div data-panneau="protections" hidden>
+      <p class="aide" style="margin-top:0">Protections patrimoniales et environnementales qui touchent les parcelles analysées : Natura 2000, ZNIEFF, parcs, réserves naturelles, monuments historiques et leurs abords, sites inscrits ou classés. Faits relevés, sans conclusion. Les servitudes de monuments historiques et de sites ne ressortent que là où elles sont numérisées au Géoportail de l’urbanisme.</p>
+      <div class="etat" id="etat-protections" aria-live="polite"></div>
+      <div class="defile"><table id="t-protections" style="min-width:620px"><thead><tr><th>Protection</th><th>Nom</th><th class="n">Parcelles</th><th class="n">Surface touchée (ha)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-protections"></p>
     </div>
 
     <div data-panneau="pieces" hidden>
@@ -252,6 +260,45 @@ async function analyser(){
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); afficher(); allerA(3);
+  await protections();
+}
+
+/* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
+async function protections(){
+  const avecGeom = [...ETAT.resultats.values()].filter((r) => r.geometrie);
+  ETAT.protections = new Map(); ETAT.protIndispo = [];
+  if(!avecGeom.length){ etat("etat-protections", "Aucune parcelle dessinée : contrôle des protections impossible."); afficherProtections(); return; }
+  const parCommune = new Map();
+  avecGeom.forEach((r) => { const k = r.ref.slice(0, 5); (parCommune.get(k) || parCommune.set(k, []).get(k)).push({ref: r.ref, geometrie: r.geometrie}); });
+  const lots = [];
+  parCommune.forEach((l) => { for(let i = 0; i < l.length; i += 150) lots.push(l.slice(i, i + 150)); });
+  let fait = 0;
+  for(const lot of lots){
+    etat("etat-protections", "Protections : " + fait + " / " + avecGeom.length + " parcelles…");
+    try{
+      const r = await fetch("/api/protections", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      d.resultats.forEach((x) => ETAT.protections.set(x.ref, x.protections));
+      ETAT.protIndispo.push(...(d.indisponibles || []));
+    }catch(x){ ETAT.protIndispo.push({commune: lot[0].ref.slice(0, 5), couche: "toutes", motif: x.message || String(x)}); }
+    fait += lot.length;
+  }
+  etat("etat-protections", "");
+  afficherProtections();
+}
+function afficherProtections(){
+  const parCle = new Map(), parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
+  (ETAT.protections || new Map()).forEach((liste, ref) => liste.forEach((x) => {
+    const k = x.famille + "|" + x.nom, e = parCle.get(k) || {famille: x.famille, nom: x.nom, refs: [], s: 0};
+    const r = ETAT.resultats.get(ref);
+    e.refs.push(ref); e.s += (r && r.surface_calculee_m2 || 0) * x.part; parCle.set(k, e);
+  }));
+  const lignes = [...parCle.values()].sort((a, b) => a.famille.localeCompare(b.famille) || b.s - a.s);
+  $("t-protections").tBodies[0].innerHTML = lignes.map((e) => "<tr><td>" + echap(e.famille) + "</td><td>" + echap(e.nom) + '</td><td class="n" title="' + echap(e.refs.join(", ")) + '">' + e.refs.length + '</td><td class="n">' + ha(e.s) + "</td></tr>").join("")
+    || '<tr><td colspan="4" class="aide">' + (ETAT.protections && ETAT.protections.size ? "Aucune protection relevée sur les parcelles analysées." : "Contrôle non fait.") + "</td></tr>";
+  $("n-protections").textContent = lignes.length;
+  const ind = ETAT.protIndispo || [];
+  $("aide-protections").textContent = ind.length ? "Couches sans réponse (à revérifier) : " + [...new Set(ind.map((x) => x.couche))].join(", ") + "." : "Au survol du nombre de parcelles : leurs références.";
 }
 $("b-analyser").addEventListener("click", analyser);
 $("b-analyser-2").addEventListener("click", analyser);
