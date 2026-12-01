@@ -867,8 +867,21 @@ async function valoriser(){
     return null;
   };
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), evaluees = [], sansVigne = [], sansLigne = new Map(), nonDiffuse = [];
+  /* attestation INAO déposée : elle prime, pour les parcelles qu'elle couvre, sur la délimitation numérisée (arbitrage du 01/12/2026) */
+  const INAO = ETAT.inao ? inaoParParcelle() : new Map(), horsInao = [], partielsInao = [], numInao = ETAT.inao ? ETAT.inao.attestation : null;
   ETAT.resultats.forEach((r) => {
-    const liste = (r.appellations || {}).liste || []; if(!liste.length || r.erreur) return;
+    let liste = (r.appellations || {}).liste || [], source = "Géoplateforme";
+    const att = INAO.get(r.ref);
+    if(att && att.statut){
+      if(att.statut === "hors AOC"){ horsInao.push(r.ref); return; }   /* passe au barème des terres */
+      const geo = new Map(liste.map((a) => [sansAccent(a.appellation), a])), maxGeo = Math.max(0, ...liste.map((a) => a.surface_m2 || 0));
+      liste = [...att.aoc].map((nom) => { const g = geo.get(sansAccent(nom));
+        /* entièrement : pas de plafond de surface (la vigne du registre fait la base) ; partiellement : surface comprise selon la Géoplateforme */
+        return {appellation: g ? g.appellation : nom.toLowerCase().replace(/(^|[\s-])\S/g, (c) => c.toUpperCase()), surface_m2: att.statut === "partiellement en AOC" ? (g ? g.surface_m2 : maxGeo) || null : null}; });
+      if(att.statut === "partiellement en AOC") partielsInao.push(r.ref);
+      source = "attestation INAO" + (numInao ? " n° " + numInao : "");
+    }
+    if(!liste.length || (r.erreur && source === "Géoplateforme")) return;
     const p = parRef.get(r.ref) || {}, dep = r.ref.slice(0, 2);
     const vigne = r.rpg && r.rpg.vigne_m2 ? r.rpg.vigne_m2 : 0;
     let meilleur = null;
@@ -885,21 +898,25 @@ async function valoriser(){
     const base = Math.min(vigne, meilleur.a.surface_m2 || vigne);
     if(minis.some((v) => v == null) || maxis.some((v) => v == null)){ nonDiffuse.push({ref: r.ref, commune: p.commune || "", libelle, base}); return; }
     const mini = Math.min(...minis), maxi = Math.max(...maxis);
-    evaluees.push({ref: r.ref, commune: p.commune || "", libelle, base, mini, maxi, bas: Math.round(base / 10000 * mini * 1000), haut: Math.round(base / 10000 * maxi * 1000), rapprochement: meilleur.m.rapprochement});
+    evaluees.push({ref: r.ref, commune: p.commune || "", libelle, base, mini, maxi, bas: Math.round(base / 10000 * mini * 1000), haut: Math.round(base / 10000 * maxi * 1000), rapprochement: meilleur.m.rapprochement, source});
   });
   evaluees.sort((a, b) => a.ref.localeCompare(b.ref));
   const bas = evaluees.reduce((n, x) => n + x.bas, 0), haut = evaluees.reduce((n, x) => n + x.haut, 0), surf = evaluees.reduce((n, x) => n + x.base, 0);
   const parAoc = new Map(); evaluees.forEach((x) => { const e = parAoc.get(x.libelle) || {n: 0, s: 0, bas: 0, haut: 0}; e.n++; e.s += x.base; e.bas += x.bas; e.haut += x.haut; parAoc.set(x.libelle, e); });
-  ETAT.valorisation = {evaluees, bas, haut, surf, parAoc, sansVigne, sansLigne, nonDiffuse, bareme: {titre: B.titre, texte: B.texte, sources: B.sources}};
+  const recalees = evaluees.filter((x) => x.source !== "Géoplateforme").length;
+  ETAT.valorisation = {evaluees, bas, haut, surf, parAoc, sansVigne, sansLigne, nonDiffuse, bareme: {titre: B.titre, texte: B.texte, sources: B.sources},
+    inao: ETAT.inao ? {numero: numInao, recalees, hors: horsInao, partiels: partielsInao.length} : null};
   const eur = (v) => nf.format(v) + " €";
   $("chiffres-valeur").innerHTML = chiffre(eur(bas), "bas du barème, total") + chiffre(eur(haut), "haut du barème, total") + chiffre(ha(surf) + " ha", "vigne évaluée") + chiffre(nf.format(evaluees.length), "parcelles évaluées");
   $("t-valeur-aoc").tBodies[0].innerHTML = [...parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([nom, e]) => "<tr><td>" + echap(nom) + '</td><td class="n">' + e.n + '</td><td class="n">' + ha(e.s) + '</td><td class="n">' + nf.format(e.bas) + '</td><td class="n">' + nf.format(e.haut) + "</td></tr>").join("")
     || '<tr><td colspan="5" class="aide">Aucune parcelle évaluée.</td></tr>';
-  $("t-valeur").tBodies[0].innerHTML = evaluees.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.libelle) + (x.rapprochement ? ' <span class="aide">rapprochement</span>' : "") + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
+  $("t-valeur").tBodies[0].innerHTML = evaluees.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.libelle) + (x.rapprochement ? ' <span class="aide">rapprochement</span>' : "") + (x.source && x.source !== "Géoplateforme" ? ' <span class="aoc">attestation INAO</span>' : "") + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune parcelle évaluée.</td></tr>';
   const notes = [];
   if(sansVigne.length) notes.push(sansVigne.length + " parcelle" + (sansVigne.length > 1 ? "s" : "") + " en nature de vigne et en aire d’appellation sans vigne déclarée au registre : non évaluée" + (sansVigne.length > 1 ? "s" : "") + " (" + sansVigne.slice(0, 12).map((x) => x.ref.slice(-6)).join(", ") + (sansVigne.length > 12 ? "…" : "") + ").");
   if(nonDiffuse.length) notes.push(nonDiffuse.length + " parcelle" + (nonDiffuse.length > 1 ? "s" : "") + " dont la ligne du barème n’est pas diffusée (ND) : non évaluée" + (nonDiffuse.length > 1 ? "s" : "") + ".");
+  if(ETAT.inao) notes.push("Attestation de délimitation de l’INAO" + (numInao ? " n° " + numInao : "") + " déposée : elle prime sur la délimitation numérisée pour les parcelles qu’elle couvre. " + recalees + " parcelle" + (recalees > 1 ? "s" : "") + " évaluée" + (recalees > 1 ? "s" : "") + " sur ses appellations"
+    + (partielsInao.length ? ", dont " + partielsInao.length + " partiellement en AOC (surface comprise selon la Géoplateforme, limite à lire sur le plan joint)" : "") + (horsInao.length ? " ; " + horsInao.length + " hors AOC selon l’attestation, évaluée" + (horsInao.length > 1 ? "s" : "") + " au barème des terres" : "") + ". Les autres parcelles restent évaluées d’après la Géoplateforme.");
   if(sansLigne.size) notes.push("Appellations sans ligne au barème dans le département : " + [...sansLigne].map(([a, n]) => a + " (" + n + ")").join(", ") + ". Une autre appellation de la parcelle a été retenue quand il y en avait une.");
   notes.push("Barème : " + B.texte + " ; " + B.sources + ". Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente ; une vigne louée se négocie en dessous.");
   $("aide-valeur").textContent = notes.join(" ");
@@ -927,12 +944,14 @@ async function valoriserTerres(){
     const l = T[table].filter((x) => x[0] === dep && x[3] != null && x[4] != null);
     return l.length ? {mini: Math.min(...l.map((x) => x[3])), maxi: Math.max(...l.map((x) => x[4])), portee: "département entier" + (choix ? " (« " + choix + " » sans valeur dans cette table)" : "")} : null; };
   const evaluees = new Set(((ETAT.valorisation || {}).evaluees || []).map((x) => x.ref));
+  const horsInao = new Set((((ETAT.valorisation || {}).inao) || {}).hors || []);
   const lignes = [], nonCouvertes = new Map();
   ETAT.parcelles.forEach((p) => {
     if(evaluees.has(p.ref)) return;
     const n = (p.natures || []).map((x) => String(x).trim());
     let cat = null;
-    if(p.vigne) cat = "vigne non évaluée au barème des vignes (terre nue)";
+    if(horsInao.has(p.ref)) cat = "hors AOC selon l’attestation INAO (terre nue)";
+    else if(p.vigne) cat = "vigne non évaluée au barème des vignes (terre nue)";
     else if(n.some((x) => NATURE_TERRE.test(x))) cat = "terre";
     else if(n.some((x) => NATURE_PRE.test(x))) cat = "pré";
     if(!cat){ const k = n.join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
@@ -1240,6 +1259,7 @@ async function lirePieces(fichiers){
       r.fichier = f.name; lus.push(r);
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r;
     }
+    if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
     $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
@@ -1310,7 +1330,18 @@ function afficherCVI(){
    Rapprochement avec les parcelles détenues : commune (par son nom), section (préfixe d'ancienne commune « 91 » → 091 ;
    confusions de lecture I / 1 / L tolérées), numéro. Confrontation avec la délimitation numérisée (Géoplateforme) et avec
    l'appellation retenue pour la valorisation : l'attestation est la pièce opposable, la Géoplateforme est informative. */
-function rapprocherINAO(){
+/* 01/12/2026 (arbitrage JFD « ok ») : attestation INAO → parcelles détenues, pour la valorisation. Renvoie ref → {statut, aoc} ;
+   une parcelle sur plusieurs lignes (« partiellement – MARGAUX » puis « entièrement » pour les autres AOC) : AOC réunies, et
+   « partiellement » l'emporte, pour ne pas appliquer l'appellation la mieux cotée à toute la vigne (surface Géoplateforme). */
+function inaoParParcelle(){
+  const I = ETAT.inao; if(!I || !(ETAT.parcelles || []).length) return new Map();
+  rapprocherINAO(true);
+  const rang = {"partiellement en AOC": 3, "entièrement en AOC": 2, "hors AOC": 1}, m = new Map();
+  I.parcelles.forEach((x) => { if(!x.ref) return; const e = m.get(x.ref) || {statut: null, aoc: new Set()};
+    if((rang[x.statut] || 0) > (rang[e.statut] || 0)) e.statut = x.statut; x.aoc.forEach((a) => e.aoc.add(a)); m.set(x.ref, e); });
+  return m;
+}
+function rapprocherINAO(associerSeulement){
   const I = ETAT.inao, det = ETAT.parcelles || [], cle = (t) => sansAccent(t).replace(/\s+/g, " ");
   const insee = new Map(); det.forEach((p) => { if(p.commune) insee.set(cle(p.commune), p.ref.slice(0, 5)); });
   const idx = new Map(), dejaVu = new Set(); det.forEach((p) => { if(dejaVu.has(p.ref)) return; dejaVu.add(p.ref); const k = p.ref.slice(0, 5) + "|" + p.ref.slice(8, 10) + "|" + p.ref.slice(10); (idx.get(k) || idx.set(k, []).get(k)).push(p); });
@@ -1331,6 +1362,7 @@ function rapprocherINAO(){
       const l = bon.length ? bon : autres; if(l.length === 1) p = l[0]; else if(l.length > 1){ ambigu = true; p = l.find((q) => q.ref.slice(8, 10) === x.section.padStart(2, "0")) || l[0]; } }
     x.ref = p ? p.ref : null; x.ambigu = ambigu; x.code = code; if(p) vues.add(p.ref);
   });
+  if(associerSeulement) return null;
   /* une parcelle peut figurer sur deux lignes (« partiellement en AOC – MARGAUX » puis ses autres appellations) : AOC réunies */
   const parRef = new Map(); I.parcelles.forEach((x) => { if(!x.ref) return; const e = parRef.get(x.ref) || new Set(); x.aoc.forEach((a) => e.add(a)); parRef.set(x.ref, e); });
   const traitees = new Set();
@@ -1346,7 +1378,7 @@ function rapprocherINAO(){
       m.push(!code ? "commune sans parcelle détenue par la société" : "non retrouvée parmi les parcelles détenues" + (c && /fermier/i.test(c.faire_valoir || "") ? " (exploitée en fermage selon le CVI)" : " (autre propriétaire, fermage, ou référence à vérifier sur la pièce)")); }
     if(ambigu) m.push("référence lue « " + x.section_lue + " » rapprochée de " + p.ref + " : à vérifier");
     if(x.statut === "partiellement en AOC") m.push("partiellement en AOC : limite à lire sur le plan joint à l’attestation");
-    if(x.statut === "hors AOC" && p && (vigneRpg || v || (Gc && Gc.length))) m.push("hors AOC selon l’attestation" + (v ? ", alors que la valorisation la compte en « " + v.libelle + " »" : vigneRpg ? ", alors que " + nf.format(vigneRpg) + " m² de vigne sont déclarés au registre" : ", alors que la Géoplateforme la place en appellation"));
+    if(x.statut === "hors AOC" && p && (vigneRpg || v || (Gc && Gc.length))) m.push("hors AOC selon l’attestation" + (v ? ", alors que la valorisation la compte en « " + v.libelle + " »" : vigneRpg ? ", alors que " + nf.format(vigneRpg) + " m² de vigne sont déclarés au registre (valorisée au barème des terres)" : ", alors que la Géoplateforme la place en appellation"));
     if(p && Gc && A.length){
       if(!Gc.includes(A[0])) m.push(aocs[0] + " attestée par l’INAO, absente de la délimitation numérisée (Géoplateforme)");
       const enTrop = G.filter((g, i) => !A.includes(Gc[i])); if(enTrop.length) m.push(enTrop.join(", ") + " selon la Géoplateforme, non retenue" + (enTrop.length > 1 ? "s" : "") + " par l’attestation");
@@ -1379,7 +1411,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=15");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=16");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
