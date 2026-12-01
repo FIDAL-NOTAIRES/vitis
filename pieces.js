@@ -1,3 +1,149 @@
+/* ---------- baux ruraux (envoi 23) : analyse du texte d'un bail (texte du PDF ou lecture optique) ---------- */
+(function (racine) {
+  "use strict";
+  const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+  const sa = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  /* nombres en lettres (« quatre vingt dix huit », « mil neuf cent », « deux mille seize », « premier ») */
+  const UNITES = { zero: 0, un: 1, une: 1, premier: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50, soixante: 60 };
+  const VOCAB = /^(zero|une?|premier|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|treize|quatorze|quinze|seize|vingts?|trente|quarante|cinquante|soixante|cents?|mille|mil|millions?)$/;
+  function lettres(txt) {
+    let mots = sa(txt).replace(/[-‐]/g, " ").replace(/\bet\b/g, " ").split(/\s+/).filter(Boolean);
+    let k = mots.length; while (k > 0 && VOCAB.test(mots[k - 1])) k--; mots = mots.slice(k);
+    if (!mots.length) return null;
+    let total = 0, courant = 0, vu = false;
+    for (const m of mots) {
+      if (m in UNITES) { const v = UNITES[m]; if (v === 20 && courant % 100 === 4) courant = courant - 4 + 80; else courant += v; vu = true; }
+      else if (m === "vingts") { courant = courant - (courant % 100) + (courant % 100) * 20 / 4 * 1; vu = true; }
+      else if (m === "cent" || m === "cents") { courant = (courant || 1) * 100; vu = true; }
+      else if (m === "mille" || m === "mil") { total += (courant || 1) * 1000; courant = 0; vu = true; }
+      else if (m === "million" || m === "millions") { total += (courant || 1) * 1e6; courant = 0; vu = true; }
+      else return vu ? total + courant : null;
+    }
+    return vu ? total + courant : null;
+  }
+  const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  /* « 15 décembre 2008 », « 1er mars 2009 », « premier octobre mil neuf cent quatre vingt dix huit », « 08/01/2009 » */
+  function date(txt) {
+    const t = sa(txt).replace(/1er\b/, "1").replace(/[’']/g, " ");
+    let m = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(t); if (m) return m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0");
+    m = new RegExp("([a-z0-9 \\-]+?)\\s+(" + MOIS.join("|") + ")\\s+([a-z0-9 \\-]+)").exec(t); if (!m) return null;
+    const j = /^\d+$/.test(m[1].trim().split(" ").pop()) ? +m[1].trim().split(" ").pop() : lettres(m[1].trim().split(/\s+/).slice(-2).join(" ")) || lettres(m[1].trim().split(/\s+/).pop());
+    const anTxt = m[3].trim(), an = /^\d{4}/.test(anTxt) ? +anTxt.slice(0, 4) : lettres(anTxt.split(/\s+/).slice(0, 7).join(" ").replace(/\s+(pour|et|,).*$/, ""));
+    if (!j || !an || an < 1900 || an > 2100 || j > 31) return null;
+    return an + "-" + String(MOIS.indexOf(m[2]) + 1).padStart(2, "0") + "-" + String(j).padStart(2, "0");
+  }
+  const m2 = (h, a, c) => (+h || 0) * 10000 + (+a || 0) * 100 + (+c || 0);
+  function surfaceLettres(txt) {   /* « vingt huit ares quarante six centiares » */
+    const t = sa(txt); let tot = 0, ok = false;
+    const r = /([a-z \-]+?)\s+(hectares?|ares?|centiares?)\b/g; let x;
+    while ((x = r.exec(t))) { const v = lettres(x[1].split(/\s+(?:et|,)\s+/).pop()); if (v == null) continue; ok = true; tot += v * (x[2][0] === "h" ? 10000 : x[2][0] === "a" ? 100 : 1); }
+    return ok ? tot : null;
+  }
+  function parcelles(texte) {
+    /* segment de désignation : de « DESIGNATION » jusqu'à l'effet relatif / origine de propriété / durée */
+    const d = texte.search(/D[ÉE]SIGNATION/i); if (d < 0) return { liste: [], total: null };
+    const fin = texte.slice(d + 11).search(/EFFET RELATIF|ORIGINE DE PROPRI|\bDUR[ÉE]E\b|ARTICLE\s*2\b|SERVITUDES|CHARGES ET CONDITIONS/i);
+    const seg = texte.slice(d, fin < 0 ? d + 8000 : d + 11 + fin);
+    const liste = [], totaux = {}; let commune = null;
+    /* une ligne de tableau : « [bruit] SECTION [bruit] NUMÉRO [bruit] lieu-dit [bruit] 00 ha 08 a 07 ca » ; la contenance se lit à droite
+       (deux chiffres d'hectares : « 100ha07 » est un « 00 ha » précédé d'un reste de bordure) */
+    const brutes = [];
+    seg.split(/\n/).forEach((l0) => {
+      const l = l0.replace(/(\d)[Oo](?=\d|\s*(?:ha|a|ca)\b)/g, "$10").replace(/[|_\[\]#{}()—–”“’‘"!\;…]/g, " ").replace(/&(?=ca)/g, "").replace(/\s+/g, " ").trim();
+      let c = /(?:[Cc]o[mn]{2}une de)\s+([A-ZÉÈ][A-ZÉÈ'\-]+(?:[ \-][A-ZÉÈ][A-ZÉÈ'\-]+)*)/.exec(l0) || /(?:^|\s)[àa]\s+([A-ZÉÈ][A-ZÉÈ'\-]{2,}(?:[ \-][A-ZÉÈ]{2,})*)\s*\((?:GIRONDE|Gironde|\d)/.exec(l0) || /^\W*([A-ZÉÈ][A-ZÉÈ'\-]{3,}(?:[ \-][A-ZÉÈ]{2,})*)\s*\((?:[A-Z][a-zéè\-]{3,}|[A-ZÉÈ\-]{4,}|\d{2,5})\)/.exec(l0);
+      if (c) commune = c[1].trim();
+      const t = /^Total surface\s*:?\s*(\d{1,3})\s*ha\s*(\d{1,2})\s*a\s*(\d{1,2})\s*ca/i.exec(l); if (t) { totaux[commune || "?"] = m2(t[1], t[2], t[3]); return; }
+      const sm = [...l.matchAll(/(\d{1,3})\s*ha\s*(\d{1,2})\s*[aà]\s*(\d{1,2})\s*c?a\b/g)].pop(); if (!sm) return;
+      const avant = l.slice(0, sm.index), ha = sm[1].slice(-2);
+      const sn = /(?:^|[^A-Za-z])([A-Za-z]{1,4})[\s.,:'\-]*(\d{1,4})\b(.*)$/.exec(avant), sn2 = sn ? null : /^\s*(\d{1,4})\s+(.+)$/.exec(avant);
+      if (!sn && !sn2) return;
+      const lieu = norm((sn ? sn[3] : sn2[2]).replace(/\b\d+\b/g, " ").replace(/[^A-Za-zÀ-ÿ' \-]/g, " ")).replace(/^[\-' ]+|[\-' ]+$/g, "");
+      if (sn && !/[a-zà-ÿ]{3,}/i.test(lieu) && !/^[A-Z]{1,2}$/.test(sn[1].toUpperCase())) return;
+      brutes.push({ commune, g: sn ? sn[1].toUpperCase() : null, propre: sn ? /^[A-Z]{1,2}$/.test(sn[1]) : false, numero: String(+(sn ? sn[2] : sn2[1])), lieu_dit: lieu || null, surface_m2: m2(ha, sm[2], sm[3]) });
+    });
+    /* section : la plus longue fin du groupe de lettres lue proprement ailleurs dans la même commune ; sinon ses deux dernières lettres */
+    brutes.forEach((b) => {
+      const nb = new Map(); brutes.filter((x) => x.commune === b.commune && x.propre).forEach((x) => nb.set(x.g, (nb.get(x.g) || 0) + 1));
+      const rare = (g) => g.length === 2 && (nb.get(g.slice(-1)) || 0) >= 2 * (nb.get(g) || 0) && (nb.get(g.slice(-1)) || 0) >= 3;
+      const propres = new Set([...nb.keys()].filter((g) => !rare(g))), dominante = Math.max(0, ...nb.values());
+      let sec = null, deduite = false;
+      /* « LA 188 », « CA 156 » au milieu de « A » : deux lettres rares dont la dernière est la section courante → la section courante */
+      if (b.g && b.propre && b.g.length === 2 && (nb.get(b.g.slice(-1)) || 0) >= 2 * (nb.get(b.g) || 0) && (nb.get(b.g.slice(-1)) || 0) >= 3) { sec = b.g.slice(-1); deduite = true; }
+      else if (b.g) { if (b.propre) sec = b.g; else { for (const k of [2, 1]) { const f = b.g.slice(-k); if (b.g.length >= k && propres.has(f)) { sec = f; break; } } if (!sec) sec = b.g.slice(-2); deduite = !b.propre; } }
+      /* section isolée dans un bloc dominé par une autre : lecture douteuse, à vérifier */
+      const douteuse = sec && (nb.get(sec) || 0) <= 1 && dominante >= 5 && !(nb.get(sec) >= dominante) ? true : undefined;
+      liste.push({ commune: b.commune, section: sec, numero: b.numero, lieu_dit: b.lieu_dit, surface_m2: b.surface_m2, section_deduite: (deduite || !b.g) || undefined, douteuse });
+    });
+    /* section manquante (ligne mal lue) : celle de la ligne suivante de la même commune */
+    for (let i = liste.length - 1; i >= 0; i--) if (!liste[i].section) { const n = liste.slice(i + 1).find((p) => p.commune === liste[i].commune && p.section); if (n) liste[i].section = n.section; }
+    /* « Section AI n° 213 pour vingt huit ares quarante six centiares, ci … 28 a 46 ca » (sur plusieurs lignes) */
+    const segPlat = norm(seg); let w; const rw = /Section\s+([A-Z]{1,2})\s*n[°o]\s*(\d{1,4})\s+pour\s+(.{0,160})/gi;
+    while ((w = rw.exec(segPlat))) { const ch = /(\d{1,3})\s*[aà]\s*(\d{1,2})\s*ca/.exec(w[3]); const sl = surfaceLettres(w[3].split(/,|\bci\b/)[0]);
+      const avant = segPlat.slice(0, w.index), cm = [...avant.matchAll(/[Cc]o[mn]{2}une de\s+([A-ZÉÈ][A-ZÉÈ'\-]+(?:[ \-][A-ZÉÈ][A-ZÉÈ'\-]+)*)/g)].pop();
+      if (!liste.some((p) => p.section === w[1].toUpperCase() && p.numero === w[2])) liste.push({ commune: cm ? cm[1] : commune, section: w[1].toUpperCase(), numero: w[2], lieu_dit: null, surface_m2: sl != null ? sl : ch ? m2(0, ch[1], ch[2]) : null }); }
+    /* lieu-dit de l'en-tête « Commune de MARGAUX (Gironde), lieudit Les Doumens » */
+    const ld = /lieu-?dit\s+([A-ZÉÈ][^\n,]{2,40})/i.exec(seg); liste.forEach((p) => { if (!p.lieu_dit && ld) p.lieu_dit = norm(ld[1]); });
+    return { liste, totaux };
+  }
+  function analyserBail(texte, fichier) {
+    const T = String(texte || "").replace(/[‘“”„«»]/g, " "), plat = norm(T), r = { type: "bail", fichier: fichier || null };
+    const ty = /BAIL\s+RURAL\s+[AÀ]\s+LONG\s+TERME|BAIL\s+CESSIBLE|BAIL\s+[AÀ]\s+M[ÉE]TAYAGE|BAIL\s+[AÀ]\s+FERME|BAIL\s+RURAL/i.exec(T);
+    r.nature = ty ? norm(ty[0]).toLowerCase().replace(/^bail/, "Bail").replace(/ a /, " à ") : "bail";
+    const no = /Ma[iî]tre\s+([A-ZÉ][\wÉÈéèçë'\- ]{2,40}?),\s*Notaire[^\n]{0,120}?\bà\s+([A-ZÉÈ][A-ZÉÈ'\- ]{2,30}?)\b[\s,(]/.exec(plat); if (no) r.notaire = "Me " + norm(no[1]) + ", notaire à " + norm(no[2]);
+    const an = /L'AN\s+([A-ZÉÈ \-]{6,60}?)[,.]?\s+(?:\S{1,2}\s+)?(?:LE|Le)\s+([a-zéèûA-ZÉ \-]{3,40}?)\s+(janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[uû]t|septembre|octobre|novembre|d[ée]cembre)/i.exec(plat);
+    if (an) { const a = lettres(an[1]); const dt = date(an[2] + " " + an[3] + " " + a); if (dt) r.date_acte = dt; }
+    /* preneur : société et SIREN */
+    const sir = /(?:SIREN|INSEE|R\.?\s*C\.?\s*S\.?|Registre du Commerce)[^.]{0,120}?(?:n[°o]|num[ée]ro)\s*:?\s*[A-Z]?\s*(\d{3})\s?(\d{3})\s?(\d{3})/i.exec(plat);
+    if (sir) r.preneur_siren = sir[1] + sir[2] + sir[3];
+    const soc = /(?:Soci[ée]t[ée]\s+d[ée]nomm[ée]e\s+|\bLa\s+)((?:SOCI[EÉ]T[EÉ]\s+)?[A-ZÉÈ][A-ZÉÈ'&\-]+(?:,?\s+[A-ZÉÈ][A-ZÉÈ'&\-]*){0,8})\s*,\s*[Ss]oci[ée]t[ée]\s+(?:[Aa]nonyme|[Cc]ivile|[àa] [Rr]esponsabilit|[Pp]ar [Aa]ctions|[Ee]n [Nn]om|SAS|SA\b)/.exec(plat);
+    if (soc) r.preneur = norm(soc[1].replace(/,/g, " "));
+    /* bailleur : personne nommée avant « LE BAILLEUR », sinon l'en-tête de l'état des lieux (« PAR MESDAMES X ET Y ») */
+    const ib = plat.search(/d[ée]nomination\s*:?\s*["«“]?\s*LE BAILLEUR|BAILLEURS?\b/);
+    const zone = plat.slice(Math.max(0, plat.search(/ONT COMPARU|BAILLEURS?\b/)), ib > 0 ? ib + 40 : 4000);
+    const pb = /(Madame|Monsieur|Mademoiselle)\s+((?:[A-ZÉ][a-zéèëïç\-]+\s+){0,4}[A-ZÉÈ][A-ZÉÈ\-]{2,}(?:\s+[A-ZÉÈ][A-ZÉÈ\-]{2,})?)/.exec(zone);
+    if (pb) r.bailleur = pb[1] + " " + norm(pb[2]);
+    if (!r.bailleur) { const pm = /PAR\s+(MESDAMES|MESSIEURS|MADAME|MONSIEUR)\s+([A-ZÉÈ][A-ZÉÈ\- ]+?(?:\s+ET\s+[A-ZÉÈ][A-ZÉÈ\-]+)?)\s+[àa]\s+\S{1,3}\s+SOCI/i.exec(plat); if (pm) r.bailleur = pm[1][0] + pm[1].slice(1).toLowerCase() + " " + pm[2]; }
+    /* parcelles */
+    const P = parcelles(T); r.parcelles = P.liste; r.total_lu_m2 = P.liste.reduce((s, p) => s + (p.surface_m2 || 0), 0);
+    /* contrôle par commune : total imprimé au bail / total des lignes lues */
+    r.controles = Object.entries(P.totaux).map(([c, imp]) => ({ commune: c, imprime_m2: imp, lu_m2: P.liste.filter((p) => (p.commune || "?") === c).reduce((s, p) => s + (p.surface_m2 || 0), 0) }));
+    /* durée et terme */
+    const du = /dur[ée]e\s+de\s+([A-Za-zéèÉÈ\- ]+?|\d{1,2})\s+(?:\(\s*\d+\s*\)\s+)?(?:ann[ée]es|ans)\b/i.exec(plat);
+    if (du) r.duree_ans = /^\d+$/.test(du[1]) ? +du[1] : lettres(du[1].replace(/\b(entieres?|consecutives?)\b/gi, ""));
+    const ef = /(?:prenant effet|ont commenc[ée] [àa] courir|commencera [àa] courir|à compter du|a pris effet)\s+(?:le\s+)?(.{4,70}?)\s*,?\s+pour\s+(?:finir|se terminer|expirer)\s+le\s+(.{4,70}?)[,.;]/i.exec(plat);
+    if (ef) { r.effet = date(ef[1]); r.fin = date(ef[2]); }
+    if (r.effet && !r.fin && r.duree_ans) { const d0 = new Date(r.effet); d0.setFullYear(d0.getFullYear() + r.duree_ans); d0.setDate(d0.getDate() - 1); r.fin = d0.toISOString().slice(0, 10); }
+    r.renouvellement = /tacite reconduction[^.]{0,200}?(?:ann[ée]e|chaque ann[ée]e)|d'ann[ée]e en ann[ée]e/i.test(plat) ? "tacite reconduction d'année en année (article L416-3)"
+      : /p[ée]riodes?\s+de\s+neuf\s+ans|renouvel\w+\s+pour\s+neuf/i.test(plat) ? "par périodes de neuf ans, sauf congé" : /tacite reconduction/i.test(plat) ? "tacite reconduction" : null;
+    r.reprise_exclue = /sans\s+(?:possibilit[ée]\s+de\s+)?reprise|aucune\s+des\s+reprises/i.test(plat);
+    /* fermage */
+    const fa = /fermage annuel\s+(?:de|actuel est [ée]valu[ée] [àa]\s*:?)\s*([A-ZÉÈ \-]{3,80}?)\s*(EUROS?|FRANCS?)\s*\(\s*([\d .]+(?:,\d{2})?)\s*(?:EUR|€|Frs?|F)\b/i.exec(plat)
+      || /fermage[^.]{0,60}?[ée]valu[ée][^.]{0,10}?[àa]\s*:?\s*([A-ZÉÈ \-]{3,80}?)\s*(EUROS?|FRANCS?)\s*\(\s*([\d .]+(?:,\d{2})?)\s*(?:EUR|€|Frs?|F)\b/i.exec(plat);
+    if (fa) { const v = lettres(fa[1]); const ch = parseFloat(fa[3].replace(/[ .]/g, "").replace(",", ".")); r.fermage_montant = v != null && v > 0 ? v : ch; r.fermage_devise = /^F/i.test(fa[2]) ? "francs" : "euros"; }
+    const hlL = /([A-ZÉÈ][A-ZÉÈ \-]{2,40}?)\s+HECTOLITRES?(\s+ET\s+DEMI)?\s+(?:de vin[^,]{0,40}?\s+)?(?:[àa]\s+l'h\w+|par h\w+)/i.exec(plat);
+    const hlC = /(\d{1,2}(?:[,.]\d{1,2})?)\s*(?:hl|h1|hectolitres?)\b[^.]{0,60}?(?:par hectare|[àa] l'hectare|\/\s*ha)/i.exec(plat);
+    if (hlL && lettres(hlL[1]) != null) r.fermage_hl_ha = lettres(hlL[1]) + (hlL[2] ? 0.5 : 0); else if (hlC) r.fermage_hl_ha = parseFloat(hlC[1].replace(",", "."));
+    const ap = /hectolitres? de vin\s+(?:AOC\s+|A\.O\.C\.\s+)?([A-ZÉÈ][A-ZÉÈ\-]+)/i.exec(plat); if (ap) r.fermage_appellation = ap[1];
+    const bt = /(?:livraison[^.]{0,80}?)\(?\s*(\d{1,4})\s*\)?\s*bouteilles/i.exec(plat); if (bt) r.fermage_bouteilles = +bt[1];
+    r.franchise = /aucun\s+ferm[ae]ge\s+ne\s+sera\s+vers[ée]/i.test(plat);
+    r.prix_arrete = /arr[êe]t[ée]s?\s+pr[ée]fectora/i.test(plat) && /hectolitre/i.test(plat);
+    /* clauses */
+    const cl = [];
+    if (/n'est pas assujetti au statut du fermage|non soumis au statut du fermage/i.test(plat)) cl.push({ cle: "hors_statut", texte: "statut du fermage écarté (surface sous le seuil préfectoral)", alerte: true });
+    if (/incessible|ne pourra c[ée]der|cession[^.]{0,40}interdite/i.test(plat)) cl.push({ cle: "cession", texte: "cession du bail interdite" });
+    if (/sous-location est interdite|ne pourra[^.]{0,30}sous-louer|sous-loca\w*[^.]{0,20}interdite/i.test(plat)) cl.push({ cle: "sous_location", texte: "sous-location interdite" });
+    if (/pacte de pr[ée]f[ée]rence/i.test(plat)) cl.push({ cle: "preference", texte: "pacte de préférence au profit du preneur" });
+    if (/L\.?\s*411-37|mettre [àa] la disposition de celle-ci/i.test(plat)) cl.push({ cle: "mise_dispo", texte: "mise à disposition d'une société possible (article L411-37), sur avis au bailleur" });
+    if (/apport[^.]{0,60}(?:soci[ée]t[ée]|groupement)[^.]{0,80}agr[ée]ment/i.test(plat)) cl.push({ cle: "apport", texte: "apport du bail en société soumis à l'agrément du bailleur" });
+    if (/droits de plantation[^.]{0,200}?(?:bailleur|propri[ée]taire)/i.test(plat)) cl.push({ cle: "plantation", texte: "droits de plantation dévolus au bailleur en fin de bail" });
+    if (r.reprise_exclue) cl.push({ cle: "reprise", texte: "reprise exclue pendant la durée du bail" });
+    r.clauses = cl;
+    const pu = /Publi[ée]e?\s+(?:et enregistr[ée]e?\s+)?le\s+(\d{2}\/\d{2}\/\d{4})|publi[ée]e?\s+au\s+(?:premier\s+)?bureau des hypoth[èe]ques/i.exec(plat); if (pu) r.publie = pu[1] ? date(pu[1]) : true;
+    return r;
+  }
+  racine.VITIS_BAIL = { analyserBail, lettres, date };
+})(typeof window !== "undefined" ? window : globalThis);
+
 /* VITIS — lecture des pièces officielles déposées (envoi 18, 01/12/2026)
    Lit dans le navigateur, avec pdf.js, sans rien envoyer à un serveur :
    - le relevé du casier viticole informatisé (CVI, « fiche de compte de l'exploitation », douanes) ;
@@ -10,7 +156,9 @@
    le navigateur) : la grille du tableau est repérée sur l'image (traits horizontaux et verticaux), chaque cellule est lue
    à part, les trois cases « hors / partiellement / entièrement en AOC » se lisent à l'encre. Calé sur l'attestation
    n° 6998 du 04/04/2022 (43 pages, 507 parcelles).
-   Exporté : window.VITIS_PIECES = { lire(pdfjs, données, options) → { type, ... } } ; options.progression(texte). */
+   Envoi 23 (01/12/2026) : baux ruraux, texte du PDF ou lecture optique jusqu'à « DONT ACTE » (calé sur le bail
+   Poupinel du 23/10/1998 et le bail Rousselier-Coumes du 15/12/2008, Château Lascombes).
+   Exporté : window.VITIS_PIECES = { lire(pdfjs, données, options) → { type, ... } } ; options.progression(texte), options.nom. */
 (function (racine) {
   "use strict";
   const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
@@ -292,16 +440,61 @@
     } finally { await O.fin(); }
   }
 
+  /* ---------- baux ruraux (envoi 23) : texte du PDF, ou lecture optique page par page jusqu'à la fin de l'acte ---------- */
+  const estBail = (t) => /\bBAIL\b/i.test(t) && /PRENEUR|BAILLEUR|FERMAGE|RURAL/i.test(t);
+  async function lireBailTexte(pdfjs, doc, nom) {
+    let texte = "";
+    for (let n = 1; n <= Math.min(doc.numPages, 60); n++) { const L = lignes(await motsDePage(pdfjs, await doc.getPage(n))); texte += L.map((l) => l.texte).join("\n") + "\n";
+      if (/DONT ACTE/i.test(texte)) break; }
+    const r = racine.VITIS_BAIL.analyserBail(texte, nom); r.lecture = "texte"; r.pages = doc.numPages; return r;
+  }
+  /* image pour la lecture d'un acte : noir et blanc, longs traits (bordures de tableau) effacés */
+  function imageSansTraits(im) {
+    const { W, H } = im, n = new Uint8Array(im.noir), V = Math.round(H * 0.02), Hz = Math.round(W * 0.06);
+    for (let x = 0; x < W; x++) { let d = -1; for (let y = 0; y <= H; y++) { const k = y < H && n[y * W + x]; if (k && d < 0) d = y; if (!k && d >= 0) { if (y - d >= V) for (let z = d; z < y; z++) n[z * W + x] = 0; d = -1; } } }
+    for (let y = 0; y < H; y++) { let d = -1; for (let x = 0; x <= W; x++) { const k = x < W && n[y * W + x]; if (k && d < 0) d = x; if (!k && d >= 0) { if (x - d >= Hz) for (let z = d; z < x; z++) n[y * W + z] = 0; d = -1; } } }
+    const c = document.createElement("canvas"); c.width = W; c.height = H; const cx = c.getContext("2d"), dt = cx.createImageData(W, H), p = dt.data;
+    for (let i = 0, j = 0; i < n.length; i++, j += 4) { const v = n[i] ? 0 : 255; p[j] = p[j + 1] = p[j + 2] = v; p[j + 3] = 255; }
+    cx.putImageData(dt, 0, 0); return c;
+  }
+  async function lireBailScan(doc, w, texte1, opts, nom) {
+    const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
+    let texte = texte1 + "\n", n = 1;
+    const max = Math.min(doc.numPages, 40);
+    while (!/DONT ACTE/i.test(texte) && n < max) { n++;
+      dire("Lecture optique du bail : page " + n + " (jusqu’à la fin de l’acte, au plus " + max + " pages)…");
+      const im = await imagePage(await doc.getPage(n)); const r = await w.recognize(imageSansTraits(im)); texte += r.data.text + "\n"; }
+    let r = racine.VITIS_BAIL.analyserBail(texte, nom);
+    /* bailleurs non nommés dans l'acte (copie anonymisée) : la page suivant la fin de l'acte (état des lieux, procuration) les nomme souvent */
+    if (!r.bailleur && n < doc.numPages) { n++; dire("Lecture optique de la page " + n + " (annexe)…");
+      const im = await imagePage(await doc.getPage(n)); texte += (await w.recognize(imageSansTraits(im))).data.text + "\n"; r = racine.VITIS_BAIL.analyserBail(texte, nom); } r.lecture = "optique"; r.pages = doc.numPages; r.pages_lues = n; r.fin_acte = /DONT ACTE/i.test(texte); r.texte_lu = texte; return r;
+  }
+  async function lireScan(pdfjs, doc, opts, nom) {
+    const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
+    const premiere = await imagePage(await doc.getPage(1));
+    if (grille(premiere)) { const r = await lireINAOScan(pdfjs, doc, opts); if (r) return r; }
+    dire("Lecture optique : chargement…");
+    await chargerTesseract();
+    const w = await racine.Tesseract.createWorker("fra", 1, OCR_CHEMINS);
+    try {
+      dire("Lecture optique de la première page…");
+      const t1 = (await w.recognize(imageSansTraits(premiere))).data.text;
+      if (estBail(t1)) return await lireBailScan(doc, w, t1, opts, nom);
+      return { type: "inconnu", scan: true, premiere_page: norm(t1).slice(0, 300) };
+    } finally { await w.terminate(); }
+  }
+
   async function lire(pdfjs, donnees, opts) {
     const doc = await pdfjs.getDocument({ data: donnees }).promise;
     const p1 = lignes(await motsDePage(pdfjs, await doc.getPage(1))).map((l) => l.texte).join("\n");
     if (/casier viticole informatis/i.test(p1)) return lireCVI(pdfjs, doc);
     if (/DELIMITATION/i.test(p1) && /INSTITUT NATIONAL|INAO|AOC/i.test(p1 + " ")) return lireINAO(pdfjs, doc);
     if (/D[ée]claration de R[ée]colte/i.test(p1)) return lireDR(pdfjs, doc);
-    /* pièce sans texte (scan) : on tente la lecture optique de l'attestation de délimitation de l'INAO */
-    if (norm(p1).length < 20 && typeof document !== "undefined") { const r = await lireINAOScan(pdfjs, doc, opts); if (r) return r;
-      return { type: "inconnu", scan: true, premiere_page: "" }; }
+    if (estBail(p1)) return lireBailTexte(pdfjs, doc, opts && opts.nom);
+    /* pièce sans texte (scan) : attestation de l'INAO (tableau) ou bail rural (lecture optique pleine page) */
+    /* page sans texte, ou presque (filigrane de salle de données : « confidential … ») */
+    if (norm(p1).length < 300 && typeof document !== "undefined") return lireScan(pdfjs, doc, opts, opts && opts.nom);
     return { type: "inconnu", premiere_page: p1.slice(0, 300) };
   }
-  racine.VITIS_PIECES = { lire, refCVI, appellations, section };
+  racine.VITIS_PIECES = { lire, refCVI, appellations, section, analyserBail: (t, n) => racine.VITIS_BAIL.analyserBail(t, n) };
 })(typeof window !== "undefined" ? window : globalThis);
