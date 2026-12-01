@@ -1,0 +1,125 @@
+// VITIS — POST ou GET /api/marques (envoi 15, 01/12/2026)
+//
+// Marques déposées par les sociétés du groupe (premier rang du classement du
+// 30/11 : « marques par société du groupe »). Interface « API PI » de l'INPI,
+// compte technique activé le 01/12/2026 (Marques, Brevets, Dessins et modèles).
+//
+// Source : « Documentation technique pour l'utilisation des API PI », INPI,
+// v1.0 du 11/10/2021 :
+//   §3.6 jeton XSRF : GET https://api-gateway.inpi.fr/services/uaa/api/authenticate (cookie XSRF-TOKEN)
+//   §3.7 connexion : POST /auth/login { username, password, rememberMe } avec
+//        en-tête X-XSRF-TOKEN et cookie XSRF-TOKEN ; cookies access_token / refresh_token en retour
+//   §5.4 recherche : POST /services/apidiffusion/api/marques/search
+//        { collections: ["FR","EU","WO"], query, size (200 au plus), position }
+//        SIREN du déposant ou du dernier titulaire : [ApplicantIdentifier=…] (marques FR seulement)
+//        nom : [DEPOSANT=…] et [DEPOTIT=…] (déposant, titulaire)
+// Identifiants : variables Vercel INPI_USERNAME et INPI_PASSWORD (mot de passe de la
+// passerelle, distinct de celui de data.inpi.fr qui sert au RNE).
+//
+// Entrée : { siren, denomination } — une société par appel.
+// Le format exact de la réponse de recherche est à confirmer au premier essai réel :
+// la lecture accepte une liste d'objets à plat ou une liste de { fields: [{ name, value }] }.
+// ?brut=1 renvoie en plus le premier résultat tel que reçu, pour ce contrôle.
+
+const GW = 'https://api-gateway.inpi.fr';
+let session = null, sessionLe = 0;
+
+function cookiesDe(r) {
+  const liste = typeof r.headers.getSetCookie === 'function' ? r.headers.getSetCookie() : String(r.headers.get('set-cookie') || '').split(/,(?=\s*[A-Za-z_]+=)/);
+  const o = {};
+  liste.forEach((c) => { const m = /^\s*([^=;\s]+)=([^;]*)/.exec(c); if (m && m[2] !== '') o[m[1]] = m[2]; });
+  return o;
+}
+
+async function connexion(forcer) {
+  if (!forcer && session && Date.now() - sessionLe < 20 * 60 * 1000) return session;
+  const username = process.env.INPI_USERNAME, password = process.env.INPI_PASSWORD;
+  if (!username || !password) { const e = new Error('identifiants INPI absents (variables INPI_USERNAME et INPI_PASSWORD)'); e.statut = 503; throw e; }
+  const r1 = await fetch(GW + '/services/uaa/api/authenticate', { headers: { Accept: 'application/json, text/plain, */*' } });
+  const c1 = cookiesDe(r1);
+  const xsrf = c1['XSRF-TOKEN'];
+  if (!xsrf) { const e = new Error(`passerelle INPI : jeton XSRF absent (HTTP ${r1.status})`); e.statut = 502; throw e; }
+  const r2 = await fetch(GW + '/auth/login', {
+    method: 'POST',
+    headers: { Accept: 'application/json, text/plain, */*', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': xsrf,
+      Cookie: Object.entries(c1).map(([k, v]) => k + '=' + v).join('; ') },
+    body: JSON.stringify({ username, password, rememberMe: true }),
+  });
+  const c2 = { ...c1, ...cookiesDe(r2) };
+  if (!r2.ok || !c2.access_token) { const e = new Error(r2.status === 401 || r2.status === 403 ? 'connexion à la passerelle INPI refusée (identifiants ou accès à vérifier)' : `connexion à la passerelle INPI impossible — HTTP ${r2.status}`); e.statut = 502; throw e; }
+  if (c2.refresh_token && !c2.session_token) c2.session_token = c2.refresh_token; // §4.1 : « session_token=$refresh_token »
+  session = { xsrf: c2['XSRF-TOKEN'] || xsrf, cookie: Object.entries(c2).map(([k, v]) => k + '=' + v).join('; ') };
+  sessionLe = Date.now();
+  return session;
+}
+
+async function rechercher(query) {
+  for (let essai = 0; essai < 2; essai++) {
+    const s = await connexion(essai > 0);
+    const ctl = new AbortController(); const minuterie = setTimeout(() => ctl.abort(), 40000);
+    const r = await fetch(GW + '/services/apidiffusion/api/marques/search', {
+      method: 'POST', signal: ctl.signal,
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': s.xsrf, Cookie: s.cookie },
+      body: JSON.stringify({ collections: ['FR', 'EU', 'WO'], query, size: 200, position: 0 }),
+    }).finally(() => clearTimeout(minuterie));
+    if ((r.status === 401 || r.status === 403) && essai === 0) { session = null; continue; }
+    if (r.status === 429) { const e = new Error('quota de la passerelle INPI atteint : réessayer dans quelques minutes'); e.statut = 429; throw e; }
+    if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error(`recherche de marques — HTTP ${r.status}${t ? ' : ' + t.slice(0, 160) : ''}`); e.statut = 502; throw e; }
+    return r.json();
+  }
+}
+
+// mise à plat d'un résultat : objet simple ou { fields: [{ name, value | values }] }
+function aPlat(x) {
+  if (!x || typeof x !== 'object') return {};
+  const o = { ...x };
+  if (Array.isArray(x.fields)) x.fields.forEach((f) => { if (f && f.name) o[f.name] = f.value !== undefined ? f.value : f.values; });
+  return o;
+}
+const v = (o, ...noms) => { for (const n of noms) { const k = Object.keys(o).find((c) => c.toLowerCase() === n.toLowerCase()); if (k && o[k] != null && o[k] !== '') return o[k]; } return null; };
+const texte = (x) => (Array.isArray(x) ? x.join(', ') : x == null ? '' : String(x)).replace(/\s+/g, ' ').trim();
+const jour = (d) => { const s = String(d || '').replace(/\D/g, ''); return s.length >= 8 ? s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4) : (d ? String(d) : null); };
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).json({ erreur: 'GET ou POST attendu' });
+  let corps = req.method === 'GET' ? (req.query || {}) : req.body;   // GET : essai direct (?siren=…&denomination=…&brut=1)
+  if (typeof corps === 'string') { try { corps = JSON.parse(corps); } catch { corps = {}; } }
+  const siren = String(corps?.siren ?? '').replace(/\D/g, '');
+  const nom = String(corps?.denomination ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+    .replace(/\b(SAS|SASU|SARL|EURL|SA|SCA|SCEA|SCI|SC|GFA|GFV|EARL|GAEC|SNC|SOCIETE|STE)\b/g, ' ').replace(/[^A-Z0-9]+/g, ' ').trim();
+  if (siren.length !== 9 && !nom) return res.status(400).json({ erreur: 'siren ou dénomination requis' });
+  const parNom = nom ? '[(DEPOSANT OU DEPOTIT)=(' + nom.split(' ').filter((m) => m.length > 1).join(' ET ') + ')]' : '';
+  const query = [siren.length === 9 ? '[ApplicantIdentifier=' + siren + ']' : '', parNom].filter(Boolean).join(' OU ');
+  try {
+    const d = await rechercher(query);
+    const liste = Array.isArray(d) ? d : (d.results || d.result || d.marques || d.content || d.hits || []);
+    const total = (d.metadata && (d.metadata.count ?? d.metadata.total)) ?? d.total ?? d.count ?? liste.length;
+    const marques = liste.map(aPlat).map((o) => {
+      const numero = texte(v(o, 'ApplicationNumber', 'applicationNumber'));
+      const ukey = texte(v(o, 'ukey'));
+      const office = texte(v(o, 'office', 'collection')) || (ukey.startsWith('FMARK') ? 'FR' : ukey.startsWith('EM') ? 'EU' : ukey.startsWith('WO') ? 'WO' : '') || (/^\d{7}$/.test(numero) ? 'FR' : '');
+      const deposant = texte(v(o, 'DEPOSANT', 'Applicant', 'applicant'));
+      const identifiant = texte(v(o, 'ApplicantIdentifier'));
+      return {
+        numero, office, ukey,
+        marque: texte(v(o, 'Mark', 'mark')) || '(marque figurative)',
+        classes: texte(v(o, 'ClassNumber', 'classNumber')),
+        statut: texte(v(o, 'MarkCurrentStatusCode', 'markCurrentStatusCode', 'status')),
+        deposant,
+        depose_le: jour(v(o, 'ApplicationDate', 'applicationDate')),
+        expire_le: jour(v(o, 'ExpiryDate', 'expiryDate')),
+        trouvee_par: siren && identifiant.includes(siren) ? 'SIREN' : 'nom',
+        notice: numero ? 'https://data.inpi.fr/marques/' + (office && office !== 'FR' ? office : 'FR') + numero.replace(/^(FR|EU|WO)/, '') : null,
+      };
+    });
+    return res.status(200).json({
+      siren: siren || null, recherche: query, total, marques,
+      tronque: Number(total) > marques.length,
+      brut: req.query?.brut ? (liste[0] ?? d) : undefined,
+      source: 'INPI — base marques (FR, EU, WO), interface API PI',
+    });
+  } catch (e) {
+    const statut = e.statut || (e.name === 'AbortError' ? 504 : 502);
+    return res.status(statut).json({ erreur: e.name === 'AbortError' ? 'passerelle INPI : délai dépassé' : e.message });
+  }
+}
