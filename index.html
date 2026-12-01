@@ -267,6 +267,18 @@
       <div class="chiffres" id="chiffres-terres" style="margin:10px 0"></div>
       <div class="defile"><table id="t-terres"><thead><tr><th>Parcelle</th><th>Commune</th><th>Catégorie</th><th class="n">Contenance (m²)</th><th class="n">Barème (€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-terres"></p>
+      <h3>Ventes enregistrées (DVF) : historique des parcelles et ventes de vignes des communes</h3>
+      <div class="explication">Demandes de valeurs foncières de la DGFiP (jeu « DVF géolocalisées », data.gouv.fr, Licence ouverte), fenêtre glissante de cinq ans (juillet 2021 à juin 2026). Deux lectures : les mutations qui ont porté sur une parcelle de la société ; les ventes de vignes nues (toutes les parcelles de la vente en nature de vigne, sans bâtiment) des communes du portefeuille, avec leur prix à l’hectare, à rapprocher du barème. Le fichier ne recense que les mutations publiées au service de la publicité foncière : une cession de parts ou d’actions de société n’y figure pas. Le prix d’une vente peut comprendre des éléments non fonciers (bâtiments, matériel, stocks) ; une vente portant aussi sur des parcelles d’autres communes paraît plus chère qu’elle n’est.</div>
+      <div class="etat" id="etat-dvf" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-dvf" style="margin:10px 0"></div>
+      <h4 style="margin:12px 0 6px">Ventes de vignes nues, par commune</h4>
+      <div class="defile"><table id="t-dvf-communes" style="min-width:600px"><thead><tr><th>Commune</th><th class="n">Ventes</th><th class="n">Surface vendue (ha)</th><th class="n">Prix à l’hectare : bas</th><th class="n">médian</th><th class="n">haut</th></tr></thead><tbody></tbody></table></div>
+      <details style="margin-top:8px"><summary>Détail des ventes de vignes nues</summary>
+        <div class="defile"><table id="t-dvf-ventes" style="min-width:640px"><thead><tr><th>Date</th><th>Commune</th><th class="n">Parcelles</th><th class="n">Surface (ha)</th><th class="n">Prix (€)</th><th class="n">€/ha</th><th>Observation</th></tr></thead><tbody></tbody></table></div>
+      </details>
+      <h4 style="margin:12px 0 6px">Mutations portant sur des parcelles de la société</h4>
+      <div class="defile"><table id="t-dvf-historique" style="min-width:640px"><thead><tr><th>Date</th><th>Nature</th><th class="n">Valeur (€)</th><th class="n">Parcelles de la mutation</th><th>Parcelles de la société</th><th>Contenu</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-dvf"></p>
     </div>
 
     <div data-panneau="ecarts" hidden>
@@ -499,7 +511,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -531,6 +543,7 @@ const ETAPES_SUITE = [
   ["supposées louées", () => fermages(), ["louees"]],
   ["valorisation des vignes", () => valoriser(), ["valeur"]],
   ["valorisation des terres", () => valoriserTerres(), []],
+  ["ventes enregistrées (DVF)", () => ventesDvf(), []],
   ["groupe et société mère", () => groupe(), []],   /* pastille Groupe libérée après les marques */
   ["actes et comptes au RNE", () => rne(), []],
   ["marques, dessins et modèles", () => marques(), []],
@@ -1147,6 +1160,56 @@ async function marques(){
   $("t-marques").tBodies[0].innerHTML = toutes.map(ligne).join("") || '<tr><td colspan="7" class="aide">Aucune marque trouvée pour les sociétés interrogées.</td></tr>';
   etat("etat-marques", lot.length + " société" + (lot.length > 1 ? "s" : "") + " interrogée" + (lot.length > 1 ? "s" : "") + " à l’INPI." + (ETAT.marques.nonTraitees ? " " + ETAT.marques.nonTraitees + " société(s) au-delà de 10 non interrogée(s)." : "") + (erreurs.length ? " " + erreurs.join(" ; ") + "." : ""), erreurs.length > 0);
   piecesAReclamer();
+}
+
+/* ---------- envoi 30 (01/12/2026) : ventes enregistrées (DVF), second rang ----------
+   Une commune par appel (/api/dvf), deux à la fois. Historique : mutations portant sur une parcelle détenue. Comparables :
+   « vignes nues » = vente (nature « Vente »), sans local, toutes les parcelles en nature de vigne, au moins 10 ares, prix > 0 ;
+   prix à l'hectare = valeur foncière / surface des parcelles. Une mutation présente dans plusieurs communes interrogées
+   (même identifiant) est réunie avant calcul. Médiane, plus bas et plus haut par commune ; aucune moyenne. */
+function mediane(t){ const a = t.slice().sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; }
+async function ventesDvf(){
+  const P = ETAT.parcelles || []; if(!P.length) return;
+  const parCommune = new Map(); P.forEach((p) => { const c = p.ref.slice(0, 5); (parCommune.get(c) || parCommune.set(c, []).get(c)).push(p.ref); });
+  const noms = new Map(P.map((p) => [p.ref.slice(0, 5), p.commune || p.ref.slice(0, 5)]));
+  const file = [...parCommune], reponses = [], echecs = []; let fait = 0;
+  const ouvrier = async () => { while(file.length){ const [c, refs] = file.shift();
+    etat("etat-dvf", "Ventes enregistrées (DVF) : " + fait + " / " + parCommune.size + " commune(s)…");
+    try{ const r = await fetch("/api/dvf", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({commune: c, parcelles: refs})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); reponses.push(d); if((d.erreurs || []).length) echecs.push(noms.get(c) + " : " + d.erreurs.join(" ; ")); }
+    catch(x){ echecs.push(noms.get(c) + " : " + (x.message || x)); }
+    fait++; } };
+  await Promise.all([ouvrier(), ouvrier()]);
+  /* réunion des mutations par identifiant */
+  const muts = new Map();
+  reponses.forEach((d) => d.mutations.forEach((m) => { const e = muts.get(m.id);
+    if(!e) muts.set(m.id, Object.assign({}, m, {communes: new Set([d.commune]), parcelles: m.parcelles.slice(), locaux: m.locaux.slice(), concerne: m.concerne.slice()}));
+    else { e.communes.add(d.commune); e.parcelles.push(...m.parcelles); e.locaux.push(...m.locaux); e.concerne.push(...m.concerne); } }));
+  const ventes = [], historique = [];
+  muts.forEach((m) => {
+    const m2 = m.parcelles.reduce((s, x) => s + (x.m2 || 0), 0), vigneM2 = m.parcelles.filter((x) => x.vigne).reduce((s, x) => s + (x.m2 || 0), 0);
+    const contenu = [vigneM2 ? ha(vigneM2) + " ha de vigne" : "", m2 - vigneM2 > 0 ? ha(m2 - vigneM2) + " ha d’autres natures" : "", m.locaux.length ? m.locaux.length + " local" + (m.locaux.length > 1 ? "aux" : "") + " (" + [...new Set(m.locaux.map((l) => l.type))].join(", ") + ")" : ""].filter(Boolean).join(", ");
+    if(m.concerne.length) historique.push({date: m.date, nature: m.nature, valeur: m.valeur, nb: new Set(m.parcelles.map((x) => x.ref)).size, refs: [...new Set(m.concerne)].sort(), contenu});
+    const nue = /^vente$/i.test(m.nature) && !m.locaux.length && m.parcelles.length && m.parcelles.every((x) => x.vigne) && m2 >= 1000 && m.valeur > 0;
+    if(nue) ventes.push({date: m.date, communes: [...m.communes], nb: new Set(m.parcelles.map((x) => x.ref)).size, m2, valeur: m.valeur, ha: m.valeur / (m2 / 1e4),
+      obs: [m.concerne.length ? "porte sur des parcelles de la société" : "", m.communes.size > 1 ? "plusieurs communes" : "", m.dispositions > 1 ? m.dispositions + " dispositions" : ""].filter(Boolean).join(" ; ")});
+  });
+  ventes.sort((a, b) => b.date.localeCompare(a.date)); historique.sort((a, b) => b.date.localeCompare(a.date));
+  const communes = new Map();
+  ventes.forEach((v) => { const c = v.communes[0], e = communes.get(c) || {nom: noms.get(c) || c, n: 0, m2: 0, prix: []}; e.n++; e.m2 += v.m2; e.prix.push(v.ha); communes.set(c, e); });
+  const stats = [...communes].map(([c, e]) => ({c, nom: e.nom, n: e.n, m2: e.m2, bas: Math.min(...e.prix), med: mediane(e.prix), haut: Math.max(...e.prix)})).sort((a, b) => b.n - a.n);
+  const annees = new Map(); reponses.forEach((d) => d.annees.forEach((a) => annees.set(a.annee, a.libelle)));
+  ETAT.dvf = {ventes, historique, stats, communes: parCommune.size, repondues: reponses.length, echecs, periode: [...annees.values()].sort()};
+  const eur = (x) => nf.format(Math.round(x));
+  $("chiffres-dvf").innerHTML = chiffre(nf.format(reponses.length) + " / " + nf.format(parCommune.size), "communes interrogées") + chiffre(nf.format(ventes.length), "ventes de vignes nues") + chiffre(nf.format(historique.length), "mutations portant sur des parcelles de la société");
+  $("t-dvf-communes").tBodies[0].innerHTML = stats.map((x) => "<tr><td>" + echap(x.nom) + '</td><td class="n">' + x.n + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + eur(x.bas) + '</td><td class="n">' + eur(x.med) + '</td><td class="n">' + eur(x.haut) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Aucune vente de vignes nues dans les communes du portefeuille sur la période.</td></tr>';
+  $("t-dvf-ventes").tBodies[0].innerHTML = ventes.map((v) => "<tr><td>" + dateFr(v.date) + "</td><td>" + echap(v.communes.map((c) => noms.get(c) || c).join(", ")) + '</td><td class="n">' + v.nb + '</td><td class="n">' + ha(v.m2) + '</td><td class="n">' + eur(v.valeur) + '</td><td class="n">' + eur(v.ha) + "</td><td>" + echap(v.obs) + "</td></tr>").join("")
+    || '<tr><td colspan="7" class="aide">Aucune.</td></tr>';
+  $("t-dvf-historique").tBodies[0].innerHTML = historique.map((h) => "<tr><td>" + dateFr(h.date) + "</td><td>" + echap(h.nature) + '</td><td class="n">' + (h.valeur != null ? eur(h.valeur) : "—") + '</td><td class="n">' + h.nb + '</td><td class="ref">' + echap(h.refs.join(", ")) + "</td><td>" + echap(h.contenu) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Aucune mutation publiée sur les parcelles de la société depuis juillet 2021.</td></tr>';
+  $("aide-dvf").textContent = "Période couverte : " + (ETAT.dvf.periode.join(", ") || "—") + ". Source : demandes de valeurs foncières (DGFiP), jeu « DVF géolocalisées » (Etalab, data.gouv.fr), Licence ouverte 2.0 ; données sans nom, réidentification des personnes interdite par les conditions d’utilisation de la DGFiP. Prix à l’hectare : valeur foncière rapportée à la surface des parcelles de la vente.";
+  etat("etat-dvf", echecs.length ? "Réponse incomplète : " + echecs.join(" ; ") : "", echecs.length > 0);
 }
 
 /* ---------- envoi 12 (30/11/2026) : urbanisme par URBA ----------
@@ -1862,7 +1925,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=22");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=23");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
