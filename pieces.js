@@ -450,12 +450,16 @@
   }
   /* image pour la lecture d'un acte : noir et blanc, longs traits (bordures de tableau) effacés */
   function imageSansTraits(im) {
-    const { W, H } = im, n = new Uint8Array(im.noir), V = Math.round(H * 0.02), Hz = Math.round(W * 0.06);
-    for (let x = 0; x < W; x++) { let d = -1; for (let y = 0; y <= H; y++) { const k = y < H && n[y * W + x]; if (k && d < 0) d = y; if (!k && d >= 0) { if (y - d >= V) for (let z = d; z < y; z++) n[z * W + x] = 0; d = -1; } } }
-    for (let y = 0; y < H; y++) { let d = -1; for (let x = 0; x <= W; x++) { const k = x < W && n[y * W + x]; if (k && d < 0) d = x; if (!k && d >= 0) { if (x - d >= Hz) for (let z = d; z < x; z++) n[y * W + z] = 0; d = -1; } } }
+    const { W, H } = im, n = noirSansTraits(im);
     const c = document.createElement("canvas"); c.width = W; c.height = H; const cx = c.getContext("2d"), dt = cx.createImageData(W, H), p = dt.data;
     for (let i = 0, j = 0; i < n.length; i++, j += 4) { const v = n[i] ? 0 : 255; p[j] = p[j + 1] = p[j + 2] = v; p[j + 3] = 255; }
     cx.putImageData(dt, 0, 0); return c;
+  }
+  function noirSansTraits(im) {
+    const { W, H } = im, n = new Uint8Array(im.noir), V = Math.round(H * 0.02), Hz = Math.round(W * 0.06);
+    for (let x = 0; x < W; x++) { let d = -1; for (let y = 0; y <= H; y++) { const k = y < H && n[y * W + x]; if (k && d < 0) d = y; if (!k && d >= 0) { if (y - d >= V) for (let z = d; z < y; z++) n[z * W + x] = 0; d = -1; } } }
+    for (let y = 0; y < H; y++) { let d = -1; for (let x = 0; x <= W; x++) { const k = x < W && n[y * W + x]; if (k && d < 0) d = x; if (!k && d >= 0) { if (x - d >= Hz) for (let z = d; z < x; z++) n[y * W + z] = 0; d = -1; } } }
+    return n;
   }
   async function lireBailScan(doc, w, texte1, opts, nom) {
     const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
@@ -468,6 +472,178 @@
     /* bailleurs non nommés dans l'acte (copie anonymisée) : la page suivant la fin de l'acte (état des lieux, procuration) les nomme souvent */
     if (!r.bailleur && n < doc.numPages) { n++; dire("Lecture optique de la page " + n + " (annexe)…");
       const im = await imagePage(await doc.getPage(n)); texte += (await w.recognize(imageSansTraits(im))).data.text + "\n"; r = racine.VITIS_BAIL.analyserBail(texte, nom); } r.lecture = "optique"; r.pages = doc.numPages; r.pages_lues = n; r.fin_acte = /DONT ACTE/i.test(texte); r.texte_lu = texte; return r;
+  }
+  /* ---------- envoi 25 (01/12/2026) : arrêté préfectoral fixant le prix annuel des vins (fermages viticoles, Gironde) ----------
+     PDF scanné (DDTM de la Gironde) : tableaux « APPELLATIONS | TONNEAU 900 L | HECTOLITRE » par section (vins blancs liquoreux,
+     vins blancs secs, vins rouges et rosés). Contrôle de lecture : prix de l'hectolitre = tonneau ÷ 9, arrondi aux 50 centimes
+     (arrêté-cadre du 8 décembre 2021, art. 7 A). L'arrêté modificatif ne porte que sur les rubriques qu'il cite (frais de mise en bouteille). */
+  const nombreFr = (t) => { const v = parseFloat(String(t).replace(/[\s\u00a0.]/g, "").replace(",", ".")); return isFinite(v) ? v : null; };
+  function analyserPrixVins(texte, entete) {
+    const r = { type: "prix_vins", modificatif: /modificati/i.test(entete + " " + texte.slice(0, 1500)), date_arrete: null, campagne: null, recolte: null, prix: [], bouteille_ht: null, douteux: 0 };
+    let m = /Arr[êe]t[ée] du (\d{1,2}(?:er)?) ([a-zéû]+) (\d{4})/i.exec(entete);
+    const MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+    if (m) { const i = MOIS.indexOf(m[2].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")); if (i >= 0) r.date_arrete = m[3] + "-" + String(i + 1).padStart(2, "0") + "-" + String(parseInt(m[1], 10)).padStart(2, "0"); }
+    else if ((m = /du (\d{2})(\d{2})(\d{4})/.exec(entete))) r.date_arrete = m[3] + "-" + m[2] + "-" + m[1];
+    if ((m = /campagne\s*(\d{4})\s*[-–]\s*(\d{4})/i.exec(entete + " " + texte))) r.campagne = m[1] + "-" + m[2];
+    if ((m = /R[ée]colte\s*(\d{4})/i.exec(texte))) r.recolte = +m[1];
+    if ((m = /mise en bouteille\s*:?\s*(\d+[,.]\d+)\s*€?\s*H\.?\s*T/i.exec(texte))) r.bouteille_ht = nombreFr(m[1]);
+    let couleur = null, sorte = null;
+    texte.split(/\n/).forEach((l) => {
+      const t = norm(l.replace(/[|‘’“”„«»_]/g, " "));
+      if (/VINS\s+BLANCS/i.test(t)) { couleur = "blanc"; sorte = null; return; }
+      if (/VINS\s+ROUGES/i.test(t)) { couleur = "rouge"; sorte = null; return; }
+      if (/^LIQUOREUX/i.test(t)) { sorte = "liquoreux"; return; }
+      if (/^SECS?\b/i.test(t)) { sorte = "sec"; return; }
+      const x = /^[^A-Za-zÀ-ÿ0-9]*([A-Za-zÀ-ÿ1][A-Za-zÀ-ÿ0-9 '’.\-]*?[A-Za-zÀ-ÿ])\s+(\d{1,2}[\s\u00a0.]?\d{3}[,.]\d{2}|\d{3}[,.]\d{2})\s+[^\d]{0,3}(\d{1,4}[,.]\d{2})\b/.exec(t);
+      if (!x || !couleur) return;
+      const nom = norm(x[1]).toUpperCase(); if (/APPELLATION|TONNEAU|HECTOLITRE|CAT[ÉE]GORIE/.test(nom)) return;
+      const tonneau = nombreFr(x[2]), hl = nombreFr(x[3]), calc = tonneau != null ? Math.round(tonneau / 9 * 2) / 2 : null;
+      const sur = calc != null && hl != null && Math.abs(calc - hl) <= 0.5;
+      if (!sur) r.douteux++;
+      r.prix.push({ couleur, sorte: couleur === "blanc" ? sorte : null, appellation: nom, tonneau, hl: sur ? hl : (calc != null ? calc : hl), hl_lu: hl, douteux: !sur });
+    });
+    return r;
+  }
+  /* lignes de tableau : bandes entre deux traits horizontaux (plus du tiers de la largeur), découpées par les traits verticaux ;
+     les trois dernières cases d'une ligne = appellation, tonneau, hectolitre */
+  /* scan légèrement de travers (0,2 à 0,4 degré sur l'arrêté de 2025) : les traits du tableau ne tiennent plus sur une rangée de pixels.
+     On cherche l'inclinaison qui concentre le mieux l'encre par rangées, puis on redresse la page. */
+  function projection(noir, W, H, t) {
+    const rows = new Float64Array(Math.ceil(H / 2) + Math.ceil(W * Math.abs(t) / 2) + 4), dec = t < 0 ? Math.ceil(W * -t / 2) + 2 : 2;
+    for (let y = 0; y < H; y += 2) for (let x = 0, o = y * W; x < W; x += 2) if (noir[o + x]) rows[Math.round((y - x * t) / 2) + dec]++;
+    let sc = 0; for (let i = 0; i < rows.length; i++) sc += rows[i] * rows[i]; return sc;
+  }
+  function redresser(im) {
+    let best = 0, sc0 = projection(im.noir, im.W, im.H, 0), sc = sc0;
+    for (let a = -1.5; a <= 1.51; a += 0.1) { if (Math.abs(a) < 0.05) continue; const v = projection(im.noir, im.W, im.H, Math.tan(a * Math.PI / 180)); if (v > sc) { sc = v; best = a; } }
+    if (!best) return im;
+    let choix = im, scChoix = sc0;
+    [best, -best].forEach((a) => {
+      const c = document.createElement("canvas"); c.width = im.W; c.height = im.H; const cx = c.getContext("2d", { willReadFrequently: true });
+      cx.fillStyle = "#fff"; cx.fillRect(0, 0, im.W, im.H); cx.translate(im.W / 2, im.H / 2); cx.rotate(a * Math.PI / 180); cx.drawImage(im.cv, -im.W / 2, -im.H / 2);
+      const px = cx.getImageData(0, 0, im.W, im.H).data, noir = new Uint8Array(im.W * im.H);
+      for (let i = 0, j = 0; j < noir.length; i += 4, j++) noir[j] = (px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114) < 128 ? 1 : 0;
+      const v = projection(noir, im.W, im.H, 0); if (v > scChoix) { scChoix = v; choix = { cv: c, W: im.W, H: im.H, noir, angle: a }; } });
+    return choix;
+  }
+  /* colonnes du tableau : traits verticaux de la page (tronçons verticaux d'au moins 20 pixels, cumulés sur toute la hauteur) ;
+     on garde les quatre plus marqués : bord gauche, deux séparateurs, bord droit */
+  function colonnesTableau(im) {
+    const { W, H, noir } = im, col = new Float64Array(W);
+    for (let x = 0; x < W; x++) { let d = -1; for (let y = 0; y <= H; y++) { const k = y < H && noir[y * W + x]; if (k && d < 0) d = y; if (!k && d >= 0) { if (y - d >= 20) col[x] += y - d; d = -1; } } }
+    const lisse = new Float64Array(W); for (let x = 0; x < W; x++) for (let k = -2; k <= 2; k++) if (x + k >= 0 && x + k < W) lisse[x] += col[x + k];
+    const pics = []; for (let x = 1; x < W - 1; x++) if (lisse[x] > 100 && lisse[x] >= lisse[x - 1] && lisse[x] > lisse[x + 1]) pics.push({ x, v: lisse[x] });
+    const fus = []; pics.forEach((p) => { const d = fus[fus.length - 1]; if (d && p.x - d.x < 22) { if (p.v > d.v) { d.x = p.x; d.v = p.v; } } else fus.push({ ...p }); });
+    /* quatre traits espacés d'au moins un dixième de page (le cadre « VINS BLANCS » double parfois le bord gauche), les plus marqués */
+    const cand = fus.sort((a, b) => b.v - a.v).slice(0, 8).sort((a, b) => a.x - b.x); let mieux = null, vm = -1;
+    for (let a = 0; a < cand.length; a++) for (let b = a + 1; b < cand.length; b++) for (let c = b + 1; c < cand.length; c++) for (let d = c + 1; d < cand.length; d++) {
+      const q = [cand[a], cand[b], cand[c], cand[d]]; if (q.some((p, i) => i && p.x - q[i - 1].x < W * 0.1) || q[3].x - q[0].x < W * 0.4) continue;
+      const v = q.reduce((t, p) => t + p.v, 0); if (v > vm) { vm = v; mieux = q.map((p) => p.x); } }
+    return mieux;
+  }
+  /* case lue sur l'image en niveaux de gris (traits du tableau effacés), agrandie deux fois et demie : les chiffres fins du scan passent mieux */
+  async function lireCaseGris(w, im, net, x0, y0, x1, y1) {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(im.W, Math.round(x1)); y1 = Math.min(im.H, Math.round(y1));
+    if (x1 - x0 < 6 || y1 - y0 < 6 || encre(net, x0, y0, x1, y1) * (x1 - x0) * (y1 - y0) < 15) return "";
+    const g = im.cv.getContext("2d", { willReadFrequently: true }).getImageData(x0, y0, x1 - x0, y1 - y0), p = g.data;
+    const hh = y1 - y0, ww = x1 - x0, blanc = (x, y) => { const o = (y * ww + x) * 4; p[o] = p[o + 1] = p[o + 2] = 255; };
+    for (let y = 0; y < hh; y++) for (let x = 0; x < ww; x++) { const k = (y + y0) * im.W + x + x0; if (im.noir[k] && !net.noir[k]) blanc(x, y); }
+    /* restes de traits : colonne noire sur plus des deux tiers de la hauteur, rangée noire sur plus de la moitié de la largeur */
+    for (let x = 0; x < ww; x++) { let n = 0; for (let y = 0; y < hh; y++) n += im.noir[(y + y0) * im.W + x + x0]; if (n > hh * 0.66) for (let y = 0; y < hh; y++) blanc(x, y); }
+    for (let y = 0; y < hh; y++) { let n = 0; for (let x = 0; x < ww; x++) n += im.noir[(y + y0) * im.W + x + x0]; if (n > ww * 0.5) for (let x = 0; x < ww; x++) blanc(x, y); }
+    const t = document.createElement("canvas"); t.width = x1 - x0; t.height = y1 - y0; t.getContext("2d").putImageData(g, 0, 0);
+    const Z = 2.5, m = 20, c = document.createElement("canvas"); c.width = Math.round(t.width * Z) + 2 * m; c.height = Math.round(t.height * Z) + 2 * m;
+    const cx = c.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, c.width, c.height); cx.imageSmoothingEnabled = true; cx.drawImage(t, m, m, t.width * Z, t.height * Z);
+    return norm((await w.recognize(c)).data.text);
+  }
+  const montantCase = (t) => { let c = String(t || "").replace(/[^\d,]/g, ""); if (!c) return null;
+    if (!c.includes(",") && c.length >= 3) c = c.slice(0, -2) + "," + c.slice(-2); return nombreFr(c); };
+  /* intitulés des tableaux de l'arrêté (Gironde, campagne 2024-2025) : sert à corriger les fautes de lecture des noms ; un nom inconnu
+     n'est gardé que si son prix au tonneau et son prix à l'hectolitre concordent (appellation nouvelle d'une autre année) */
+  const PRIX_NOMS = ["BORDEAUX SUPERIEURS", "COTES DE BORDEAUX SAINT MACAIRE", "1ERE COTES DE BORDEAUX", "GRAVES SUPERIEURS", "CADILLAC", "CERONS", "LOUPIAC",
+    "SAINTE CROIX DU MONT", "BARSAC", "SAUTERNES", "BORDEAUX", "COTES DE BOURG", "COTES DE BORDEAUX", "ENTRE DEUX MERS", "ENTRE DEUX MERS HAUT BENAUGE",
+    "GRAVES DE VAYRES", "GRAVES", "PESSAC LEOGNAN", "VINS SANS INDICATION GEOGRAPHIQUE", "IGP VIN DE PAYS ATLANTIQUE", "BORDEAUX ROSE", "CLAIRET",
+    "BORDEAUX SUPERIEUR", "MEDOC", "HAUT MEDOC", "LISTRAC", "MOULIS", "SAINT ESTEPHE", "MARGAUX", "SAINT JULIEN", "PAUILLAC", "LUSSAC", "PUISSEGUIN",
+    "MONTAGNE", "SAINT GEORGES", "SAINT EMILION", "LALANDE DE POMEROL", "POMEROL", "FRONSAC", "CANON FRONSAC"];
+  function nettoyerPrix(prix) {
+    const compact = (t) => majSansAccent(t).replace(/[^A-Z0-9]/g, "");
+    const garde = [];
+    prix.forEach((x) => {
+      const c = compact(x.appellation); let nom = null, dm = 99, d2 = 99;
+      PRIX_NOMS.forEach((k) => { const d = distance(c, k.replace(/ /g, "")); if (d < dm) { d2 = dm; dm = d; nom = k; } else if (d < d2) d2 = d; });
+      /* nom suivi de bruit (« CANON FRONSAC LS EE ») : le plus long intitulé connu qui l'ouvre */
+      const debut = PRIX_NOMS.filter((k) => k.length >= 5 && c.startsWith(k.replace(/ /g, ""))).sort((a, b) => b.length - a.length)[0];
+      if (dm <= Math.max(1, Math.floor(c.length / 4)) || (dm <= 2 && c.length >= 5 && d2 - dm >= 2)) x.appellation = nom;
+      else if (debut) x.appellation = debut;
+      else if (x.douteux || c.length < 4) return;
+      if (!(x.hl >= 10)) return;
+      const i = garde.findIndex((y) => y.couleur === x.couleur && y.sorte === x.sorte && y.appellation === x.appellation);
+      if (i < 0) garde.push(x); else if (garde[i].douteux && !x.douteux) garde[i] = x;
+    });
+    return garde;
+  }
+  async function lirePrixVins(doc, opts, entete) {
+    const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
+    dire("Lecture optique de l’arrêté du prix des vins : chargement…");
+    await chargerTesseract();
+    const T = racine.Tesseract, cree = () => T.createWorker("fra", 1, OCR_CHEMINS);
+    const [page, mot, nombre, nombre2] = await Promise.all([cree(), cree(), cree(), cree()]);
+    try {
+      await mot.setParameters({ tessedit_pageseg_mode: "7" });
+      await nombre.setParameters({ tessedit_pageseg_mode: "7", tessedit_char_whitelist: "0123456789, " });
+      await nombre2.setParameters({ tessedit_char_whitelist: "0123456789, " });
+      let texte = ""; const prix = []; let couleur = null, sorte = null;
+      for (let n = 1; n <= Math.min(doc.numPages, 8); n++) {
+        dire("Lecture optique de l’arrêté du prix des vins : page " + n + " sur " + doc.numPages + "…");
+        const im = redresser(await imagePage(await doc.getPage(n)));
+        const net = { W: im.W, H: im.H, noir: noirSansTraits(im) };
+        const r = await page.recognize(imageSansTraits(im), {}, { text: true, tsv: true }); texte += r.data.text + "\n";
+        /* intitulés de section, avec leur hauteur sur la page */
+        const reperes = [];
+        String(r.data.tsv || "").split("\n").forEach((l) => { const c = l.split("\t"); if (c.length < 12) return; const mt = majSansAccent(c[11]), y = +c[7];
+          if (/BLANCS/.test(mt)) reperes.push({ y, couleur: "blanc", sorte: null }); else if (/ROUGES/.test(mt)) reperes.push({ y, couleur: "rouge", sorte: null });
+          else if (/LIQUOREUX/.test(mt)) reperes.push({ y, sorte: "liquoreux" }); else if (/^\W*S?ECS\W*$/.test(mt) && mt.length <= 6) reperes.push({ y, sorte: "sec" }); });
+        reperes.sort((a, b) => a.y - b.y);
+        const C = colonnesTableau(im); if (!C) continue;
+        /* lignes : mots lus dans la colonne des appellations, regroupés par ligne de la lecture pleine page */
+        const parLigne = new Map();
+        String(r.data.tsv || "").split("\n").forEach((l) => { const c = l.split("\t"); if (c.length < 12 || c[0] !== "5" || !/[A-Za-zÀ-ÿ]/.test(c[11])) return;
+          const x = +c[6], y = +c[7], w = +c[8], h = +c[9]; if (x + w / 2 < C[0] || x + w / 2 > C[1] || h > 80) return;
+          const k = c[2] + "|" + c[3] + "|" + c[4], e = parLigne.get(k) || { y0: 1e9, y1: 0 }; e.y0 = Math.min(e.y0, y); e.y1 = Math.max(e.y1, y + h); parLigne.set(k, e); });
+        /* rangées : traits horizontaux sur plus de la moitié de la largeur du tableau ; une bande deux fois trop haute (trait manquant) est coupée en deux */
+        const hs = []; for (let y = 0; y < im.H; y++) { let c = 0; for (let x = C[0], o = y * im.W; x <= C[3]; x++) c += im.noir[o + x]; if (c > (C[3] - C[0]) * 0.5) hs.push(y); }
+        const Hl = regrouper(hs), brutes = []; for (let i = 0; i + 1 < Hl.length; i++) { const h = Hl[i + 1] - Hl[i]; if (h >= 22 && h <= 160) brutes.push({ y0: Hl[i] + 2, y1: Hl[i + 1] - 2 }); }
+        const hm = brutes.map((b) => b.y1 - b.y0).sort((a, b) => a - b)[Math.floor(brutes.length / 3)] || 40, bandes = [];
+        brutes.forEach((b) => { const k = Math.max(1, Math.round((b.y1 - b.y0) / hm)); for (let j = 0; j < k; j++) bandes.push({ y0: b.y0 + (b.y1 - b.y0) * j / k, y1: b.y0 + (b.y1 - b.y0) * (j + 1) / k }); });
+        /* rangées que la lecture pleine page voit mais qu'aucun trait ne délimite */
+        [...parLigne.values()].forEach((t) => { if (!bandes.some((b) => t.y0 + 4 >= b.y0 && t.y1 - 4 <= b.y1)) bandes.push({ y0: t.y0 - 9, y1: t.y1 + 9 }); });
+        bandes.sort((a, b) => a.y0 - b.y0);
+        for (let k = 0; k < bandes.length; k++) {
+          const b = bandes[k], y0 = Math.max(0, b.y0), y1 = Math.min(im.H, b.y1);
+          dire("Lecture optique de l’arrêté du prix des vins : page " + n + ", ligne " + (k + 1) + " sur " + bandes.length + "…");
+          reperes.filter((x) => x.y < b.y0).forEach((x) => { if (x.couleur) { couleur = x.couleur; sorte = null; } if (x.sorte) sorte = x.sorte; });
+          reperes.splice(0, reperes.filter((x) => x.y < b.y0).length);
+          const nom = (await lireCaseGris(mot, im, net, C[0] - 16, y0, C[1] - 4, y1)).replace(/^[^A-Za-zÀ-ÿ1]+|[^A-Za-zÀ-ÿ]+$/g, "");
+          if (!nom || /APPELLATION|CAT[ÉE]GORIE|MAXIMA|MINIMA|DDTM|GIRONDE/i.test(nom) || !couleur) continue;
+          /* le prix de l'hectolitre fait foi ; le prix du tonneau (900 litres, soit 9 hl) sert de contrôle : écart toléré 1,50 € (arrondis de l'arrêté) */
+          const accord = (t, h) => t >= 100 && h >= 10 && Math.abs(t / 9 - h) <= 1.5;
+          let tonneau = montantCase(await lireCaseGris(nombre, im, net, C[1] + 8, y0, C[2] - 8, y1)),
+            hl = montantCase(await lireCaseGris(nombre, im, net, C[2] + 8, y0, C[3] - 8, y1));
+          if (!accord(tonneau, hl) && (tonneau >= 100 || hl >= 10)) {   /* seconde lecture des deux cases, en mot isolé puis en ligne brute */
+            for (const mode of ["8", "13"]) { await nombre2.setParameters({ tessedit_pageseg_mode: mode });
+              const t2 = montantCase(await lireCaseGris(nombre2, im, net, C[1] + 8, y0, C[2] - 8, y1)), h2 = montantCase(await lireCaseGris(nombre2, im, net, C[2] + 8, y0, C[3] - 8, y1));
+              const essais = [[tonneau, h2], [t2, hl], [t2, h2]].find(([a, b]) => accord(a, b)); if (essais) { [tonneau, hl] = essais; break; } } }
+          if (!(tonneau >= 100) && !(hl >= 10)) continue;
+          /* l'arrêté-cadre arrondit le prix de l'hectolitre aux 50 centimes : un « 807,80 » lu est un « 807,50 » ou un « 808,00 » */
+          let arrondi = false;
+          if (hl >= 10 && Math.abs(hl * 2 - Math.round(hl * 2)) > 0.01) { const a = Math.floor(hl * 2) / 2, b = a + 0.5, cible = tonneau >= 100 ? tonneau / 9 : hl;
+            hl = Math.abs(a - cible) <= Math.abs(b - cible) ? a : b; arrondi = true; }
+          const sur = !arrondi && accord(tonneau, hl), plausible = hl >= 10 && (!(tonneau >= 100) || (hl > tonneau / 15 && hl < tonneau / 5));
+          prix.push({ couleur, sorte: couleur === "blanc" ? sorte : null, appellation: norm(nom).toUpperCase(), tonneau, hl: sur || plausible ? hl : Math.round(tonneau / 9 * 2) / 2, hl_lu: hl, douteux: !sur });
+        }
+      }
+      const r = analyserPrixVins(texte, entete); r.prix = nettoyerPrix(prix); r.douteux = prix.filter((x) => x.douteux).length; r.lecture = "optique"; r.texte_lu = texte; return r;
+    } finally { await Promise.all([page, mot, nombre, nombre2].map((w) => w.terminate())); }
   }
   async function lireScan(pdfjs, doc, opts, nom) {
     const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
@@ -491,10 +667,14 @@
     if (/DELIMITATION/i.test(p1) && /INSTITUT NATIONAL|INAO|AOC/i.test(p1 + " ")) return lireINAO(pdfjs, doc);
     if (/D[ée]claration de R[ée]colte/i.test(p1)) return lireDR(pdfjs, doc);
     if (estBail(p1)) return lireBailTexte(pdfjs, doc, opts && opts.nom);
+    /* arrêté préfectoral du prix des vins (fermages) : scan, reconnu à son bandeau de recueil des actes */
+    if (/prix annuel des vins/i.test(p1)) {
+      if (norm(p1).length > 1500) return analyserPrixVins(p1, p1);
+      if (typeof document !== "undefined") return lirePrixVins(doc, opts, norm(p1)); }
     /* pièce sans texte (scan) : attestation de l'INAO (tableau) ou bail rural (lecture optique pleine page) */
     /* page sans texte, ou presque (filigrane de salle de données : « confidential … ») */
     if (norm(p1).length < 300 && typeof document !== "undefined") return lireScan(pdfjs, doc, opts, opts && opts.nom);
     return { type: "inconnu", premiere_page: p1.slice(0, 300) };
   }
-  racine.VITIS_PIECES = { lire, refCVI, appellations, section, analyserBail: (t, n) => racine.VITIS_BAIL.analyserBail(t, n) };
+  racine.VITIS_PIECES = { lire, analyserPrixVins, refCVI, appellations, section, analyserBail: (t, n) => racine.VITIS_BAIL.analyserBail(t, n) };
 })(typeof window !== "undefined" ? window : globalThis);
