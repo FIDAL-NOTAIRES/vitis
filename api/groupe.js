@@ -28,7 +28,11 @@ async function annuaire(params) {
 }
 const nom = (x) => x.nom_raison_sociale || x.nom_complet || '';
 const siege = (x) => (x.siege ? (x.siege.adresse || [x.siege.code_postal, x.siege.libelle_commune].filter(Boolean).join(' ')) : '') || '';
-const morales = (x) => (x.dirigeants ?? []).filter((p) => p.siren && (p.type_dirigeant === 'personne morale' || !p.nom));
+// 01/12/2026 (essai réel sur Lascombes) : l'annuaire range les COMMISSAIRES AUX COMPTES parmi les dirigeants
+// personnes morales ; la remontée partait vers Ernst & Young Audit puis ses confrères. Un commissaire aux comptes
+// n'est pas un indice de contrôle : il est écarté de la remontée et de la descente.
+const CONTROLE_EXCLU = /commissaire aux comptes|commissaire aux apports|commissaire a la fusion|commissaire à la fusion/i;
+const morales = (x) => (x.dirigeants ?? []).filter((p) => p.siren && (p.type_dirigeant === 'personne morale' || !p.nom) && !CONTROLE_EXCLU.test(p.qualite || ''));
 const fiche = (x) => ({ siren: x.siren, denomination: nom(x), siege: siege(x), active: x.etat_administratif === 'A',
   nature_juridique: x.nature_juridique || null, ape: x.activite_principale || null });
 
@@ -68,7 +72,7 @@ export default async function handler(req, res) {
         const d = await annuaire({ q: membre.denomination, per_page: '25', page: String(page) });
         (d.results ?? []).forEach((x) => {
           if (x.siren === membre.siren) return;
-          const lien = (x.dirigeants ?? []).find((p) => p.siren === membre.siren);
+          const lien = (x.dirigeants ?? []).find((p) => p.siren === membre.siren && !CONTROLE_EXCLU.test(p.qualite || ''));
           if (!lien) return;
           const e = filiales.get(x.siren) || { ...fiche(x), dirigee_par: [] };
           e.dirigee_par.push({ siren: membre.siren, denomination: membre.denomination, qualite: lien.qualite || '' });
