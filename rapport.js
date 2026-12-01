@@ -236,6 +236,10 @@
       if (M6.vigueur.length) corps.push(tableau(["Marque", "Office", "Numéro", "Statut", "Classes", "Déposant ou titulaire"], M6.vigueur.map((m) => [m.marque, m.office, m.numero, m.statut, m.classes || "", m.deposant]), [], [28, 8, 13, 17, 10, 24]));
       const eteintes = M6.toutes.filter((m) => m.en_vigueur !== true);
       if (eteintes.length) corps.push(p("Éteintes ou à vérifier : " + eteintes.map((m) => m.marque + " (" + m.office + " " + m.numero + ", " + (m.statut || "statut inconnu") + ")").join(" ; ") + ".", { color: GRIS }));
+      if ((M6.modeles || []).length) {
+        corps.push(sous("Dessins et modèles déposés (base dessins et modèles de l’INPI)"));
+        corps.push(tableau(["Objet", "Office", "Dépôt", "Modèle", "Classe", "Statut", "Déposant"], M6.modeles.map((m) => [m.objet, m.office, m.numero, m.reference, m.classes || "", m.statut || "à vérifier", m.deposant]), [], [26, 7, 12, 8, 8, 17, 22]));
+      }
     }
 
     /* 7. urbanisme (envoi 12) */
@@ -275,7 +279,7 @@
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
-      "Marques : base marques de l’INPI (marques françaises, de l’Union européenne et internationales), interface API PI.",
+      "Marques, dessins et modèles : bases de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux), interface API PI.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
 
