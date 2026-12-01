@@ -378,6 +378,7 @@
       <div id="bloc-baux" hidden>
         <h3>Baux ruraux déposés</h3>
         <div class="chiffres" id="chiffres-baux" style="margin:6px 0 10px"></div>
+        <div class="explication" id="note-fusion" hidden></div>
         <div class="defile"><table id="t-baux" style="min-width:860px"><thead><tr><th>Bail</th><th>Preneur</th><th class="n">Parcelles</th><th>Durée et terme</th><th>Fermage</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
         <h3>Parcelles des baux et relevé du casier</h3>
         <div class="defile"><table id="t-baux-parcelles" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th class="n">Au bail (m²)</th><th>Bail</th><th>Relevé CVI</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
@@ -838,6 +839,7 @@ function piecesAReclamer(){
     if(R.manquantes) pieces.push("Attestation de délimitation complémentaire de l’INAO pour " + (R.manquantes > 1 ? "les " + R.manquantes + " parcelles détenues en vigne absentes" : "la parcelle détenue en vigne absente") + " de l’attestation n° " + (ETAT.inao.attestation || "?") + " (onglet Encépagement).");
     if(R.partiel) pieces.push("Plan joint à l’attestation de l’INAO pour " + (R.partiel > 1 ? "les " + R.partiel + " parcelles" : "la parcelle") + " partiellement en AOC (tracé de la limite)."); }
   if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.autrePreneur.length) ETAT.bauxRapprochement.autrePreneur.forEach((b) => pieces.push("Justificatif de la transmission à la société du bail consenti à " + (b.preneur || "un autre preneur") + (b.preneur_siren ? " (SIREN " + b.preneur_siren + ")" : "") + (b.date_acte ? " le " + dateFr(b.date_acte) : "") + " : cession, apport ou fusion, avec l’accord ou l’agrément du bailleur."));
+  if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.fusion) pieces.push("Si une fusion, un apport ou toute opération substituant une autre société au preneur est envisagé : agrément préalable et écrit de chaque bailleur (" + ETAT.bauxRapprochement.fusion.n + " bail" + (ETAT.bauxRapprochement.fusion.n > 1 ? "x" : "") + " consenti" + (ETAT.bauxRapprochement.fusion.n > 1 ? "s" : "") + " à une société), la cession du bail rural étant interdite sans cet agrément (art. L. 411-35 du code rural).");
   if((ETAT.baux || []).length) pieces.push("Avenants, congés et renouvellements des baux déposés, et justificatif du paiement des derniers fermages (bouteilles comprises).");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
@@ -1620,6 +1622,15 @@ function afficherBaux(BX){
   sansBail.forEach((x) => lp.push({ref: x.k.replace(/\|/g, " "), lieu: "", m2: null, bail: "—", cvi: "Fermier (" + nf.format(x.m2) + " m²)", m: ["en fermage au casier, aucun bail déposé"]}));
   ETAT.bauxRapprochement = {baux: lignesBaux.map((x) => ({fichier: x.b.fichier, bailleur: x.b.bailleur, date: x.b.date_acte, notaire: x.b.notaire, preneur: x.b.preneur, siren: x.b.preneur_siren, n: x.n, m2: x.m2, terme: x.t.texte, fermage: x.ferm, theorique: x.theo ? x.theo.texte : "", theoMontant: x.theo ? x.theo.montant : null, clauses: x.b.clauses.map((c) => c.texte), m: x.m})),
     parcelles: lp, sansBail: sansBail.length, sansBailM2: sansBail.reduce((s, x) => s + x.m2, 0), autrePreneur: lignesBaux.filter((x) => x.m.some((t) => /^preneur :/.test(t))).map((x) => x.b)};
+  /* envoi 26 (01/12/2026) : opération sur la société preneuse. Point « toujours prêt » du 13/11 vérifié : Cass. 3e civ., 23 avril 1976,
+     n° 75-10.009 (Bull. III n° 167) — l'interdiction de céder le bail rural (ancien art. 832, aujourd'hui L. 411-35) empêche de
+     transmettre le droit au bail par apport en société comme par fusion ; à l'inverse du bail commercial (C. com., L. 145-16). */
+  const preneursSociete = lignesBaux.filter((x) => x.b.preneur_siren || /\b(SOCI[ÉE]T[ÉE]|SCEA|SCA|SAS|SA|SARL|EARL|GFA|GAEC|GFV|SCI|CH[ÂA]TEAU)\b/i.test(x.b.preneur || ""));
+  ETAT.bauxRapprochement.fusion = preneursSociete.length ? {n: preneursSociete.length, cessibles: preneursSociete.filter((x) => /cessible/i.test(x.b.nature || "")).length,
+    texte: "Opération sur la société preneuse : la fusion de la société titulaire d’un bail rural, comme l’apport de ce bail à une autre société, la substitue comme preneur et s’analyse en une cession du bail, interdite sans l’agrément du bailleur (code rural et de la pêche maritime, art. L. 411-35 ; Cass. 3e civ., 23 avril 1976, n° 75-10.009, publié au Bulletin). À défaut d’agrément, le bailleur peut demander la résiliation du bail (art. L. 411-31, II, 1°). Même analyse probable pour la scission ou la dissolution avec transmission universelle du patrimoine (aucune décision relevée). À la différence du bail commercial, aucun texte n’écarte la clause d’agrément en cas de fusion. Une transformation régulière de la société, sans création d’une personne morale nouvelle, n’est pas une cession."} : null;
+  if(ETAT.bauxRapprochement.fusion){ const F = ETAT.bauxRapprochement.fusion;
+    $("note-fusion").innerHTML = "<b>" + F.n + (F.n > 1 ? " baux consentis" : " bail consenti") + " à une société.</b> " + echap(F.texte) + (F.cessibles ? " " + F.cessibles + " bail" + (F.cessibles > 1 ? "x sont" : " est") + " cessible" + (F.cessibles > 1 ? "s" : "") + " hors du cadre familial (art. L. 418-1 et suivants) : la cession y reste soumise à l’agrément du bailleur ou, à défaut, à l’autorisation du tribunal paritaire." : "");
+    $("note-fusion").hidden = false; } else $("note-fusion").hidden = true;
   ETAT.bauxRapprochement.prixVins = ETAT.prixVins ? {date: ETAT.prixVins.date_arrete, campagne: ETAT.prixVins.campagne, recolte: ETAT.prixVins.recolte, bouteille: (ETAT.prixVinsModif && ETAT.prixVinsModif.bouteille_ht) || ETAT.prixVins.bouteille_ht, modif: ETAT.prixVinsModif ? ETAT.prixVinsModif.date_arrete : null} : null;
   const theoTot = lignesBaux.reduce((s, x) => s + (x.theo && x.theo.montant || 0), 0);
   const surf = lignesBaux.reduce((s, x) => s + x.m2, 0), eur = lignesBaux.reduce((s, x) => s + (x.b.fermage_devise === "euros" && x.b.fermage_montant || 0), 0);
@@ -1717,7 +1728,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=19");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=20");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
