@@ -356,6 +356,14 @@
       <div id="bloc-cvi" hidden>
         <h3>Encépagement</h3>
         <div class="defile"><table id="t-cepages" style="min-width:560px"><thead><tr><th>Cépage</th><th class="n">Surface (ha)</th><th class="n">Part</th><th class="n">Âge moyen</th><th class="n">Densité moyenne (pieds/ha)</th></tr></thead><tbody></tbody></table></div>
+        <div id="bloc-conformite" hidden>
+          <h3>Conformité au cahier des charges (cépages, densités)</h3>
+          <div class="chiffres" id="chiffres-conformite" style="margin:6px 0 10px"></div>
+          <div class="defile"><table id="t-proportions" style="min-width:620px"><thead><tr><th>Appellation contrôlée</th><th class="n">Surface (ha)</th><th>Règles de proportion à l’exploitation</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
+          <div class="defile" style="margin-top:10px"><table id="t-conformite" style="min-width:900px"><thead><tr><th>Parcelle</th><th>Cépage</th><th>Plantation</th><th class="n">Densité</th><th>Écartements</th><th>Appellation contrôlée</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
+          <details class="rne" style="margin-top:10px"><summary>Textes appliqués</summary><ul class="petit" id="textes-cdc" style="margin:6px 0 0 18px"></ul></details>
+          <p class="aide">Chaque sous-parcelle du relevé est contrôlée au regard de l’appellation du produit qu’elle porte au relevé, ou à défaut de l’appellation la plus précise qui couvre la parcelle (attestation de l’INAO, sinon délimitation numérisée). Densité tirée des écartements du relevé ; date de plantation = campagne du relevé (une campagne court du 1er août au 31 juillet). Les écartements ne sont contrôlés que pour les vignes plantées après les dates de bascule des cahiers des charges (2008 ou 2009). Hors champ : taille, palissage, hauteur de feuillage, charge, pieds morts, rendements. Les cahiers des charges évoluent : la version appliquée est indiquée ci-dessus ; seuls l’ODG et l’INAO se prononcent sur le droit à l’appellation.</p>
+        </div>
         <h3>Rapprochement avec les parcelles détenues</h3>
         <div class="chiffres" id="motifs-cvi" style="margin:6px 0 10px"></div>
         <div class="defile"><table id="t-cvi-ecarts" style="min-width:680px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th class="n">Plantée (m²)</th><th>Faire-valoir (CVI)</th><th>Fichier des propriétaires</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
@@ -373,7 +381,14 @@
         <div class="defile"><table id="t-baux" style="min-width:860px"><thead><tr><th>Bail</th><th>Preneur</th><th class="n">Parcelles</th><th>Durée et terme</th><th>Fermage</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
         <h3>Parcelles des baux et relevé du casier</h3>
         <div class="defile"><table id="t-baux-parcelles" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th class="n">Au bail (m²)</th><th>Bail</th><th>Relevé CVI</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
-        <p class="aide">Baux lus dans votre navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés ; les annexes ne sont pas lues). Une ligne de parcelle illisible sur le scan est signalée par l’écart entre le total imprimé et le total lu. Le terme en cours d’un bail renouvelé est calculé sous réserve de congé : seule la pièce fait foi.</p>
+        <p class="aide">Baux lus dans votre navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés ; les annexes ne sont pas lues). Une ligne de parcelle illisible sur le scan est signalée par l’écart entre le total imprimé et le total lu. Le terme en cours d’un bail renouvelé est calculé sous réserve de congé : seule la pièce fait foi. Fermage théorique (vignes en Gironde) : surface du bail × hectolitres par hectare prévus au bail × prix de l’hectolitre de l’appellation fixé par l’arrêté préfectoral du prix des vins déposé (arrêté-cadre du 8 décembre 2021, art. 7 A) ; à comparer aux dernières quittances.</p>
+      </div>
+      <div id="bloc-prix-vins" hidden>
+        <h3>Prix des vins servant au calcul des fermages <span class="petit" id="prix-vins-titre"></span></h3>
+        <details class="rne"><summary>Prix lus sur l’arrêté préfectoral <span id="n-prix-vins"></span></summary>
+          <div class="defile"><table id="t-prix-vins" style="min-width:560px"><thead><tr><th>Vins</th><th>Appellation</th><th class="n">Tonneau (900 l)</th><th class="n">Hectolitre</th><th>Lecture</th></tr></thead><tbody></tbody></table></div>
+        </details>
+        <p class="aide">Arrêté scanné lu par lecture optique, case par case ; le prix de l’hectolitre fait foi, le prix du tonneau (9 hl) sert de contrôle. Une ligne marquée « à vérifier » se relit sur la pièce.</p>
       </div>
       <div id="bloc-inao" hidden>
         <h3>Attestation de délimitation de l’INAO <span class="petit" id="inao-titre"></span></h3>
@@ -444,7 +459,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc){
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -796,6 +811,9 @@ function piecesAReclamer(){
     if(fp.length) pieces.push("Baux ruraux des " + fp.length + " parcelle" + (fp.length > 1 ? "s" : "") + " exploitée" + (fp.length > 1 ? "s" : "") + " en fermage selon le CVI" + ((ETAT.baux || []).length ? " et non couvertes par les baux déposés" : " (" + ha(R.fermier) + " ha)") + ", avec l’identité des bailleurs.");
     const pr = R.lignes.filter((x) => x.m.some((t) => /déclarée en propriété/.test(t))).length;
     if(pr) pieces.push("Titres de propriété ou explication pour les " + pr + " parcelle" + (pr > 1 ? "s" : "") + " déclarée" + (pr > 1 ? "s" : "") + " en propriété au CVI mais absente" + (pr > 1 ? "s" : "") + " du fichier des propriétaires de la société."); }
+  if(ETAT.conformite){ const K = ETAT.conformite;
+    if(K.nbNon) pieces.push("Explications et justificatifs pour " + (K.nbNon > 1 ? "les " + K.nbNon + " sous-parcelles relevées non conformes" : "la sous-parcelle relevée non conforme") + " au cahier des charges de leur appellation (cépage, densité ou écartements ; onglet Encépagement) : produit effectivement revendiqué, échanges avec l’ODG, programme d’arrachage ou de restructuration.");
+    if(K.adaptation) pieces.push("Convention passée avec l’INAO et l’ODG pour les variétés d’intérêt à fin d’adaptation plantées (" + ha(K.adaptation) + " ha)."); }
   if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
   const louees = ETAT.louees || [];
   const bauxCVI = ETAT.cviRapprochement && ETAT.cviRapprochement.lignes.some((x) => x.m.some((t) => /fermage : bail/.test(t)));
@@ -1261,16 +1279,17 @@ async function lirePieces(fichiers){
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
-    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=3");
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=4");
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
       const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => etat("etat-cepages", t), nom: f.name});
       r.fichier = f.name; lus.push(r);
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r; else if(r.type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== r.fichier).concat([r]);
+      else if(r.type === "prix_vins"){ if(r.modificatif && !r.prix.length) ETAT.prixVinsModif = r; else ETAT.prixVins = r; }
     }
     if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
-    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
+    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + (r.prix.length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
 }
@@ -1279,7 +1298,7 @@ $("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files];
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
   const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
-  if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length){ etat("etat-cepages", ""); return; }
+  if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length && !ETAT.prixVins){ etat("etat-cepages", ""); return; }
   const BX = bauxIndex();
   const parts = [];
   if(C){
@@ -1323,7 +1342,8 @@ function afficherCVI(){
     $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + echap(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
     $("n-sous-parcelles").textContent = "(" + nf.format(C.plantees.length) + ")";
     $("bloc-cvi").hidden = false;
-    $("n-cepages").textContent = lignes.length + (ETAT.inao && ETAT.inaoRapprochement ? ETAT.inaoRapprochement.lignes.length : 0);
+    const K = afficherConformite();
+    $("n-cepages").textContent = lignes.length + (ETAT.inao && ETAT.inaoRapprochement ? ETAT.inaoRapprochement.lignes.length : 0) + (K ? K.lignes.filter((x) => x.niveau === "non" || x.niveau === "verifier").length + K.proportions.filter((x) => x.niveau === "non").length : 0);
     parts.push("Relevé CVI n° " + (C.cvi || "?") + " du " + (C.edite_le || "?") + " lu : " + nf.format(C.plantees.length) + " sous-parcelles, " + ha(tot) + " ha." + (C.total_releve_m2 != null && C.total_releve_m2 !== tot ? " Attention : le total lu diffère du total imprimé (" + ha(C.total_releve_m2) + " ha)." : ""));
     if(!(ETAT.parcelles || []).length) parts.push("Lancez l’analyse de la société pour le rapprochement avec les parcelles détenues.");
   }
@@ -1333,9 +1353,174 @@ function afficherCVI(){
     parts.push("Déclaration de récolte, campagne " + (D.campagne || "?") + " : " + D.produits.length + " produit(s).");
   }
   if(ETAT.inao) parts.push(afficherINAO());
+  if(ETAT.prixVins){ const P = ETAT.prixVins, M = ETAT.prixVinsModif;
+    $("prix-vins-titre").textContent = "— arrêté du " + dateFr(P.date_arrete) + ", campagne " + (P.campagne || "?") + (M ? ", modifié le " + dateFr(M.date_arrete) : "") + ((M && M.bouteille_ht) || P.bouteille_ht ? " ; mise en bouteille : " + ((M && M.bouteille_ht) || P.bouteille_ht).toLocaleString("fr-FR") + " € HT" : "");
+    $("n-prix-vins").textContent = "(" + P.prix.length + (P.douteux ? ", dont " + P.douteux + " à vérifier" : "") + ")";
+    const lib = (x) => x.couleur === "blanc" ? "blancs " + (x.sorte === "liquoreux" ? "liquoreux" : "secs") : "rouges et rosés", eu = (v) => v != null ? v.toLocaleString("fr-FR", {minimumFractionDigits: 2}) : "—";
+    $("t-prix-vins").tBodies[0].innerHTML = P.prix.map((x) => "<tr><td>" + lib(x) + "</td><td>" + echap(x.appellation) + '</td><td class="n">' + eu(x.tonneau) + '</td><td class="n">' + eu(x.hl) + '</td><td class="' + (x.douteux ? "ecart" : "") + '">' + (x.douteux ? "à vérifier" + (x.hl_lu != null && x.hl_lu !== x.hl ? " (lu " + eu(x.hl_lu) + ")" : "") : "concordante") + "</td></tr>").join("");
+    $("bloc-prix-vins").hidden = false; }
+  if(ETAT.prixVins) parts.push("Arrêté préfectoral du prix des vins" + (ETAT.prixVins.date_arrete ? " du " + dateFr(ETAT.prixVins.date_arrete) : "") + " lu (campagne " + (ETAT.prixVins.campagne || "?") + ", récolte " + (ETAT.prixVins.recolte || "?") + ") : " + ETAT.prixVins.prix.length + " prix" + (ETAT.prixVins.douteux ? ", dont " + ETAT.prixVins.douteux + " à vérifier" : "") + ".");
+  else if(ETAT.prixVinsModif) parts.push("Arrêté modificatif du prix des vins lu ; déposez aussi l’arrêté principal.");
   if((ETAT.baux || []).length) parts.push(afficherBaux(BX));
   etat("etat-cepages", parts.join(" "));
   piecesAReclamer();
+}
+
+/* ---------- envoi 24 (01/12/2026) : conformité des cépages et des densités aux cahiers des charges de l'INAO ----------
+   Premier rang (classement du 30/11/2026). Règles relevées sur les cahiers des charges homologués en vigueur au 01/12/2026
+   (BO du ministère de l'Agriculture), chapitres V (encépagement, proportions), VI 1° a (densité, écartements) et XI (mesures
+   transitoires). Écartements en cm ; « bascule » = date avant laquelle la vigne relève des dispositions anciennes. */
+const CDC_ROUGES = ["cabernet franc", "cabernet sauvignon", "carmenere", "cot", "merlot", "petit verdot"];
+const CDC_BLANCS = ["muscadelle", "sauvignon", "sauvignon gris", "semillon"];
+const CDC_ACC_BLANCS = ["colombard", "merlot blanc", "ugni blanc"];
+const CDC_ADAPT_ROUGES = ["arinarnoa", "castets", "marselan", "touriga nacional"];
+const CDC_ADAPT_BLANCS = ["alvarinho", "floreal", "liliorila", "sauvignac", "souvignier gris"];
+/* vignes plantées avant le 1er août 2008 entre 2 000 et 3 300 pieds/ha (Bordeaux, Bordeaux supérieur, Crémant) : fin de campagne → dernière récolte */
+const CDC_GIRONDE_ANCIENNES = {min: 2000, max: 3300, tranches: [[1980, 2033, " (avec réduction progressive des surfaces revendiquées, 100 % au 1er août 2034)"], [1985, 2036, ""], [1990, 2041, ""], [1995, 2046, ""], [2008, 2050, ""]]};
+const CDC = {
+  margaux: {nom: "Margaux", rang: 1, texte: "arrêté du 31 mars 2023 (JORF du 5 avril 2023)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-e303df21-7cba-4e9b-9c6a-b1d80356019f/telechargement",
+    couleurs: {rouge: {principaux: CDC_ROUGES, adaptation: ["castets"], maxAdaptation: 0.05}},
+    bascule: 2009, enPlace: "en place au 31 juillet 2009", regles: [{min: 7000, rangMax: 150, surfaceMax: 1.43}],
+    anciennes: [{min: 7000, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne en place au 31 juillet 2009)"}, {min: 6500, max: 7000, fin: null, texte: "droit maintenu jusqu’à l’arrachage"}, {min: 4000, max: 6500, fin: 2035, texte: "droit maintenu jusqu’à l’arrachage et au plus tard en 2035, sous réserve des règles de palissage et de hauteur de feuillage"}]},
+  "haut medoc": {nom: "Haut-Médoc", rang: 2, texte: "arrêté du 31 juillet 2025 (JORF du 5 août 2025)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-f1b84e6a-7c8c-4bdb-916f-9cae0b31ba08/telechargement",
+    couleurs: {rouge: {principaux: CDC_ROUGES, adaptation: CDC_ADAPT_ROUGES, maxAdaptation: 0.05}},
+    bascule: 2009, enPlace: "en place au 31 juillet 2009", regles: [{min: 6500, rangMax: 180, piedMin: 70}],
+    anciennes: [{min: 6500, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne antérieure au 31 juillet 2009)"}, {min: 5000, max: 6500, fin: 2035, texte: "droit maintenu jusqu’à la récolte 2035 incluse"}]},
+  medoc: {nom: "Médoc", rang: 3, texte: "arrêté du 31 juillet 2025 (JORF du 5 août 2025)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-215c7e43-3794-4aea-b062-4ed370573b8c/telechargement",
+    couleurs: {rouge: {principaux: CDC_ROUGES, adaptation: CDC_ADAPT_ROUGES, maxAdaptation: 0.05}, blanc: {principaux: CDC_BLANCS, adaptation: CDC_ADAPT_BLANCS, maxAdaptation: 0.05}},
+    bascule: 2009, enPlace: "en place au 31 juillet 2009", regles: [{min: 5000, rangMax: 200, piedMin: 70}],
+    anciennes: [{min: 5000, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne antérieure au 31 juillet 2009)"}]},
+  "bordeaux superieur": {nom: "Bordeaux supérieur", rang: 4, texte: "arrêté du 4 juin 2026 (JORF du 7 juin 2026)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-c512f50d-019b-4db3-99fc-e61092b553a8/telechargement",
+    couleurs: {rouge: {principaux: CDC_ROUGES, adaptation: CDC_ADAPT_ROUGES.concat("vidoc"), maxAdaptation: 0.05},
+      blanc: {principaux: CDC_BLANCS, accessoires: CDC_ACC_BLANCS, maxAccessoires: 0.30, adaptation: CDC_ADAPT_BLANCS.slice(1), maxAdaptation: 0.05}},
+    bascule: 2008, enPlace: "plantée avant le 1er août 2008", regles: [{min: 4500, rangMax: 220, piedMin: 80}, {min: 3300, rangMax: 300, piedMin: 80, libelle: "densité réduite à 3 300 pieds/ha"}],
+    anciennes: [{min: 3300, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne antérieure au 1er août 2008)"}], gironde: true},
+  bordeaux: {nom: "Bordeaux", rang: 5, texte: "arrêté du 13 mai 2026 (JORF du 19 mai 2026)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-b4abea2e-df6b-4d43-96b2-ec396770aa24/telechargement",
+    couleurs: {rouge: {principaux: CDC_ROUGES, adaptation: CDC_ADAPT_ROUGES.concat("vidoc"), maxAdaptation: 0.05},
+      blanc: {principaux: CDC_BLANCS, accessoires: CDC_ACC_BLANCS, maxAccessoires: 0.30, adaptation: CDC_ADAPT_BLANCS, maxAdaptation: 0.05}},
+    bascule: 2008, enPlace: "plantée avant le 1er août 2008", regles: [{min: 4000, rangMax: 250, piedMin: 80}, {min: 3300, rangMax: 300, piedMin: 80, libelle: "densité réduite à 3 300 pieds/ha"}],
+    anciennes: [{min: 3300, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne antérieure au 1er août 2008)"}], gironde: true},
+  "cremant de bordeaux": {nom: "Crémant de Bordeaux", rang: 6, texte: "arrêté du 4 juin 2026 (BO du 18 juin 2026)", url: "https://info.agriculture.gouv.fr/boagri/document_administratif-fa74935f-073a-41fa-8a16-c18a275e5abc/telechargement",
+    couleurs: {blanc: {principaux: CDC_ROUGES.concat(CDC_BLANCS), accessoires: CDC_ACC_BLANCS, maxAccessoires: 0.30}, rose: {principaux: CDC_ROUGES.concat(CDC_BLANCS)}},
+    bascule: 2008, enPlace: "plantée avant le 1er août 2008", regles: [{min: 4000, rangMax: 250, piedMin: 85}, {min: 3300, rangMax: 300, piedMin: 85, libelle: "densité réduite à 3 300 pieds/ha"}],
+    anciennes: [{min: 3300, max: Infinity, fin: null, texte: "écartements non contrôlés (vigne antérieure au 1er août 2008)"}], gironde: true, mousseux: true},
+};
+/* « CABERNET-SAUVIGNON N » → « cabernet sauvignon » ; « MALBEC », « PRESSAC » → « cot » */
+function cepageCdc(t){
+  let c = sansAccent(t).replace(/\b(n|b|g|rs|rg)$/, "").trim();
+  if(/^(malbec|pressac|cot)\b/.test(c)) return "cot";
+  return c;
+}
+function couleurCepage(t){ const m = /\b(N|B|G|RS|RG)\s*$/.exec(String(t || "").toUpperCase().trim()); return m ? (m[1] === "N" ? "rouge" : "blanc") : null; }
+/* campagne de plantation « 1998/1999 » ou « 1999 » → {fin, sure} (fin = année de fin de campagne, au 31 juillet) */
+function campagnePlantation(t){
+  const a = String(t || "").match(/\d{4}/g); if(!a) return null;
+  return a.length >= 2 ? {fin: +a[a.length - 1], sure: true} : {fin: +a[0], sure: false};
+}
+/* appellation contrôlée pour une sous-parcelle : produit du relevé, sinon la plus précise couvrant la parcelle */
+function cdcDuProduit(produit){
+  const p = " " + sansAccent(produit) + " ";
+  for(const k of Object.keys(CDC).sort((a, b) => b.length - a.length)) if(p.includes(" " + k + " ")) return k;
+  return null;
+}
+function appellationsDeParcelle(ref, INAO){
+  const att = INAO.get(ref);
+  if(att && att.statut && att.statut !== "hors AOC") return {liste: [...att.aoc].map(sansAccent), source: "attestation INAO"};
+  if(att && att.statut === "hors AOC") return {liste: [], source: "attestation INAO (hors AOC)"};
+  const r = ETAT.resultats.get(ref); const l = r && r.appellations && r.appellations.liste ? r.appellations.liste.map((a) => sansAccent(a.appellation)) : [];
+  return {liste: l, source: "délimitation numérisée"};
+}
+/* contrôle d'une sous-parcelle au regard d'un cahier des charges : {niveau, constats, fin} — niveaux : conforme, transitoire, verifier, non */
+function controlerCdc(x, k, couleur){
+  const R = CDC[k], c = cepageCdc(x.cepage), constats = []; let niveau = "conforme", fin = null;
+  const pire = (n) => { const o = {conforme: 0, transitoire: 1, verifier: 2, non: 3}; if(o[n] > o[niveau]) niveau = n; };
+  const C = R.couleurs[couleur];
+  if(!C){ pire("non"); constats.push(R.nom + " n’admet pas de vin " + couleur); return {niveau, constats, fin}; }
+  if((C.adaptation || []).includes(c)) constats.push("variété d’intérêt à fin d’adaptation (« " + c + " ») : admise sous réserve d’une convention INAO, ODG et opérateur");
+  else if((C.accessoires || []).includes(c)) {}
+  else if(!C.principaux.includes(c)){ pire("non"); constats.push("cépage « " + (x.cepage || "?") + " » non admis en " + R.nom + " " + couleur); }
+  const camp = campagnePlantation(x.campagne), d = x.densite, pied = x.pied_cm, rang = x.rang_cm;
+  if(!camp){ pire("verifier"); constats.push("date de plantation non lue"); return {niveau, constats, fin}; }
+  if(!d){ pire("verifier"); constats.push("écartements non lus : densité non calculée"); return {niveau, constats, fin}; }
+  /* vigne relevant des dispositions anciennes ? (fin de campagne ≤ année de bascule ; une année seule sur l'année de bascule est ambiguë) */
+  const ancienne = camp.fin <= R.bascule, ambigue = !camp.sure && camp.fin === R.bascule;
+  if(ambigue) constats.push("campagne de plantation « " + x.campagne + " » : à confirmer au regard de la date de bascule (" + R.enPlace + ")");
+  if(ancienne){
+    const a = R.anciennes.find((t) => d >= t.min && d < t.max);
+    if(a){ if(a.fin || /^droit/.test(a.texte)){ pire("transitoire"); fin = a.fin; constats.push(nf.format(d) + " pieds/ha, vigne " + R.enPlace + " : " + a.texte); } }
+    else if(R.gironde && d >= CDC_GIRONDE_ANCIENNES.min && d < CDC_GIRONDE_ANCIENNES.max){
+      const t = CDC_GIRONDE_ANCIENNES.tranches.find((q) => camp.fin <= q[0]) || CDC_GIRONDE_ANCIENNES.tranches[CDC_GIRONDE_ANCIENNES.tranches.length - 1];
+      pire("transitoire"); fin = t[1]; constats.push(nf.format(d) + " pieds/ha, vigne " + R.enPlace + " : droit maintenu jusqu’à l’arrachage et au plus tard jusqu’à la récolte " + t[1] + " incluse" + t[2]); }
+    else { pire("non"); constats.push(nf.format(d) + " pieds/ha : en dessous du minimum, même pour une vigne " + R.enPlace + " (" + nf.format(Math.min(...R.anciennes.map((t) => t.min), R.gironde ? CDC_GIRONDE_ANCIENNES.min : Infinity)) + " pieds/ha)"); }
+    if(fin && fin < new Date().getFullYear()){ niveau = "non"; constats.push("échéance dépassée"); }
+  } else {
+    /* première règle satisfaite, sinon la plus proche */
+    const essai = R.regles.map((g) => { const m = [];
+      const mt = (cm) => (cm / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+      if(g.rangMax && rang && rang > g.rangMax) m.push({t: "écartement entre rangs de " + mt(rang) + " m (maximum " + mt(g.rangMax) + " m)", n: "non"});
+      if(g.piedMin && pied && pied < g.piedMin) m.push({t: "écartement entre pieds de " + mt(pied) + " m (minimum " + mt(g.piedMin) + " m)", n: "non"});
+      if(g.surfaceMax && pied && rang && pied * rang / 1e4 > g.surfaceMax + 1e-9) m.push({t: "superficie par pied de " + (pied * rang / 1e4).toLocaleString("fr-FR", {maximumFractionDigits: 2}) + " m² (maximum " + g.surfaceMax.toLocaleString("fr-FR") + " m²)", n: "non"});
+      /* densité : un manque de moins de 1 % seul peut venir de l'arrondi des écartements au relevé → à vérifier */
+      if(d < g.min){ const seul = !m.length && d >= g.min * 0.99; m.unshift({t: nf.format(d) + " pieds/ha pour un minimum de " + nf.format(g.min) + (seul ? " (écart d’arrondi des écartements ?)" : ""), n: seul ? "verifier" : "non"}); }
+      return {g, m}; });
+    const ok = essai.find((e) => !e.m.length);
+    if(ok){ if(ok.g.libelle) constats.push(ok.g.libelle); }
+    else { const e = essai.find((q) => q.m.every((z) => z.n === "verifier")) || essai[0]; e.m.forEach((z) => { pire(z.n); constats.push(z.t); }); }
+  }
+  return {niveau, constats, fin};
+}
+function controlerConformite(){
+  const C = ETAT.cvi; if(!C || !C.plantees.length) return null;
+  const INAO = ETAT.inao ? inaoParParcelle() : new Map();
+  const valo = new Map(((ETAT.valorisation || {}).evaluees || []).map((x) => [x.ref, x]));
+  const lignes = [], parAoc = new Map(); let controle = 0, conforme = 0, transitoire = 0, nonConf = 0, verifier = 0, horsChamp = 0, adaptation = 0;
+  C.plantees.forEach((x) => {
+    let k = cdcDuProduit(x.produit), source = "produit du relevé", couvre = null;
+    if(!k){ couvre = appellationsDeParcelle(x.idu, INAO); const cands = couvre.liste.filter((a) => CDC[a] && !CDC[a].mousseux).sort((a, b) => CDC[a].rang - CDC[b].rang);
+      if(cands.length){ k = cands[0]; source = "appellation la plus précise (" + couvre.source + ")"; } }
+    if(!k){ horsChamp += x.surface_m2; return; }
+    const pr = sansAccent(x.produit), couleur = CDC[k].mousseux ? (/\brose\b/.test(pr) ? "rose" : "blanc") : (/\bblanc\b/.test(pr) ? "blanc" : /\brose\b/.test(pr) ? "rose" : couleurCepage(x.cepage) || "rouge");
+    const r = controlerCdc(x, k, couleur); controle += x.surface_m2;
+    ({conforme: () => conforme += x.surface_m2, transitoire: () => transitoire += x.surface_m2, verifier: () => verifier += x.surface_m2, non: () => nonConf += x.surface_m2})[r.niveau]();
+    const g = k + "|" + couleur, e = parAoc.get(g) || {k, couleur, m2: 0, adapt: 0, acc: 0, nonAdmis: 0}; e.m2 += x.surface_m2;
+    const cc = cepageCdc(x.cepage), CC = CDC[k].couleurs[couleur] || {};
+    if((CC.adaptation || []).includes(cc)){ e.adapt += x.surface_m2; adaptation += x.surface_m2; } if((CC.accessoires || []).includes(cc)) e.acc += x.surface_m2; parAoc.set(g, e);
+    if(r.niveau === "conforme" && !r.constats.some((t) => /adaptation|à confirmer/.test(t))) return;
+    /* repli : appellations moins précises couvrant la parcelle, pour lesquelles la sous-parcelle serait conforme */
+    let repli = [];
+    if(r.niveau === "non" || r.niveau === "transitoire"){ couvre = couvre || appellationsDeParcelle(x.idu, INAO);
+      repli = couvre.liste.filter((a) => CDC[a] && !CDC[a].mousseux && CDC[a].rang > CDC[k].rang).sort((a, b) => CDC[a].rang - CDC[b].rang).filter((a) => controlerCdc(x, a, couleur).niveau === "conforme").map((a) => CDC[a].nom); }
+    const v = valo.get(x.idu), m = r.constats.slice();
+    if(repli.length) m.push("conforme pour " + repli.join(", "));
+    if(r.niveau === "non" && v && sansAccent(v.libelle).startsWith(k)) m.push("la valorisation compte la parcelle en « " + v.libelle + " »");
+    lignes.push({ref: x.idu, cepage: x.cepage, campagne: x.campagne, densite: x.densite, ecart: x.pied_cm && x.rang_cm ? [x.rang_cm, x.pied_cm].map((c) => (c / 100).toLocaleString("fr-FR", {minimumFractionDigits: 2})).join(" × ") + " m" : "—",
+      m2: x.surface_m2, aoc: CDC[k].nom + (couleur !== "rouge" ? " " + couleur : ""), source, niveau: r.niveau, fin: r.fin, m});
+  });
+  const proportions = [...parAoc.values()].sort((a, b) => CDC[a.k].rang - CDC[b.k].rang).map((e) => { const CC = CDC[e.k].couleurs[e.couleur] || {}, regles = [], m = []; let niveau = "conforme";
+    if(CC.maxAdaptation != null){ const t = e.adapt / e.m2; regles.push("variétés d’adaptation ≤ " + Math.round(CC.maxAdaptation * 100) + " % (relevé : " + (t * 100).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + " %)"); if(t > CC.maxAdaptation){ niveau = "non"; m.push("part des variétés d’adaptation dépassée"); } }
+    if(CC.maxAccessoires != null){ const t = e.acc / e.m2; regles.push("cépages accessoires ≤ " + Math.round(CC.maxAccessoires * 100) + " % (relevé : " + (t * 100).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + " %)"); if(t > CC.maxAccessoires){ niveau = "non"; m.push("part des cépages accessoires dépassée"); } }
+    if(!regles.length) regles.push("pas de règle de proportion");
+    return {aoc: CDC[e.k].nom + (e.couleur !== "rouge" ? " " + e.couleur : ""), m2: e.m2, regles, niveau, m}; });
+  const ordre = {non: 0, verifier: 1, transitoire: 2, conforme: 3};
+  lignes.sort((a, b) => ordre[a.niveau] - ordre[b.niveau] || a.ref.localeCompare(b.ref));
+  const echeances = lignes.filter((x) => x.niveau === "transitoire" && x.fin).map((x) => x.fin);
+  const textes = [...new Set([...parAoc.values()].map((e) => e.k))].sort((a, b) => CDC[a].rang - CDC[b].rang).map((k) => CDC[k]);
+  return {lignes, proportions, controle, conforme, transitoire, nonConf, verifier, horsChamp, adaptation, prochaine: echeances.length ? Math.min(...echeances) : null, textes,
+    nbNon: lignes.filter((x) => x.niveau === "non").length, nbTrans: lignes.filter((x) => x.niveau === "transitoire").length, nbVerif: lignes.filter((x) => x.niveau === "verifier").length};
+}
+function afficherConformite(){
+  const K = controlerConformite(); ETAT.conformite = K;
+  if(!K){ $("bloc-conformite").hidden = true; return null; }
+  const lib = {non: "non conforme", verifier: "à vérifier", transitoire: "régime transitoire", conforme: "conforme"};
+  $("chiffres-conformite").innerHTML = chiffre(ha(K.controle) + " ha", "contrôlés au regard d’un cahier des charges") + chiffre(ha(K.conforme) + " ha", "conformes")
+    + chiffre(ha(K.transitoire) + " ha", "sous régime transitoire" + (K.prochaine ? " (première échéance : récolte " + K.prochaine + ")" : "")) + chiffre(ha(K.nonConf) + " ha", "non conformes")
+    + (K.verifier ? chiffre(ha(K.verifier) + " ha", "à vérifier") : "") + (K.horsChamp ? chiffre(ha(K.horsChamp) + " ha", "non contrôlés (appellation sans règles intégrées)") : "");
+  $("t-proportions").tBodies[0].innerHTML = K.proportions.map((p) => "<tr><td>" + echap(p.aoc) + '</td><td class="n">' + ha(p.m2) + "</td><td>" + echap(p.regles.join(" ; ")) + '</td><td class="' + (p.niveau === "non" ? "grave" : "") + '">' + echap(p.m.join(" ; ") || "conforme") + "</td></tr>").join("");
+  $("t-conformite").tBodies[0].innerHTML = K.lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.cepage) + "</td><td>" + echap(x.campagne || "—") + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.ecart) + "</td><td>" + echap(x.aoc) + '<br><span class="aide">' + echap(x.source) + '</span></td><td class="' + (x.niveau === "non" ? "grave" : "ecart") + '"><b>' + lib[x.niveau] + "</b> : " + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    || '<tr><td colspan="7" class="aide">Toutes les sous-parcelles contrôlées sont conformes (cépage admis, densité et écartements).</td></tr>';
+  $("textes-cdc").innerHTML = K.textes.map((t) => '<li><a href="' + t.url + '" target="_blank" rel="noopener">Cahier des charges de l’AOC « ' + echap(t.nom) + " »</a>, homologué par " + echap(t.texte) + "</li>").join("");
+  $("bloc-conformite").hidden = false;
+  return K;
 }
 
 /* ---------- envoi 23 (01/12/2026) : baux ruraux déposés ----------
@@ -1363,10 +1548,46 @@ function termeBail(b){
   if(/ann[ée]e/.test(b.renouvellement || "")) return {texte: "terme initial " + dateFr(b.fin) + " ; reconduit d’année en année", alerte: "terme initial dépassé : bail reconduit d’année en année, vérifier l’absence de congé"};
   return {texte: "terme " + dateFr(b.fin) + " dépassé", alerte: "terme dépassé : renouvellement ou congé à vérifier"};
 }
+/* ---------- envoi 25 (01/12/2026) : fermage théorique des baux viticoles (Gironde) ----------
+   Arrêté-cadre du 8 décembre 2021 (statut du fermage en Gironde), art. 7 A : fermage des vignes AOC = quantité de vin
+   (hl/ha, entre minima et maxima par catégorie) × prix annuel de l'hectolitre de l'appellation fixé par arrêté préfectoral
+   (vin de la récolte de l'année, hors taxes) ; les parties choisissent l'AOC de base quand la vigne peut prétendre à plusieurs.
+   Arbitrage JFD du 01/12/2026 : le prix est lu sur l'arrêté déposé (lecture optique). */
+const FERMAGE_GIRONDE_HAUT = ["pauillac", "saint julien", "margaux", "saint estephe", "moulis", "listrac", "pomerol", "lalande de pomerol", "pessac leognan", "saint emilion", "lussac", "puisseguin", "montagne", "saint georges", "haut medoc", "canon fronsac"];
+const FERMAGE_LIQUOREUX = ["sauternes", "barsac", "loupiac", "sainte croix du mont", "cadillac", "cerons"];
+function fourchetteFermage(appellation, hl){
+  const k = sansAccent(appellation || ""), liq = FERMAGE_LIQUOREUX.some((a) => k.startsWith(a)), haut = !liq && FERMAGE_GIRONDE_HAUT.some((a) => k.startsWith(a));
+  const max1 = liq ? 8 : haut ? 14 : 11, min = liq ? 2 : 3, texte = liq ? "2 à 8 hl/ha" : "3 à " + max1 + " hl/ha";
+  if(hl >= min && hl <= max1) return {ok: true, texte: nf.format(hl) + " hl/ha : dans les fourchettes de l’arrêté-cadre du 8 décembre 2021 (" + texte + " selon la catégorie de la vigne" + (hl >= 7 && !liq ? ", soit la 1re catégorie" : "") + ")"};
+  if(hl > max1 && hl <= max1 * 2) return {ok: false, texte: nf.format(hl) + " hl/ha : au-dessus de la 1re catégorie (" + max1 + " hl/ha au plus), admis seulement en catégorie exceptionnelle (crus classés, plafond doublé)"};
+  return {ok: false, texte: nf.format(hl) + " hl/ha : hors des fourchettes de l’arrêté-cadre en vigueur (" + texte + ") ; le bail a pu être conclu sous un arrêté antérieur"};
+}
+function prixDuVin(appellation, couleur){
+  const P = ETAT.prixVins; if(!P || !appellation) return null;
+  const k = sansAccent(appellation).replace(/\b(aoc|aop|rouge|blanc|rose|sec)\b/g, "").replace(/\s+/g, " ").trim();
+  const lignes = P.prix.filter((x) => x.couleur === (couleur || "rouge") && x.hl);
+  return lignes.find((x) => sansAccent(x.appellation) === k) || lignes.find((x) => sansAccent(x.appellation).replace(/s\b/g, "") === k.replace(/s\b/g, "")) || null;
+}
+function fermageTheorique(b, produits){
+  if(!b.fermage_hl_ha) return null;
+  const m2 = b.total_lu_m2 || 0, incomplet = (b.controles || []).some((c) => Math.abs((c.imprime_m2 || 0) - (c.lu_m2 || 0)) > Math.max(5, (c.imprime_m2 || 0) * 0.005));
+  let app = b.fermage_appellation, source = "appellation de référence du bail";
+  if(!app && produits && produits.size){ const l = [...produits].map((p) => cdcDuProduit(p)).filter(Boolean).sort((a, b) => CDC[a].rang - CDC[b].rang); if(l.length){ app = CDC[l[0]].nom; source = "appellation déduite du relevé du casier (le bail ne la précise pas)"; } }
+  const couleur = /blanc/i.test(app || "") ? "blanc" : "rouge", f = fourchetteFermage(app, b.fermage_hl_ha);
+  const r = {hl_ha: b.fermage_hl_ha, appellation: app, source, fourchette: f, m2, m2_douteux: incomplet, montant: null, prix: null, texte: ""};
+  if(!app){ r.texte = "appellation de référence ni précisée au bail ni déductible : fermage théorique non calculé (les parties doivent choisir l’AOC de base, arrêté-cadre art. 7 A)"; return r; }
+  if(!ETAT.prixVins){ r.texte = "déposez l’arrêté préfectoral fixant le prix annuel des vins pour calculer le fermage théorique"; return r; }
+  const p = prixDuVin(app, couleur);
+  if(!p){ r.texte = "prix de l’appellation « " + app + " » non trouvé dans l’arrêté déposé"; return r; }
+  r.prix = p; r.montant = Math.round(m2 / 10000 * b.fermage_hl_ha * p.hl);
+  r.texte = "fermage théorique, récolte " + (ETAT.prixVins.recolte || "?") + " : " + ha(m2) + " ha × " + nf.format(b.fermage_hl_ha) + " hl/ha × " + p.hl.toLocaleString("fr-FR", {minimumFractionDigits: 2}) + " €/hl (" + p.appellation.toLowerCase() + ") = " + nf.format(r.montant) + " € HT"
+    + (p.douteux ? " (prix lu de façon incertaine : à vérifier sur l’arrêté)" : "") + (r.m2_douteux ? " ; surface lue incomplète, à rapprocher du total du bail" : "");
+  return r;
+}
 function afficherBaux(BX){
   const B = ETAT.baux || [], C = ETAT.cvi, siren = String((ETAT.societe || {}).siren || "").replace(/\s/g, "");
   const det = new Map((ETAT.parcelles || []).map((p) => [cleRef(p.ref), p]));
-  const cvi = new Map(); ((C || {}).plantees || []).forEach((x) => { if(!x.idu) return; const k = cleRef(x.idu), e = cvi.get(k) || {m2: 0, fv: new Set()}; e.m2 += x.surface_m2; if(x.faire_valoir) e.fv.add(x.faire_valoir); cvi.set(k, e); });
+  const cvi = new Map(); ((C || {}).plantees || []).forEach((x) => { if(!x.idu) return; const k = cleRef(x.idu), e = cvi.get(k) || {m2: 0, fv: new Set(), produits: new Set()}; e.m2 += x.surface_m2; if(x.faire_valoir) e.fv.add(x.faire_valoir); if(x.produit) e.produits.add(x.produit); cvi.set(k, e); });
   const lignesBaux = B.map((b) => {
     const t = termeBail(b), m = [];
     if(siren && b.preneur_siren && b.preneur_siren !== siren) m.push("preneur : " + (b.preneur || "autre société") + " (SIREN " + b.preneur_siren + "), autre que la société auditée : justifier la transmission du bail" + (b.clauses.some((c) => c.cle === "cession") ? ", la cession étant interdite par le bail" : ""));
@@ -1376,7 +1597,10 @@ function afficherBaux(BX){
     if(b.fermage_devise === "francs") m.push("fermage exprimé en francs (bail antérieur à 2002)");
     if(!b.parcelles.length) m.push("aucune parcelle lue : vérifier la désignation sur la pièce");
     const ferm = [b.fermage_hl_ha ? nf.format(b.fermage_hl_ha) + " hl/ha" + (b.fermage_appellation ? " de " + b.fermage_appellation : "") : "", b.fermage_montant ? nf.format(b.fermage_montant) + " " + (b.fermage_devise === "francs" ? "F" : "€") + " par an" : "", b.fermage_bouteilles ? b.fermage_bouteilles + " bouteilles" : "", b.prix_arrete ? "prix de l’arrêté préfectoral" : ""].filter(Boolean).join(" ; ");
-    return {b, t, m, ferm, n: b.parcelles.length, m2: b.total_lu_m2 || 0};
+    const produits = new Set(); b.parcelles.forEach((p) => { const i = inseeDeCommune(p.commune); const c = i && p.section && p.numero ? cvi.get(i + "|" + p.section.padStart(2, "0") + "|" + String(p.numero).padStart(4, "0")) : null; if(c) c.produits.forEach((x) => produits.add(x)); });
+    const theo = fermageTheorique(b, produits);
+    if(theo && !theo.fourchette.ok) m.push("fermage de " + theo.fourchette.texte);
+    return {b, t, m, ferm, theo, n: b.parcelles.length, m2: b.total_lu_m2 || 0};
   });
   /* parcelle par parcelle */
   const lp = [], couverts = new Set();
@@ -1394,13 +1618,15 @@ function afficherBaux(BX){
   /* parcelles en fermage au casier sans bail déposé */
   const sansBail = []; cvi.forEach((e, k) => { if(e.fv.has("Fermier") && !couverts.has(k) && !det.has(k)) sansBail.push({k, m2: e.m2}); });
   sansBail.forEach((x) => lp.push({ref: x.k.replace(/\|/g, " "), lieu: "", m2: null, bail: "—", cvi: "Fermier (" + nf.format(x.m2) + " m²)", m: ["en fermage au casier, aucun bail déposé"]}));
-  ETAT.bauxRapprochement = {baux: lignesBaux.map((x) => ({fichier: x.b.fichier, bailleur: x.b.bailleur, date: x.b.date_acte, notaire: x.b.notaire, preneur: x.b.preneur, siren: x.b.preneur_siren, n: x.n, m2: x.m2, terme: x.t.texte, fermage: x.ferm, clauses: x.b.clauses.map((c) => c.texte), m: x.m})),
+  ETAT.bauxRapprochement = {baux: lignesBaux.map((x) => ({fichier: x.b.fichier, bailleur: x.b.bailleur, date: x.b.date_acte, notaire: x.b.notaire, preneur: x.b.preneur, siren: x.b.preneur_siren, n: x.n, m2: x.m2, terme: x.t.texte, fermage: x.ferm, theorique: x.theo ? x.theo.texte : "", theoMontant: x.theo ? x.theo.montant : null, clauses: x.b.clauses.map((c) => c.texte), m: x.m})),
     parcelles: lp, sansBail: sansBail.length, sansBailM2: sansBail.reduce((s, x) => s + x.m2, 0), autrePreneur: lignesBaux.filter((x) => x.m.some((t) => /^preneur :/.test(t))).map((x) => x.b)};
+  ETAT.bauxRapprochement.prixVins = ETAT.prixVins ? {date: ETAT.prixVins.date_arrete, campagne: ETAT.prixVins.campagne, recolte: ETAT.prixVins.recolte, bouteille: (ETAT.prixVinsModif && ETAT.prixVinsModif.bouteille_ht) || ETAT.prixVins.bouteille_ht, modif: ETAT.prixVinsModif ? ETAT.prixVinsModif.date_arrete : null} : null;
+  const theoTot = lignesBaux.reduce((s, x) => s + (x.theo && x.theo.montant || 0), 0);
   const surf = lignesBaux.reduce((s, x) => s + x.m2, 0), eur = lignesBaux.reduce((s, x) => s + (x.b.fermage_devise === "euros" && x.b.fermage_montant || 0), 0);
   $("chiffres-baux").innerHTML = chiffre(nf.format(B.length), B.length > 1 ? "baux déposés" : "bail déposé") + chiffre(ha(surf) + " ha", "parcelles lues aux baux")
-    + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus (en euros)") : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
+    + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus aux actes (en euros)") : "") + (theoTot ? chiffre(nf.format(theoTot) + " € HT", "fermages théoriques, récolte " + (ETAT.prixVins.recolte || "?")) : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
   $("t-baux").tBodies[0].innerHTML = lignesBaux.map((x) => "<tr><td><b>" + echap(x.b.bailleur || "bailleur non lu") + "</b><br><span class=\"aide\">" + echap((x.b.nature || "bail") + (x.b.date_acte ? " du " + dateFr(x.b.date_acte) : "") + (x.b.notaire ? ", " + x.b.notaire : "")) + "<br>" + echap(x.b.fichier) + "</span></td><td>" + echap(x.b.preneur || "?") + (x.b.preneur_siren ? '<br><span class="aide">SIREN ' + echap(x.b.preneur_siren) + "</span>" : "")
-    + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
+    + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.theo ? '<br><b>' + echap(x.theo.texte) + "</b>" + (x.theo.fourchette.ok ? '<br><span class="aide">' + echap(x.theo.fourchette.texte) + "</span>" : "") + (x.theo.appellation && x.theo.source !== "appellation de référence du bail" ? '<br><span class="aide">' + echap(x.theo.source) + "</span>" : "") : "") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
   $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
   $("bloc-baux").hidden = false;
   return (B.length > 1 ? B.length + " baux ruraux lus" : "1 bail rural lu") + " : " + lp.filter((x) => x.bail !== "—").length + " parcelles." + (!(ETAT.parcelles || []).length ? " Lancez l’analyse de la société pour le rapprochement." : "");
@@ -1491,7 +1717,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=17");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=19");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
