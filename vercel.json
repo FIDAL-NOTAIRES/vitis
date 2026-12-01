@@ -33,6 +33,9 @@
     },
     "api/marques.js": {
       "maxDuration": 60
+    },
+    "api/dvf.js": {
+      "maxDuration": 60
     }
   }
 }
