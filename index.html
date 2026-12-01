@@ -75,14 +75,24 @@
   .onglet{all:unset;padding:9px 14px;cursor:pointer;font-weight:600;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
   .onglet[aria-selected="true"]{color:var(--accent-texte);border-bottom-color:var(--bordeaux)}
   /* 01/12/2026 (demande de JFD) : voir que l'analyse tourne encore — bandeau dans la barre fixe, pastilles en attente */
-  .encours{display:flex;gap:10px;align-items:center;margin-top:8px;padding:7px 12px;border-radius:10px;background:var(--bordeaux-clair);color:var(--accent-texte);font-size:13.5px;font-weight:600}
-  .encours.fini{background:transparent;border:1px solid var(--trait);color:var(--gris);font-weight:400}
-  .encours.fini .rouet{display:none}
-  .rouet{width:16px;height:16px;border:2.5px solid var(--trait);border-top-color:var(--bordeaux);border-radius:50%;animation:tourne .8s linear infinite;flex:none}
+  /* 01/12 (JFD : « pas assez visible », puis « un bandeau qui rappelle le vin ») : verre qui se remplit, grains qui mûrissent */
+  .encours{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;margin-top:10px;padding:10px 18px;border-radius:12px;background:linear-gradient(100deg,#4A0E1C,var(--bordeaux) 60%,#7A1830);color:#fff;font:700 16px Georgia,"Times New Roman",serif;box-shadow:0 4px 14px rgba(94,18,36,.35)}
+  .encours .verre{grid-row:1 / span 2;width:38px;height:54px;flex:none}
+  .encours #vin{transition:transform .9s ease}
+  .encours .vague{animation:vague 2.4s linear infinite}
+  @keyframes vague{to{transform:translateX(-20px)}}
+  .encours .cases{display:flex;gap:7px;align-items:center}
+  .encours .cases i{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E8F0C0,#A9BC6A 70%);box-shadow:inset -1px -2px 3px rgba(0,0,0,.25);transition:background .6s}
+  .encours .cases i.faite{background:radial-gradient(circle at 35% 30%,#C77FA8,#5A1440 70%)}
+  .encours .cases i.courante{background:radial-gradient(circle at 35% 30%,#E3B5CF,#9A3D72 70%);animation:clignote 1s ease-in-out infinite}
+  .encours .cases i.erreur{background:radial-gradient(circle at 35% 30%,#F6C99A,#C06A14 70%)}
+  .encours.fini{background:var(--papier);color:var(--texte);border:2px solid var(--bordeaux);box-shadow:none;font-size:15px}
+  .encours.fini .vague{animation:none}
+  .encours.fini .verre path.contour,.encours.fini .verre line{stroke:var(--bordeaux)}
   @keyframes tourne{to{transform:rotate(360deg)}}
   .onglet .pastille.attente{animation:clignote 1.2s ease-in-out infinite}
   @keyframes clignote{50%{opacity:.35}}
-  @media (prefers-reduced-motion:reduce){.rouet,.onglet .pastille.attente{animation:none}}
+  @media (prefers-reduced-motion:reduce){.encours .vague,.encours .cases i.courante,.onglet .pastille.attente{animation:none}}
   .onglet .pastille{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px;text-align:center}
   .defile{overflow-x:auto}
   table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px}
@@ -143,7 +153,7 @@
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><span class="rouet" aria-hidden="true"></span><span id="encours-texte"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" style="transform:translateY(23px)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span></div>
   </div>
 
   <!-- ① Société -->
@@ -430,18 +440,22 @@ async function suiteAnalyse(){
   const bandeau = $("encours"), texte = $("encours-texte"), enErreur = [];
   const attente = (cles, oui) => cles.forEach((k) => { const n = $("n-" + k); if(!n) return; n.classList.toggle("attente", oui); if(oui) n.textContent = "…"; });
   attente(["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"], true);
-  bandeau.hidden = false; bandeau.classList.remove("fini");
+  bandeau.hidden = false; bandeau.classList.remove("fini"); $("vin").style.transform = "translateY(23px)";
+  $("encours-cases").innerHTML = ETAPES_SUITE.map(() => "<i></i>").join("");
+  const cases = [...$("encours-cases").children], titre = document.title.replace(/^\(\d+\/\d+\) /, "");
   const debut = Date.now();
   for(let i = 0; i < ETAPES_SUITE.length; i++){
     const [nom, f, cles] = ETAPES_SUITE[i];
     texte.textContent = "Analyse en cours — étape " + (i + 1) + " sur " + ETAPES_SUITE.length + " : " + nom + "…";
-    try{ await f(); }catch(e){ enErreur.push(nom + " (" + (e.message || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); }
+    $("vin").style.transform = "translateY(" + (23 - 21 * i / ETAPES_SUITE.length).toFixed(1) + "px)";
+    cases[i].className = "courante"; document.title = "(" + (i + 1) + "/" + ETAPES_SUITE.length + ") " + titre;
+    try{ await f(); cases[i].className = "faite"; }catch(e){ cases[i].className = "erreur"; enErreur.push(nom + " (" + (e.message || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); }
     attente(cles, false);
     if(nom === "marques, dessins et modèles") attente(["groupe"], false);
   }
   ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
-  bandeau.classList.add("fini");
-  texte.textContent = "Analyse terminée en " + Math.max(1, Math.round((Date.now() - debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
+  $("vin").style.transform = "translateY(2px)"; bandeau.classList.add("fini"); document.title = titre;
+  texte.textContent = "✓ Analyse terminée en " + Math.max(1, Math.round((Date.now() - debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
 }
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
