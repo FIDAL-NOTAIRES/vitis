@@ -279,6 +279,14 @@
     } else corps.push(p("Relevé du casier viticole non déposé : à réclamer.", { italics: true, color: GRIS }));
     if (D10 && D10.produits.length) { corps.push(sous("Déclaration de récolte, campagne " + (D10.campagne || "?")));
       corps.push(tableau(["Produit", "Surface (ha)", "Volume commercialisable (hl)", "Rendement (hl/ha)"], D10.produits.map((x) => [x.produit, ha(x.surface_m2), nf.format(x.commercialisable_hl), x.surface_m2 ? (x.commercialisable_hl / (x.surface_m2 / 10000)).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—"]), [1, 2, 3], [34, 20, 26, 20])); }
+    /* envoi 20 : attestation de délimitation de l'INAO (scannée, lue par lecture optique) */
+    const I10 = ETAT.inao, Q10 = ETAT.inaoRapprochement;
+    if (I10 && Q10) { corps.push(sous("Attestation de délimitation de l’INAO" + (I10.attestation ? " n° " + I10.attestation : "") + (I10.delivree_le ? " du " + I10.delivree_le : "")));
+      corps.push(p(nf.format(I10.parcelles.length) + " parcelles attestées" + (I10.lecture === "optique" ? " (pièce scannée, lue par lecture optique)" : "") + " : " + nf.format(Q10.entier) + " entièrement en AOC, " + nf.format(Q10.partiel) + " partiellement, " + nf.format(Q10.hors) + " hors AOC."
+        + (Q10.sansDetenues ? "" : " " + nf.format(Q10.retrouvees) + " retrouvées parmi les parcelles détenues ; " + nf.format(Q10.manquantes) + " parcelle" + (Q10.manquantes > 1 ? "s" : "") + " détenue" + (Q10.manquantes > 1 ? "s" : "") + " en vigne absente" + (Q10.manquantes > 1 ? "s" : "") + " de l’attestation.")
+        + " L’attestation est la délimitation opposable ; la délimitation numérisée de la Géoplateforme, qui sert à la valorisation, n’est qu’informative."));
+      if (Q10.lignes.length) corps.push(tableau(["Parcelle", "Lieu-dit", "Attestation", "Appellation", "À regarder"], Q10.lignes.map((x) => [x.ref, x.lieu, x.statut, x.aoc, x.m.join(" ; ")]), [], [17, 15, 13, 13, 42]));
+    } else corps.push(p("Attestation de délimitation de l’INAO non déposée : à réclamer.", { italics: true, color: GRIS }));
 
     corps.push(titre("11. Sources et réserves"));
     [
@@ -293,6 +301,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "Délimitation : attestation de l’INAO déposée par l’utilisateur ; lue par lecture optique quand elle est scannée (tesseract.js, dans le navigateur) ; seule la pièce fait foi.",
       "Marques, dessins et modèles : bases de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux), interface API PI.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
