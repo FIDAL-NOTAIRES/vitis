@@ -233,6 +233,13 @@
       <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
       <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
+      <div id="bloc-appreciation" hidden>
+        <h3>Éléments d’appréciation : droit de préemption de la SAFER et contrôle des structures</h3>
+        <div class="explication">VITIS ne conclut pas : l’acquéreur et la forme de l’opération (vente des biens ou cession des titres) ne sont pas forcément connus au moment de l’audit. Il reporte les faits utiles et rappelle les règles relevées, au 1er décembre 2026, dans les textes et arrêtés cités.</div>
+        <div class="chiffres" id="chiffres-appreciation" style="margin:8px 0"></div>
+        <div class="defile"><table id="t-appreciation-dep" style="min-width:560px"><thead><tr><th>Département</th><th class="n">Parcelles</th><th class="n">Surface détenue (ha)</th><th class="n">Dont terres, prés et vignes (ha)</th><th class="n">Dont vigne au cadastre (ha)</th></tr></thead><tbody></tbody></table></div>
+        <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
+      </div>
     </div>
 
     <div data-panneau="parcelles" hidden>
@@ -630,6 +637,7 @@ function afficherFermages(){
   $("n-louees").textContent = l.length;
   const vieux = $("chiffre-louees"); if(vieux) vieux.remove();
   $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-louees"><b>' + nf.format(l.length) + "</b><span>parcelles supposées louées (" + ha(tot) + " ha)</span></div>");
+  afficherAppreciation();
   piecesAReclamer();
   if(ETAT.carte) dessinerPlan();
 }
@@ -816,6 +824,7 @@ function afficher(){
   const multi = lignes.filter((r) => ((r.appellations || {}).liste || []).length > 1).length;
   ETAT.piecesBase = {multi, nbEcartsSurface};
   piecesAReclamer();
+  afficherAppreciation();
 }
 function piecesAReclamer(){
   const {multi, nbEcartsSurface} = ETAT.piecesBase || {multi: 0, nbEcartsSurface: 0};
@@ -1382,6 +1391,7 @@ function afficherCVI(){
   if((ETAT.baux || []).length) parts.push(afficherBaux(BX));
   etat("etat-cepages", parts.join(" "));
   piecesAReclamer();
+  afficherAppreciation();
 }
 
 /* ---------- envoi 24 (01/12/2026) : conformité des cépages et des densités aux cahiers des charges de l'INAO ----------
@@ -1539,6 +1549,39 @@ function afficherConformite(){
   $("textes-cdc").innerHTML = K.textes.map((t) => '<li><a href="' + t.url + '" target="_blank" rel="noopener">Cahier des charges de l’AOC « ' + echap(t.nom) + " »</a>, homologué par " + echap(t.texte) + "</li>").join("");
   $("bloc-conformite").hidden = false;
   return K;
+}
+
+/* ---------- envoi 28 (01/12/2026) : éléments d'appréciation SAFER et contrôle des structures (second rang, arbitrage du 13/11 :
+   faits seulement, aucune conclusion). Règles relevées le 01/12/2026 : loi n° 2026-796 du 18 août 2026 (art. 37, C. rur. L. 143-6
+   réécrit), loi n° 2021-1756 du 23 décembre 2021 (C. rur. L. 333-1 et s.), arrêté du préfet de la région Nouvelle-Aquitaine du
+   22 juillet 2024 (seuil d'agrandissement significatif : 140 ha), SDREA Nouvelle-Aquitaine du 6 septembre 2023 (seuil : 70 ha de
+   SAU pondérée, équivalences des vignes en annexe 2). */
+const NATURE_AGRI = /^(T|TERRES?|P|PA|PP|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|VI|VIGNES?|VE|VERGERS?)$/i;
+function afficherAppreciation(){
+  const P = ETAT.parcelles || []; if(!P.length){ $("bloc-appreciation").hidden = true; ETAT.appreciation = null; return; }
+  const dep = new Map(); let tot = 0, agri = 0, vigne = 0;
+  P.forEach((p) => { const d = p.ref.slice(0, 2), e = dep.get(d) || {n: 0, m2: 0, agri: 0, vigne: 0}, c = p.contenance_m2 || 0, n = (p.natures || []).map((x) => String(x).trim());
+    e.n++; e.m2 += c; tot += c; if(p.vigne || n.some((x) => NATURE_AGRI.test(x))){ e.agri += c; agri += c; } if(p.vigne){ e.vigne += c; vigne += c; } dep.set(d, e); });
+  const R = ETAT.cviRapprochement, siren = String((ETAT.societe || {}).siren || "").replace(/\s/g, ""), auj = new Date();
+  const baux = (ETAT.baux || []).filter((b) => b.preneur_siren && b.preneur_siren === siren), bauxTiers = (ETAT.baux || []).filter((b) => !(b.preneur_siren && b.preneur_siren === siren));
+  const anciennete = (b) => b.effet ? Math.floor((auj - new Date(b.effet)) / 3.156e10) : null;
+  const A = {tot, agri, vigne, dep: [...dep].sort(), cviTot: R ? R.tot : null, cviFermage: R ? R.fermier : null, louees: (ETAT.louees || []).length,
+    baux: baux.map((b) => ({bailleur: b.bailleur, ans: anciennete(b), m2: b.total_lu_m2 || 0})), bauxTiers: bauxTiers.length};
+  const regles = [
+    "Vente des biens : la SAFER dispose d’un droit de préemption sur l’aliénation à titre onéreux de biens à usage ou vocation agricole (C. rur., art. L. 143-1). Il ne peut s’exercer contre le preneur en place (ou son conjoint, partenaire ou descendant subrogé) qui exploite le bien depuis plus de trois ans, est titulaire du droit de préemption du preneur (art. L. 412-5) et exploite régulièrement au regard du contrôle des structures (art. L. 143-6, réécrit par la loi n° 2026-796 du 18 août 2026).",
+    "Cession des titres de la société : la préemption de la SAFER ne vise que la cession de la totalité des parts ou actions d’une société ayant pour objet principal l’exploitation ou la propriété agricole (art. L. 143-1). Toute cession de titres d’une société possédant ou exploitant du foncier agricole doit en outre être déclarée à la SAFER (loi n° 2021-1756 du 23 décembre 2021) ; une autorisation préfectorale est requise si le cessionnaire prend le contrôle de la société et dépasse, toutes surfaces détenues ou exploitées additionnées, le seuil d’agrandissement significatif : 140 ha en Nouvelle-Aquitaine (arrêté du préfet de région du 22 juillet 2024), après application des équivalences du schéma directeur régional.",
+    "Contrôle des structures (autorisation d’exploiter, C. rur., art. L. 331-2) : en Nouvelle-Aquitaine, seuil de 70 ha de surface agricole utile pondérée (schéma directeur régional du 6 septembre 2023, zone 1) ; les vignes sont converties par les coefficients d’équivalence de l’annexe 2 du schéma (non appliqués par VITIS). L’opération s’apprécie au niveau de l’exploitant repreneur, inconnu à ce stade.",
+    "Les seuils cités sont ceux de la Nouvelle-Aquitaine (Gironde comprise) ; pour une autre région, voir l’arrêté du préfet de région et le schéma directeur régional. Seuils, équivalences et conditions de ces régimes évoluent : à vérifier sur les textes en vigueur à la date de l’opération ; la notification à la SAFER, la déclaration des cessions de titres et, le cas échéant, l’autorisation d’exploiter relèvent de la préparation de l’acte."];
+  ETAT.appreciation = Object.assign(A, {regles});
+  $("chiffres-appreciation").innerHTML = chiffre(ha(tot) + " ha", "surface cadastrale détenue") + chiffre(ha(agri) + " ha", "dont terres, prés, vignes et vergers (natures cadastrales)")
+    + chiffre(ha(vigne) + " ha", "dont vigne au cadastre")
+    + (R ? chiffre(ha(R.tot) + " ha", "plantés au relevé du casier, dont " + ha(R.fermier) + " ha en fermage") : "")
+    + (A.louees ? chiffre(nf.format(A.louees), "parcelles supposées louées à la société (fermier en place : la société)") : "")
+    + (baux.length ? chiffre(nf.format(baux.length), "bail" + (baux.length > 1 ? "x" : "") + " déposé" + (baux.length > 1 ? "s" : "") + " au nom de la société, en place depuis " + baux.map((b) => anciennete(b) != null ? anciennete(b) + " ans" : "?").join(", ")) : "")
+    + (bauxTiers.length ? chiffre(nf.format(bauxTiers.length), "bail" + (bauxTiers.length > 1 ? "x" : "") + " déposé" + (bauxTiers.length > 1 ? "s" : "") + " au nom d’un autre preneur") : "");
+  $("t-appreciation-dep").tBodies[0].innerHTML = A.dep.map(([d, e]) => "<tr><td>" + echap(d) + '</td><td class="n">' + nf.format(e.n) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + ha(e.agri) + '</td><td class="n">' + ha(e.vigne) + "</td></tr>").join("");
+  $("regles-appreciation").innerHTML = regles.map((t) => "<li>" + echap(t) + "</li>").join("");
+  $("bloc-appreciation").hidden = false;
 }
 
 /* ---------- envoi 23 (01/12/2026) : baux ruraux déposés ----------
@@ -1744,7 +1787,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=20");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=21");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
