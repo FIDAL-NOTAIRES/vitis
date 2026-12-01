@@ -158,6 +158,7 @@
         [...V.parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([n, e]) => [n, nf.format(e.n), ha(e.s), nf.format(e.bas), nf.format(e.haut)])
           .concat([["Total", nf.format(V.evaluees.length), ha(V.surf), nf.format(V.bas), nf.format(V.haut)]]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
       const notes = [];
+      if (V.inao) notes.push("Attestation de délimitation de l’INAO" + (V.inao.numero ? " n° " + V.inao.numero : "") + " : elle prime sur la délimitation numérisée pour les parcelles qu’elle couvre ; " + V.inao.recalees + " parcelle(s) évaluée(s) sur ses appellations" + (V.inao.partiels ? ", dont " + V.inao.partiels + " partiellement en AOC (surface comprise selon la Géoplateforme)" : "") + (V.inao.hors.length ? " ; " + V.inao.hors.length + " hors AOC, évaluée(s) au barème des terres" : "") + ". Source indiquée parcelle par parcelle en annexe.");
       if (V.sansVigne.length) notes.push(V.sansVigne.length + " parcelle(s) en nature de vigne et en aire d’appellation sans vigne déclarée au registre : non évaluée(s).");
       if (V.nonDiffuse.length) notes.push(V.nonDiffuse.length + " parcelle(s) dont la ligne du barème n’est pas diffusée : non évaluée(s).");
       if (V.sansLigne.size) notes.push("Appellations sans ligne au barème dans le département : " + [...V.sansLigne.keys()].join(", ") + ".");
@@ -311,7 +312,7 @@
       corps.push(new Paragraph({ children: [new PageBreak()] }));
       corps.push(titre("Annexe — valorisation parcelle par parcelle"));
       corps.push(tableau(["Parcelle", "Commune", "Appellation retenue", "Vigne (m²)", "Barème (k€/ha)", "Bas (€)", "Haut (€)"],
-        V.evaluees.map((x) => [x.ref, x.commune, x.libelle, nf.format(x.base), nf.format(x.mini) + " à " + nf.format(x.maxi), nf.format(x.bas), nf.format(x.haut)]), [3, 4, 5, 6], [15, 13, 24, 10, 12, 13, 13]));
+        V.evaluees.map((x) => [x.ref, x.commune, x.libelle + (x.source && x.source !== "Géoplateforme" ? " — attestation INAO" : ""), nf.format(x.base), nf.format(x.mini) + " à " + nf.format(x.maxi), nf.format(x.bas), nf.format(x.haut)]), [3, 4, 5, 6], [15, 13, 24, 10, 12, 13, 13]));
     }
 
     /* annexe : plans de cadastre, une page par commune (envoi 7) */
