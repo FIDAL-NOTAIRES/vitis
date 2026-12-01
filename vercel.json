@@ -30,6 +30,9 @@
     },
     "api/rne.js": {
       "maxDuration": 60
+    },
+    "api/marques.js": {
+      "maxDuration": 60
     }
   }
 }
