@@ -74,6 +74,15 @@
   .onglets{display:flex;gap:4px;border-bottom:2px solid var(--trait);margin:4px 0 14px;overflow-x:auto}
   .onglet{all:unset;padding:9px 14px;cursor:pointer;font-weight:600;color:var(--gris);border-bottom:3px solid transparent;margin-bottom:-2px;white-space:nowrap}
   .onglet[aria-selected="true"]{color:var(--accent-texte);border-bottom-color:var(--bordeaux)}
+  /* 01/12/2026 (demande de JFD) : voir que l'analyse tourne encore — bandeau dans la barre fixe, pastilles en attente */
+  .encours{display:flex;gap:10px;align-items:center;margin-top:8px;padding:7px 12px;border-radius:10px;background:var(--bordeaux-clair);color:var(--accent-texte);font-size:13.5px;font-weight:600}
+  .encours.fini{background:transparent;border:1px solid var(--trait);color:var(--gris);font-weight:400}
+  .encours.fini .rouet{display:none}
+  .rouet{width:16px;height:16px;border:2.5px solid var(--trait);border-top-color:var(--bordeaux);border-radius:50%;animation:tourne .8s linear infinite;flex:none}
+  @keyframes tourne{to{transform:rotate(360deg)}}
+  .onglet .pastille.attente{animation:clignote 1.2s ease-in-out infinite}
+  @keyframes clignote{50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){.rouet,.onglet .pastille.attente{animation:none}}
   .onglet .pastille{display:inline-block;min-width:20px;padding:0 6px;margin-left:6px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px;text-align:center}
   .defile{overflow-x:auto}
   table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:760px}
@@ -134,6 +143,7 @@
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><span class="rouet" aria-hidden="true"></span><span id="encours-texte"></span></div>
   </div>
 
   <!-- ① Société -->
@@ -398,16 +408,40 @@ async function analyser(){
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); afficher(); allerA(3);
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
-  await protections();
-  await fermages();
-  await valoriser();
-  await valoriserTerres();
-  await groupe();
-  await rne();
-  await marques();
-  await urbanisme();
-  await batiments();
+  await suiteAnalyse();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
+}
+
+/* ---------- 01/12/2026 (demande de JFD) : enchaînement visible des étapes après l'analyse ----------
+   Bandeau « Analyse en cours — étape n sur 10 : … » dans la barre fixe ; pastilles des onglets qui attendent en « … »
+   clignotant. Une étape en erreur n'arrête plus la suite : elle est signalée à la fin. */
+const ETAPES_SUITE = [
+  ["protections réglementaires", () => protections(), ["protections"]],
+  ["supposées louées", () => fermages(), ["louees"]],
+  ["valorisation des vignes", () => valoriser(), ["valeur"]],
+  ["valorisation des terres", () => valoriserTerres(), []],
+  ["groupe et société mère", () => groupe(), []],   /* pastille Groupe libérée après les marques */
+  ["actes et comptes au RNE", () => rne(), []],
+  ["marques, dessins et modèles", () => marques(), []],
+  ["urbanisme", () => urbanisme(), ["urbanisme"]],
+  ["bâtiments et autorisations", () => batiments(), ["batiments"]],
+];
+async function suiteAnalyse(){
+  const bandeau = $("encours"), texte = $("encours-texte"), enErreur = [];
+  const attente = (cles, oui) => cles.forEach((k) => { const n = $("n-" + k); if(!n) return; n.classList.toggle("attente", oui); if(oui) n.textContent = "…"; });
+  attente(["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"], true);
+  bandeau.hidden = false; bandeau.classList.remove("fini");
+  const debut = Date.now();
+  for(let i = 0; i < ETAPES_SUITE.length; i++){
+    const [nom, f, cles] = ETAPES_SUITE[i];
+    texte.textContent = "Analyse en cours — étape " + (i + 1) + " sur " + ETAPES_SUITE.length + " : " + nom + "…";
+    try{ await f(); }catch(e){ enErreur.push(nom + " (" + (e.message || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); }
+    attente(cles, false);
+    if(nom === "marques, dessins et modèles") attente(["groupe"], false);
+  }
+  ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
+  bandeau.classList.add("fini");
+  texte.textContent = "Analyse terminée en " + Math.max(1, Math.round((Date.now() - debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
 }
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
@@ -1097,7 +1131,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
+window.VITIS_ESSAI = { suiteAnalyse, ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
 </script>
 </body>
 </html>
