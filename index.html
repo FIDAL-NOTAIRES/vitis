@@ -191,6 +191,7 @@
       <button class="onglet" role="tab" data-onglet="urbanisme" aria-selected="false">Urbanisme<span class="pastille" id="n-urbanisme">0</span></button>
       <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
       <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
+      <button class="onglet" role="tab" data-onglet="cepages" aria-selected="false">Encépagement<span class="pastille" id="n-cepages">CVI</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
     </div>
 
@@ -314,6 +315,28 @@
     <div data-panneau="pieces" hidden>
       <ul class="pieces" id="pieces"></ul>
     </div>
+
+    <div data-panneau="cepages" hidden>
+      <div class="explication">Déposez ici les pièces officielles de l’exploitation : le <b>relevé du casier viticole informatisé</b> (fiche de compte de l’exploitation, douanes) et, si vous l’avez, la <b>déclaration de récolte</b>. Elles sont lues dans votre navigateur ; rien n’est envoyé à un serveur. VITIS en tire l’encépagement, l’âge et la densité des vignes, le faire-valoir déclaré parcelle par parcelle, et les rapproche des parcelles détenues.</div>
+      <div class="ligne" style="margin:10px 0"><label class="b second" style="padding:10px 15px;border-radius:10px;border:1px solid var(--accent-texte);cursor:pointer;font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" id="f-pieces" accept="application/pdf" multiple hidden></label><span class="petit" id="pieces-deposees"></span></div>
+      <div class="etat" id="etat-cepages" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-cepages" style="margin:10px 0"></div>
+      <div id="bloc-cvi" hidden>
+        <h3>Encépagement</h3>
+        <div class="defile"><table id="t-cepages" style="min-width:560px"><thead><tr><th>Cépage</th><th class="n">Surface (ha)</th><th class="n">Part</th><th class="n">Âge moyen</th><th class="n">Densité moyenne (pieds/ha)</th></tr></thead><tbody></tbody></table></div>
+        <h3>Rapprochement avec les parcelles détenues</h3>
+        <div class="chiffres" id="motifs-cvi" style="margin:6px 0 10px"></div>
+        <div class="defile"><table id="t-cvi-ecarts" style="min-width:680px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th class="n">Plantée (m²)</th><th>Faire-valoir (CVI)</th><th>Fichier des propriétaires</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
+        <details class="rne" style="margin-top:10px"><summary>Toutes les sous-parcelles du relevé <span id="n-sous-parcelles"></span></summary>
+          <div class="defile"><table id="t-cvi" style="min-width:760px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th>Produit</th><th>Cépage</th><th class="n">Surface (m²)</th><th>Plantation</th><th class="n">Densité</th><th>Faire-valoir</th></tr></thead><tbody></tbody></table></div>
+        </details>
+      </div>
+      <div id="bloc-dr" hidden>
+        <h3>Déclaration de récolte</h3>
+        <div class="defile"><table id="t-dr" style="min-width:520px"><thead><tr><th>Produit</th><th class="n">Surface (ha)</th><th class="n">Volume commercialisable (hl)</th><th class="n">Rendement (hl/ha)</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <p class="aide" id="aide-cepages">Lecture calée sur les modèles en vigueur en 2022 (fiche de compte CVI, déclaration de récolte). L’attestation de délimitation de l’INAO, quand elle est scannée, n’a pas de texte lisible : elle se lit à l’œil, en attendant une lecture optique. Densité = 10 000 m² ÷ (écart entre pieds × écart entre rangs). Âge = années écoulées depuis la campagne de plantation.</p>
+    </div>
   </section>
 </main>
 <script>
@@ -372,7 +395,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc){
-  ETAT.societe = soc; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -419,6 +442,7 @@ async function analyser(){
   ETAT.faites.add(3); afficher(); allerA(3);
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
+  if(ETAT.cvi || ETAT.dr) afficherCVI();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
@@ -688,11 +712,17 @@ function afficher(){
 }
 function piecesAReclamer(){
   const {multi, nbEcartsSurface} = ETAT.piecesBase || {multi: 0, nbEcartsSurface: 0};
-  const pieces = ["Relevé du casier viticole informatisé de l’exploitation (douanes) : ventilation par appellation, cépages, âge des vignes, densités" + (multi ? " — indispensable pour les " + multi + " parcelles relevant de plusieurs appellations" : "") + "."];
+  const pieces = [ETAT.cvi ? "Relevé du casier viticole : extrait du " + (ETAT.cvi.edite_le || "?") + " déposé et lu (onglet Encépagement)" + (/\d{4}$/.test(ETAT.cvi.edite_le || "") && new Date().getFullYear() - +ETAT.cvi.edite_le.slice(-4) >= 1 ? " ; en obtenir un extrait à jour, celui-ci date de plus d’un an" : "") + "."
+    : "Relevé du casier viticole informatisé de l’exploitation (douanes) : ventilation par appellation, cépages, âge des vignes, densités" + (multi ? " — indispensable pour les " + multi + " parcelles relevant de plusieurs appellations" : "") + "."];
+  if(ETAT.cviRapprochement){ const R = ETAT.cviRapprochement, fp = R.lignes.filter((x) => x.m.some((t) => /fermage : bail/.test(t)));
+    if(fp.length) pieces.push("Baux ruraux des " + fp.length + " parcelle" + (fp.length > 1 ? "s" : "") + " exploitée" + (fp.length > 1 ? "s" : "") + " en fermage selon le CVI (" + ha(R.fermier) + " ha), avec l’identité des bailleurs.");
+    const pr = R.lignes.filter((x) => x.m.some((t) => /déclarée en propriété/.test(t))).length;
+    if(pr) pieces.push("Titres de propriété ou explication pour les " + pr + " parcelle" + (pr > 1 ? "s" : "") + " déclarée" + (pr > 1 ? "s" : "") + " en propriété au CVI mais absente" + (pr > 1 ? "s" : "") + " du fichier des propriétaires de la société."); }
   if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
   const louees = ETAT.louees || [];
-  if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
-  else pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
+  const bauxCVI = ETAT.cviRapprochement && ETAT.cviRapprochement.lignes.some((x) => x.m.some((t) => /fermage : bail/.test(t)));
+  if(bauxCVI){} else if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
+  else if(!bauxCVI) pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
   { const rel = ETAT.batiments ? [...ETAT.batiments.releve.values()] : [];
     const nbAut = rel.reduce((n, x) => n + (x.autorisations || []).length, 0), nbSans = rel.filter((x) => x.statut === "ok" && x.emprises && x.emprises.bati && !(x.autorisations || []).length).length;
     if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
@@ -1119,12 +1149,94 @@ function afficherRisques(){
 }
 
 /* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
+/* ---------- envoi 18 (01/12/2026) : pièces officielles déposées — casier viticole (CVI) et déclaration de récolte ----------
+   Lecture dans le navigateur par pdf.js (pieces.js, calé sur les pièces de Lascombes : CVI du 27/06/2022 relu à 100 %,
+   623 sous-parcelles, 128,42 ha, total identique à celui du relevé). Rapprochement par référence cadastrale :
+   « 330268 A0051 » → 33268 000 0A 0051 ; « 330268091 D0189 » → 33268 091 0D 0189 ; ancienne commune « 330091 » → préfixe 091. */
+async function lirePieces(fichiers){
+  etat("etat-cepages", "Lecture des pièces…");
+  try{
+    if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=1");
+    const lus = [];
+    for(const f of fichiers){
+      etat("etat-cepages", "Lecture de « " + f.name + " »…");
+      const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()));
+      r.fichier = f.name; lus.push(r);
+      if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r;
+    }
+    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de l’INAO", inconnu: "pièce non reconnue (scannée ou d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
+    afficherCVI();
+  }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
+}
+$("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if(f.length) lirePieces(f); });
+
+function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
+function afficherCVI(){
+  const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
+  if(!C && !D){ etat("etat-cepages", ""); return; }
+  const parts = [];
+  if(C){
+    const detenues = new Map((ETAT.parcelles || []).map((p) => [p.ref, p]));
+    /* rapprochement : référence directe, sinon ancienne commune devenue préfixe (même section, même numéro) */
+    const trouver = (c) => { if(!c) return null; const d = idCVI(c); if(detenues.has(d)) return d;
+      for(const r of detenues.keys()) if(r.slice(5, 8) === c.commune && r.slice(8) === c.section + c.numero) return r; return null; };
+    const parParcelle = new Map();
+    C.plantees.forEach((x) => { const ref = trouver(x.cle) || idCVI(x.cle) || x.code_commune + x.ref; x.idu = ref; x.detenue = detenues.has(ref);
+      const e = parParcelle.get(ref) || {ref, lieu: x.lieu_dit, m2: 0, fv: new Set(), detenue: x.detenue}; e.m2 += x.surface_m2; if(x.faire_valoir) e.fv.add(x.faire_valoir); parParcelle.set(ref, e); });
+    const age = (x) => { const m = /(\d{4})$/.exec(x.campagne || ""); return m ? Math.max(0, annee - +m[1]) : null; };
+    const cep = new Map();
+    C.plantees.forEach((x) => { const e = cep.get(x.cepage) || {m2: 0, ageP: 0, ageM: 0, denP: 0, denM: 0}; e.m2 += x.surface_m2;
+      const a = age(x); if(a != null){ e.ageP += a * x.surface_m2; e.ageM += x.surface_m2; } if(x.densite){ e.denP += x.densite * x.surface_m2; e.denM += x.surface_m2; } cep.set(x.cepage, e); });
+    const tot = C.total_lu_m2, fermier = C.plantees.filter((x) => /fermier/i.test(x.faire_valoir || "")).reduce((s, x) => s + x.surface_m2, 0);
+    const ageMoy = C.plantees.reduce((s, x) => s + (age(x) || 0) * x.surface_m2, 0) / (tot || 1), denMoy = C.plantees.reduce((s, x) => s + (x.densite || 0) * x.surface_m2, 0) / (tot || 1);
+    const jeunes = C.plantees.filter((x) => (age(x) ?? 99) < 4).reduce((s, x) => s + x.surface_m2, 0);
+    /* écarts à regarder */
+    const lignes = [];
+    parParcelle.forEach((e) => { const fv = [...e.fv].join(", "), m = [];
+      if(e.fv.has("Propriétaire") && !e.detenue) m.push("déclarée en propriété au CVI, absente du fichier des propriétaires de la société (autre propriétaire du groupe, apport, ou relevé à corriger)");
+      if(e.fv.has("Fermier") && e.detenue) m.push("déclarée en fermage au CVI alors que la société en est propriétaire");
+      if(e.fv.has("Fermier") && !e.detenue) m.push("exploitée en fermage : bail rural à obtenir");
+      const p = detenues.get(e.ref); if(p && p.contenance_m2 && e.m2 > p.contenance_m2 * 1.02) m.push("plantée sur plus que la contenance cadastrale (" + nf.format(p.contenance_m2) + " m²)");
+      if(m.length) lignes.push({ref: e.ref, lieu: e.lieu || (p && p.adresse) || "", m2: e.m2, fv, detenue: e.detenue ? "détenue" : "non détenue", m}); });
+    const auCVI = new Set(parParcelle.keys()), nonPlantees = new Set((C.non_plantees || []).map((x) => trouver(x.cle) || idCVI(x.cle)));
+    (ETAT.parcelles || []).filter((p) => p.vigne && !auCVI.has(p.ref)).forEach((p) => lignes.push({ref: p.ref, lieu: p.adresse || "", m2: 0, fv: nonPlantees.has(p.ref) ? "non plantée (arrachée)" : "—", detenue: "détenue, en vigne au cadastre",
+      m: [nonPlantees.has(p.ref) ? "arrachée selon le CVI, toujours en nature de vigne au cadastre" : "en nature de vigne au cadastre, absente du relevé CVI"]}));
+    lignes.sort((a, b) => a.ref.localeCompare(b.ref));
+    /* supposées louées (déduction) confrontées au CVI */
+    const louees = ETAT.louees || [], confirmees = louees.filter((l) => parParcelle.has(l.ref) && parParcelle.get(l.ref).fv.has("Fermier")).length;
+    const motifs = new Map(); lignes.forEach((x) => x.m.forEach((t) => { const k = t.split(" (")[0].split(" : ")[0]; motifs.set(k, (motifs.get(k) || 0) + 1); }));
+    ETAT.cviRapprochement = {lignes, cep, tot, fermier, ageMoy, denMoy, jeunes, confirmees, nbLouees: louees.length, motifs};
+    $("chiffres-cepages").innerHTML = chiffre(ha(tot) + " ha", "plantés au CVI" + (C.total_releve_m2 != null ? (C.total_releve_m2 === tot ? " (total du relevé ✓)" : " (relevé : " + ha(C.total_releve_m2) + " ha)") : ""))
+      + chiffre(ha(tot - fermier) + " ha", "en propriété") + chiffre(ha(fermier) + " ha", "en fermage") + chiffre(Math.round(ageMoy) + " ans", "âge moyen des vignes")
+      + chiffre(nf.format(Math.round(denMoy)), "pieds/ha en moyenne") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de 4 ans)");
+    $("t-cepages").tBodies[0].innerHTML = [...cep].sort((a, b) => b[1].m2 - a[1].m2).map(([k, e]) => "<tr><td>" + echap(k) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + Math.round(e.m2 / tot * 100) + ' %</td><td class="n">' + (e.ageM ? Math.round(e.ageP / e.ageM) + " ans" : "—") + '</td><td class="n">' + (e.denM ? nf.format(Math.round(e.denP / e.denM)) : "—") + "</td></tr>").join("");
+    $("motifs-cvi").innerHTML = [...motifs].map(([k, n]) => chiffre(nf.format(n), k)).join("") + (louees.length ? chiffre(confirmees + " / " + louees.length, "supposées louées confirmées en fermage par le CVI") : "");
+    $("t-cvi-ecarts").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.fv) + "</td><td>" + echap(x.detenue) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+      || '<tr><td colspan="6" class="aide">Rien à regarder : le relevé CVI concorde avec le fichier des propriétaires.</td></tr>';
+    $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + echap(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
+    $("n-sous-parcelles").textContent = "(" + nf.format(C.plantees.length) + ")";
+    $("bloc-cvi").hidden = false;
+    $("n-cepages").textContent = lignes.length;
+    parts.push("Relevé CVI n° " + (C.cvi || "?") + " du " + (C.edite_le || "?") + " lu : " + nf.format(C.plantees.length) + " sous-parcelles, " + ha(tot) + " ha." + (C.total_releve_m2 != null && C.total_releve_m2 !== tot ? " Attention : le total lu diffère du total imprimé (" + ha(C.total_releve_m2) + " ha)." : ""));
+    if(!(ETAT.parcelles || []).length) parts.push("Lancez l’analyse de la société pour le rapprochement avec les parcelles détenues.");
+  }
+  if(D){
+    $("t-dr").tBodies[0].innerHTML = D.produits.map((p) => "<tr><td>" + echap(p.produit) + " <span class=\"aide\">" + echap(p.code) + '</span></td><td class="n">' + ha(p.surface_m2) + '</td><td class="n">' + nf.format(p.commercialisable_hl) + '</td><td class="n">' + (p.surface_m2 ? (p.commercialisable_hl / (p.surface_m2 / 10000)).toLocaleString("fr-FR", {maximumFractionDigits: 1}) : "—") + "</td></tr>").join("");
+    $("bloc-dr").hidden = false;
+    parts.push("Déclaration de récolte, campagne " + (D.campagne || "?") + " : " + D.produits.length + " produit(s).");
+  }
+  etat("etat-cepages", parts.join(" "));
+  piecesAReclamer();
+}
+
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
 $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=13");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=14");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -1145,7 +1257,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { suiteAnalyse, ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
+window.VITIS_ESSAI = { suiteAnalyse, afficherCVI, ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
 </script>
 </body>
 </html>
