@@ -53,17 +53,20 @@ async function connexion(forcer) {
   return session;
 }
 
-async function rechercher(query) {
+// 01/12 (essai réel) : sans « fields », la réponse ne porte que numéro, marque, statut, déposant et ukey.
+const CHAMPS = ['ApplicationNumber', 'Mark', 'MarkCurrentStatusCode', 'DEPOSANT', 'ukey', 'ClassNumber', 'ApplicationDate', 'ExpiryDate', 'ApplicantIdentifier'];
+async function rechercher(query, avecChamps = true) {
   for (let essai = 0; essai < 2; essai++) {
     const s = await connexion(essai > 0);
     const ctl = new AbortController(); const minuterie = setTimeout(() => ctl.abort(), 40000);
     const r = await fetch(GW + '/services/apidiffusion/api/marques/search', {
       method: 'POST', signal: ctl.signal,
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': s.xsrf, Cookie: s.cookie },
-      body: JSON.stringify({ collections: ['FR', 'EU', 'WO'], query, size: 200, position: 0 }),
+      body: JSON.stringify({ collections: ['FR', 'EU', 'WO'], query, size: 200, position: 0, ...(avecChamps ? { fields: CHAMPS } : {}) }),
     }).finally(() => clearTimeout(minuterie));
     if ((r.status === 401 || r.status === 403) && essai === 0) { session = null; continue; }
     if (r.status === 429) { const e = new Error('quota de la passerelle INPI atteint : réessayer dans quelques minutes'); e.statut = 429; throw e; }
+    if (r.status === 400 && avecChamps) return rechercher(query, false);
     if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error(`recherche de marques — HTTP ${r.status}${t ? ' : ' + t.slice(0, 160) : ''}`); e.statut = 502; throw e; }
     return r.json();
   }
@@ -73,11 +76,15 @@ async function rechercher(query) {
 function aPlat(x) {
   if (!x || typeof x !== 'object') return {};
   const o = { ...x };
-  if (Array.isArray(x.fields)) x.fields.forEach((f) => { if (f && f.name) o[f.name] = f.value !== undefined ? f.value : f.values; });
+  if (Array.isArray(x.fields)) x.fields.forEach((f) => { if (f && f.name) o[f.name] = f.value ?? f.values; });
   return o;
 }
 const v = (o, ...noms) => { for (const n of noms) { const k = Object.keys(o).find((c) => c.toLowerCase() === n.toLowerCase()); if (k && o[k] != null && o[k] !== '') return o[k]; } return null; };
-const texte = (x) => (Array.isArray(x) ? x.join(', ') : x == null ? '' : String(x)).replace(/\s+/g, ' ').trim();
+const texte = (x) => (Array.isArray(x) ? x.join(', ') : x == null ? '' : String(x)).replace(/&apos;|&#39;/g, '’').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+// 01/12 (essai réel) : ukey FMARK = marque française, CTMARK = marque de l'Union européenne, TMINT = marque internationale
+const OFFICES = { FMARK: 'FR', CTMARK: 'EU', TMINT: 'WO' };
+const STATUTS_EN = { 'Registered': 'enregistrée', 'Application withdrawn': 'demande retirée', 'Application refused': 'demande refusée', 'Expired': 'expirée', 'Surrendered': 'renoncée', 'Cancelled': 'annulée', 'Application filed': 'demande déposée', 'Application published': 'demande publiée', 'Registration cancelled': 'enregistrement annulé' };
+const EN_VIGUEUR = /enregistr|renouvel|registered|demande publi|demande d[ée]pos/i, ETEINTE = /expir|retir|retrait|renonc|annul|d[ée]ch|rejet|refus|irrecevable|withdrawn|surrender|cancel|refused/i;
 const jour = (d) => { const s = String(d || '').replace(/\D/g, ''); return s.length >= 8 ? s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4) : (d ? String(d) : null); };
 
 export default async function handler(req, res) {
@@ -97,21 +104,21 @@ export default async function handler(req, res) {
     const marques = liste.map(aPlat).map((o) => {
       const numero = texte(v(o, 'ApplicationNumber', 'applicationNumber'));
       const ukey = texte(v(o, 'ukey'));
-      const office = texte(v(o, 'office', 'collection')) || (ukey.startsWith('FMARK') ? 'FR' : ukey.startsWith('EM') ? 'EU' : ukey.startsWith('WO') ? 'WO' : '') || (/^\d{7}$/.test(numero) ? 'FR' : '');
+      const office = OFFICES[ukey.split('|')[0]] || texte(v(o, 'office', 'collection')) || '';
       const deposant = texte(v(o, 'DEPOSANT', 'Applicant', 'applicant'));
       const identifiant = texte(v(o, 'ApplicantIdentifier'));
       return {
         numero, office, ukey,
         marque: texte(v(o, 'Mark', 'mark')) || '(marque figurative)',
         classes: texte(v(o, 'ClassNumber', 'classNumber')),
-        statut: texte(v(o, 'MarkCurrentStatusCode', 'markCurrentStatusCode', 'status')),
+        statut: STATUTS_EN[texte(v(o, 'MarkCurrentStatusCode', 'markCurrentStatusCode', 'status'))] || texte(v(o, 'MarkCurrentStatusCode', 'markCurrentStatusCode', 'status')),
         deposant,
         depose_le: jour(v(o, 'ApplicationDate', 'applicationDate')),
         expire_le: jour(v(o, 'ExpiryDate', 'expiryDate')),
         trouvee_par: siren && identifiant.includes(siren) ? 'SIREN' : 'nom',
-        notice: numero ? 'https://data.inpi.fr/marques/' + (office && office !== 'FR' ? office : 'FR') + numero.replace(/^(FR|EU|WO)/, '') : null,
+        notice: numero && office ? 'https://data.inpi.fr/marques/' + office + numero.replace(/^(FR|EU|WO)/, '') : null,
       };
-    });
+    }).map((m) => ({ ...m, en_vigueur: ETEINTE.test(m.statut) ? false : EN_VIGUEUR.test(m.statut) ? true : null }));
     return res.status(200).json({
       siren: siren || null, recherche: query, total, marques,
       tronque: Number(total) > marques.length,
