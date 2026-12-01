@@ -280,6 +280,13 @@
     } else corps.push(p("Relevé du casier viticole non déposé : à réclamer.", { italics: true, color: GRIS }));
     if (D10 && D10.produits.length) { corps.push(sous("Déclaration de récolte, campagne " + (D10.campagne || "?")));
       corps.push(tableau(["Produit", "Surface (ha)", "Volume commercialisable (hl)", "Rendement (hl/ha)"], D10.produits.map((x) => [x.produit, ha(x.surface_m2), nf.format(x.commercialisable_hl), x.surface_m2 ? (x.commercialisable_hl / (x.surface_m2 / 10000)).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—"]), [1, 2, 3], [34, 20, 26, 20])); }
+    /* envoi 23 : baux ruraux déposés */
+    const X10 = ETAT.bauxRapprochement;
+    if (X10 && X10.baux.length) { corps.push(sous("Baux ruraux déposés"));
+      corps.push(tableau(["Bail", "Preneur", "Parcelles", "Durée et terme", "Fermage", "À regarder"], X10.baux.map((x) => [(x.bailleur || "bailleur non lu") + (x.date ? ", acte du " + x.date.split("-").reverse().join("/") : "") + (x.notaire ? ", " + x.notaire : ""), (x.preneur || "?") + (x.siren ? " (SIREN " + x.siren + ")" : ""), x.n + " (" + ha(x.m2) + " ha)", x.terme, x.fermage || "non lu", x.m.join(" ; ") || "—"]), [], [18, 15, 10, 18, 15, 24]));
+      const pr = X10.parcelles.filter((x) => x.m.length);
+      if (pr.length) corps.push(tableau(["Parcelle", "Bail", "Relevé CVI", "À regarder"], pr.map((x) => [x.ref, x.bail, x.cvi, x.m.join(" ; ")]), [], [18, 22, 20, 40]));
+      if (X10.sansBail) corps.push(p(X10.sansBail + " parcelle(s) en fermage au relevé du casier sans bail déposé (" + ha(X10.sansBailM2) + " ha).")); }
     /* envoi 20 : attestation de délimitation de l'INAO (scannée, lue par lecture optique) */
     const I10 = ETAT.inao, Q10 = ETAT.inaoRapprochement;
     if (I10 && Q10) { corps.push(sous("Attestation de délimitation de l’INAO" + (I10.attestation ? " n° " + I10.attestation : "") + (I10.delivree_le ? " du " + I10.delivree_le : "")));
@@ -302,6 +309,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "Baux ruraux : actes déposés par l’utilisateur, lus dans le navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés) ; seule la pièce fait foi.",
       "Délimitation : attestation de l’INAO déposée par l’utilisateur ; lue par lecture optique quand elle est scannée (tesseract.js, dans le navigateur) ; seule la pièce fait foi.",
       "Marques, dessins et modèles : bases de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux), interface API PI.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
