@@ -19,9 +19,20 @@
   :root[data-theme="dark"]{--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;--accent-texte:#E7B9C3;--vert:#6CC293;color-scheme:dark}
   *{box-sizing:inherit}
   body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-  header{background:var(--bordeaux);color:#fff;padding:14px 22px;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-  header h1{margin:0;font:600 24px/1.1 Georgia,"Times New Roman",serif;letter-spacing:3px}
-  header p{margin:0;color:rgba(255,255,255,.75);font-size:13.5px}
+  /* 01/12/2026 (demande de JFD) : bandeau d'ouverture aligné sur REDPAR — carte arrondie, marque FIDAL / NOTAIRES,
+     filet vertical, titre VITIS, sous-titre espacé en capitales, pictogramme (grappe) à droite ; bordeaux au lieu du bleu nuit */
+  header{width:min(1068px,calc(100% - 32px));margin:20px auto 18px;background:linear-gradient(120deg,#4A0E1C 0%,var(--bordeaux) 55%,#6E1A2E 100%);
+    color:#fff;border-radius:14px;padding:30px 34px;display:flex;align-items:center;gap:28px;box-shadow:0 2px 10px rgba(46,8,18,.18)}
+  header .marque{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
+  header .marque .fidal{font:400 27px/1 Georgia,"Times New Roman",serif;letter-spacing:1px}
+  header .marque .oblique{font:300 34px/1 Georgia,serif;color:#D4AF6A;transform:translateY(2px)}
+  header .marque .notaires{font:500 11.5px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:2.6px}
+  header .titre{flex:1;min-width:0;padding-left:28px;border-left:1px solid rgba(255,255,255,.28)}
+  header h1{margin:0;font:400 38px/1.05 Georgia,"Times New Roman",serif;letter-spacing:1px}
+  header p{margin:8px 0 0;color:#E7B9C3;font:500 12.5px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:3.2px;text-transform:uppercase}
+  header .picto{width:48px;height:56px;flex:none;color:#E7B9C3}
+  @media (max-width:640px){header{padding:20px 20px;gap:14px;flex-wrap:wrap}header .marque{width:100%}header .titre{border-left:0;padding-left:0}
+    header h1{font-size:30px}header p{letter-spacing:2px;font-size:11.5px}header .picto{display:none}}
   main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
   /* barre fixe : fil d'étapes + société + bouton */
   .tete{position:sticky;top:0;z-index:5;background:var(--fond);border-bottom:1px solid var(--trait);margin:0 -16px 18px;padding:10px 16px}
@@ -138,7 +149,16 @@
 </style>
 </head>
 <body>
-<header><h1>VITIS</h1><p>Audit du patrimoine viticole d’une société</p></header>
+<header>
+  <div class="marque" aria-label="FIDAL Notaires"><span class="fidal">FIDAL</span><span class="oblique">/</span><span class="notaires">NOTAIRES</span></div>
+  <div class="titre"><h1>VITIS</h1><p>Audit du patrimoine viticole</p></div>
+  <svg class="picto" viewBox="0 0 44 52" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <path d="M22 13V5c0-2 1.5-3 3.5-3"/><path d="M23 7c3-4 10-4 14-1-3 4-9 5-14 1z"/>
+    <circle cx="13" cy="18" r="5"/><circle cx="23" cy="18" r="5"/><circle cx="33" cy="18" r="5"/>
+    <circle cx="18" cy="27" r="5"/><circle cx="28" cy="27" r="5"/>
+    <circle cx="23" cy="36" r="5"/><circle cx="23" cy="45" r="4.5" opacity=".7"/>
+  </svg>
+</header>
 <main>
   <div class="tete">
     <nav class="etapes" aria-label="Étapes">
