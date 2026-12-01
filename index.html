@@ -238,6 +238,9 @@
         <div class="explication">VITIS ne conclut pas : l’acquéreur et la forme de l’opération (vente des biens ou cession des titres) ne sont pas forcément connus au moment de l’audit. Il reporte les faits utiles et rappelle les règles relevées, au 1er décembre 2026, dans les textes et arrêtés cités.</div>
         <div class="chiffres" id="chiffres-appreciation" style="margin:8px 0"></div>
         <div class="defile"><table id="t-appreciation-dep" style="min-width:560px"><thead><tr><th>Département</th><th class="n">Parcelles</th><th class="n">Surface détenue (ha)</th><th class="n">Dont terres, prés et vignes (ha)</th><th class="n">Dont vigne au cadastre (ha)</th></tr></thead><tbody></tbody></table></div>
+        <h4 style="margin:14px 0 6px">Surface pondérée au sens du schéma directeur régional (Nouvelle-Aquitaine, 6 septembre 2023)</h4>
+        <div class="defile"><table id="t-sdrea" style="min-width:520px"><thead><tr><th>Catégorie (annexe 2)</th><th class="n">Coefficient</th><th class="n">Surface réelle (ha)</th><th class="n">Surface pondérée (ha)</th></tr></thead><tbody></tbody></table></div>
+        <p class="aide" id="note-sdrea"></p>
         <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
       </div>
     </div>
@@ -1557,6 +1560,68 @@ function afficherConformite(){
    22 juillet 2024 (seuil d'agrandissement significatif : 140 ha), SDREA Nouvelle-Aquitaine du 6 septembre 2023 (seuil : 70 ha de
    SAU pondérée, équivalences des vignes en annexe 2). */
 const NATURE_AGRI = /^(T|TERRES?|P|PA|PP|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|VI|VIGNES?|VE|VERGERS?)$/i;
+/* ---------- envoi 29 (01/12/2026) : surface pondérée au sens du SDREA Nouvelle-Aquitaine ----------
+   Arrêté du préfet de la région Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001), relu sur la pièce déposée par JFD :
+   annexe 2 « Coefficients d'équivalence pour les productions » — vignes à raisin de cuve d'AOP : groupe 1 = 3, groupe 2 = 6,
+   groupe 3 = 10, groupe 4 = 16,9 ; autres vignes (IGP, sans IG, eau-de-vie, raisin de table, vignes mères) = 2,2 ;
+   vignes destinées au Cognac = 5,3 ; céréales, oléagineux, protéagineux, fourrages et prairies = 1.
+   Liste « Groupes d'appellation pour le coefficient viticulture AOP » (même annexe), recopiée telle quelle.
+   Art. 4 : zone 1 (11 départements hors Pyrénées-Atlantiques) : seuil de contrôle 70 ha de SAU pondérée ; art. 5 : agrandissement
+   excessif au-delà de 140 ha de SAU pondérée par chef d'exploitation (zone 1). */
+const SDREA_COEF = {1: 3, 2: 6, 3: 10, 4: 16.9, autres: 2.2, cognac: 5.3, terres: 1};
+/* [clé normalisée, groupe, précision de couleur éventuelle] — la clé doit ouvrir l'intitulé (après « AOC », « AOP ») */
+const SDREA_GROUPES = [
+  ["cotes du marmandais", 1, "rouge"], ["1eres cotes de bordeaux", 1], ["premieres cotes de bordeaux", 1], ["bergerac", 1], ["blaye cotes de bordeaux", 1],
+  ["bordeaux superieur", 1], ["bordeaux", 1], ["buzet", 1, "rouge"], ["cadillac cotes de bordeaux", 1], ["cadillac", 1], ["castillon cotes de bordeaux", 1],
+  ["cerons", 1], ["clairet", 1], ["cotes bourg", 1], ["cotes bx saint macaire", 1], ["cotes de bordeaux saint macaire", 1], ["cotes de bergerac", 1, "blanc"],
+  ["cotes de blaye", 1], ["cotes de bordeaux", 1], ["cotes de bourg", 1], ["cotes du brulhois", 1], ["duras", 1, "rouge"], ["entre deux mers haut benauge", 1],
+  ["entre deux mers", 1], ["francs cotes de bordeaux", 1], ["fronsac", 1], ["graves de vayres", 1], ["graves superieur", 1], ["graves superieures", 1], ["montravel", 1, "blanc"],
+  ["ste foy bordeaux", 1], ["sainte foy bordeaux", 1], ["sainte foy cotes de bordeaux", 1], ["bearn", 1], ["jurancon sec", 1], ["madiran", 1], ["pacherenc sec", 1],
+  ["pacherenc du vic bilh sec", 1], ["tursan", 1], ["haut poitou", 1], ["anjou villages", 1], ["anjou", 1], ["cabernet d anjou", 1], ["coteaux de saumur", 1],
+  ["cremant de loire", 1], ["rose d anjou", 1], ["rose de loire", 1], ["saumur", 1],
+  ["barsac", 2], ["canon fronsac", 2], ["cotes de bergerac", 2, "rouge"], ["cotes montravel", 2], ["cotes de montravel", 2], ["graves", 2], ["haut montravel", 2],
+  ["irouleguy", 2], ["jurancon", 2], ["loupiac", 2], ["medoc", 2], ["monbazillac", 2], ["montravel", 2, "rouge"], ["pacherenc", 2], ["pecharmant", 2], ["rosette", 2],
+  ["sainte croix du mont", 2], ["saussignac", 2], ["sauternes", 2], ["haut medoc", 2], ["lussac", 2], ["montagne", 2], ["puisseguin", 2], ["saint georges", 2],
+  ["lalande de pomerol", 3], ["listrac", 3], ["moulis", 3], ["saint emilion", 3],
+  ["margaux", 4], ["pauillac", 4], ["pessac leognan", 4], ["pomerol", 4], ["saint estephe", 4], ["saint julien", 4]];
+/* groupe d'un intitulé d'appellation ou de produit : {g, coef, libelle} — g = 1 à 4, « autres », « cognac », ou null (AOP non classée) */
+function groupeSdrea(texte, couleur){
+  let t = " " + sansAccent(texte).replace(/\b(aoc|aop|ao|vin|vins)\b/g, " ").replace(/\s+/g, " ").trim() + " ";
+  if(/ (igp|vsig|sans ig|vin de france|table|porte greffe|vignes? meres?) /.test(t)) return {g: "autres", coef: SDREA_COEF.autres, libelle: "autres vignes (hors AOP)"};
+  if(/ (cognac|pineau des charentes) /.test(t)) return {g: "cognac", coef: SDREA_COEF.cognac, libelle: "vignes destinées au Cognac"};
+  const c = couleur || (/ blanc /.test(t) ? "blanc" : / rose /.test(t) ? "rose" : / rouge /.test(t) ? "rouge" : null);
+  t = t.trim();
+  const cands = SDREA_GROUPES.filter(([k, g, col]) => (t === k || t.startsWith(k + " ")) && (!col || !c || col === c)).sort((a, b) => b[0].length - a[0].length);
+  if(!cands.length) return {g: null, coef: null, libelle: "AOP absente de la liste du schéma"};
+  const [k, g] = cands[0];
+  return {g, coef: SDREA_COEF[g], libelle: "vignes d’AOP, groupe " + g, cle: k};
+}
+/* surface pondérée de la société, estimée : vignes du relevé du casier (propriété et fermage), à défaut vigne au cadastre des parcelles
+   détenues ; terres et prés détenus au coefficient 1 ; vergers non pondérés (coefficient selon l'espèce, non lu). */
+function surfacePondereeSdrea(){
+  const C = ETAT.cvi, INAO = ETAT.inao ? inaoParParcelle() : new Map(), grp = new Map(), nonClassees = new Map(); let base = null, vigneM2 = 0, ponderee = 0, aConfirmer = 0;
+  const ajoute = (cle, libelle, coef, m2) => { const e = grp.get(cle) || {libelle, coef, m2: 0}; e.m2 += m2; grp.set(cle, e); vigneM2 += m2; ponderee += m2 * coef; };
+  /* appellation la plus précise couvrant la parcelle (même ordre que l'anneau de la Synthèse : le groupe le plus élevé l'emporte à défaut) */
+  const parParcelle = (ref, couleur) => { const a = appellationsDeParcelle(ref, INAO); if(/hors AOC/.test(a.source)) return {g: "autres", coef: SDREA_COEF.autres, libelle: "autres vignes (hors AOP)", source: a.source};
+    const l = a.liste.map((x) => Object.assign(groupeSdrea(x, couleur), {app: x})).filter((x) => x.g != null).sort((x, y) => (+y.g || 0) - (+x.g || 0));
+    return l.length ? Object.assign(l[0], {source: a.source}) : null; };
+  const range = (G, m2, intitule) => { if(G && G.g != null) ajoute(String(G.g), G.libelle, G.coef, m2);
+    else { const k = intitule || "appellation inconnue"; nonClassees.set(k, (nonClassees.get(k) || 0) + m2); aConfirmer += m2; ajoute("1", "vignes d’AOP, groupe 1", SDREA_COEF[1], m2); } };
+  if(C && C.plantees && C.plantees.length){ base = "relevé du casier viticole (vignes plantées, en propriété et en fermage)";
+    C.plantees.forEach((x) => { const coul = couleurCepage(x.cepage); let G = x.produit ? groupeSdrea(x.produit, coul) : null;
+      /* produit illisible ou absent : groupe de la parcelle ; produit reconnu mais absent de la liste (Crémant de Bordeaux…) : gardé tel quel, à confirmer */
+      if(!G || (G.g == null && !cdcDuProduit(x.produit))){ const P = x.idu ? parParcelle(x.idu, coul) : null; if(P) G = P; }
+      range(G, x.surface_m2 || 0, x.produit || null); }); }
+  else { base = "vigne au cadastre des parcelles détenues (relevé du casier non déposé)";
+    (ETAT.parcelles || []).filter((p) => p.vigne).forEach((p) => range(parParcelle(p.ref, null), p.contenance_m2 || 0, "parcelle " + p.ref)); }
+  let terres = 0, vergers = 0;
+  (ETAT.parcelles || []).filter((p) => !p.vigne).forEach((p) => { const n = (p.natures || []).map((x) => String(x).trim());
+    if(n.some((x) => /^(VE|VERGERS?)$/i.test(x))) vergers += p.contenance_m2 || 0; else if(n.some((x) => NATURE_AGRI.test(x))) terres += p.contenance_m2 || 0; });
+  ponderee += terres;
+  const lignes = [...grp].sort((a, b) => (+b[0] || 0) - (+a[0] || 0)).map(([, e]) => ({libelle: e.libelle, coef: e.coef, m2: e.m2, pond: e.m2 * e.coef}));
+  if(terres) lignes.push({libelle: "terres et prés détenus (hors vigne)", coef: 1, m2: terres, pond: terres});
+  return {base, lignes, vigneM2, terres, vergers, ponderee, aConfirmer, nonClassees: [...nonClassees], seuil: 70, excessif: 140};
+}
 function afficherAppreciation(){
   const P = ETAT.parcelles || []; if(!P.length){ $("bloc-appreciation").hidden = true; ETAT.appreciation = null; return; }
   const dep = new Map(); let tot = 0, agri = 0, vigne = 0;
@@ -1570,8 +1635,9 @@ function afficherAppreciation(){
   const regles = [
     "Vente des biens : la SAFER dispose d’un droit de préemption sur l’aliénation à titre onéreux de biens à usage ou vocation agricole (C. rur., art. L. 143-1). Il ne peut s’exercer contre le preneur en place (ou son conjoint, partenaire ou descendant subrogé) qui exploite le bien depuis plus de trois ans, est titulaire du droit de préemption du preneur (art. L. 412-5) et exploite régulièrement au regard du contrôle des structures (art. L. 143-6, réécrit par la loi n° 2026-796 du 18 août 2026).",
     "Cession des titres de la société : la préemption de la SAFER ne vise que la cession de la totalité des parts ou actions d’une société ayant pour objet principal l’exploitation ou la propriété agricole (art. L. 143-1). Toute cession de titres d’une société possédant ou exploitant du foncier agricole doit en outre être déclarée à la SAFER (loi n° 2021-1756 du 23 décembre 2021) ; une autorisation préfectorale est requise si le cessionnaire prend le contrôle de la société et dépasse, toutes surfaces détenues ou exploitées additionnées, le seuil d’agrandissement significatif : 140 ha en Nouvelle-Aquitaine (arrêté du préfet de région du 22 juillet 2024), après application des équivalences du schéma directeur régional.",
-    "Contrôle des structures (autorisation d’exploiter, C. rur., art. L. 331-2) : en Nouvelle-Aquitaine, seuil de 70 ha de surface agricole utile pondérée (schéma directeur régional du 6 septembre 2023, zone 1) ; les vignes sont converties par les coefficients d’équivalence de l’annexe 2 du schéma (non appliqués par VITIS). L’opération s’apprécie au niveau de l’exploitant repreneur, inconnu à ce stade.",
+    "Contrôle des structures (autorisation d’exploiter, C. rur., art. L. 331-2) : en Nouvelle-Aquitaine, seuil de 70 ha de surface agricole utile pondérée (schéma directeur régional du 6 septembre 2023, zone 1) ; les vignes sont converties par les coefficients d’équivalence de l’annexe 2 du schéma (vignes d’AOP : groupe 1 × 3, groupe 2 × 6, groupe 3 × 10, groupe 4 × 16,9 ; autres vignes × 2,2 ; terres et prairies × 1) ; au-delà de 140 ha de surface pondérée par chef d’exploitation, l’agrandissement est réputé excessif (art. 5). L’opération s’apprécie au niveau de l’exploitant repreneur, toutes ses surfaces additionnées, inconnu à ce stade : la surface pondérée ci-dessus est celle de la société seule.",
     "Les seuils cités sont ceux de la Nouvelle-Aquitaine (Gironde comprise) ; pour une autre région, voir l’arrêté du préfet de région et le schéma directeur régional. Seuils, équivalences et conditions de ces régimes évoluent : à vérifier sur les textes en vigueur à la date de l’opération ; la notification à la SAFER, la déclaration des cessions de titres et, le cas échéant, l’autorisation d’exploiter relèvent de la préparation de l’acte."];
+  const S = surfacePondereeSdrea(); A.sdrea = S;
   ETAT.appreciation = Object.assign(A, {regles});
   $("chiffres-appreciation").innerHTML = chiffre(ha(tot) + " ha", "surface cadastrale détenue") + chiffre(ha(agri) + " ha", "dont terres, prés, vignes et vergers (natures cadastrales)")
     + chiffre(ha(vigne) + " ha", "dont vigne au cadastre")
@@ -1579,6 +1645,15 @@ function afficherAppreciation(){
     + (A.louees ? chiffre(nf.format(A.louees), "parcelles supposées louées à la société (fermier en place : la société)") : "")
     + (baux.length ? chiffre(nf.format(baux.length), "bail" + (baux.length > 1 ? "x" : "") + " déposé" + (baux.length > 1 ? "s" : "") + " au nom de la société, en place depuis " + baux.map((b) => anciennete(b) != null ? anciennete(b) + " ans" : "?").join(", ")) : "")
     + (bauxTiers.length ? chiffre(nf.format(bauxTiers.length), "bail" + (bauxTiers.length > 1 ? "x" : "") + " déposé" + (bauxTiers.length > 1 ? "s" : "") + " au nom d’un autre preneur") : "");
+  const vs = (x) => x.toLocaleString("fr-FR", {maximumFractionDigits: 1});
+  $("chiffres-appreciation").innerHTML += chiffre(ha(S.ponderee) + " ha", "surface agricole pondérée estimée de la société (schéma directeur, annexe 2)")
+    + chiffre(S.ponderee >= S.excessif * 1e4 ? "&gt; 140 ha" : S.ponderee >= S.seuil * 1e4 ? "&gt; 70 ha" : "&lt; 70 ha", S.ponderee >= S.excessif * 1e4 ? "au-delà du seuil d’agrandissement excessif du schéma (140 ha)" : S.ponderee >= S.seuil * 1e4 ? "au-delà du seuil de contrôle (70 ha), en deçà de 140 ha" : "en deçà du seuil de contrôle du schéma (70 ha)");
+  $("t-sdrea").tBodies[0].innerHTML = S.lignes.map((l) => "<tr><td>" + echap(l.libelle) + '</td><td class="n">' + vs(l.coef) + '</td><td class="n">' + ha(l.m2) + '</td><td class="n">' + ha(l.pond) + "</td></tr>").join("")
+    + '<tr><td><b>Total</b></td><td></td><td class="n"><b>' + ha(S.vigneM2 + S.terres) + '</b></td><td class="n"><b>' + ha(S.ponderee) + "</b></td></tr>";
+  $("note-sdrea").innerHTML = echap("Base des vignes : " + S.base + ". Groupe tiré de l’intitulé du produit au relevé, à défaut de l’appellation la plus élevée couvrant la parcelle (attestation INAO, sinon délimitation numérisée)."
+    + (S.aConfirmer ? " " + ha(S.aConfirmer) + " ha sans groupe au schéma (" + S.nonClassees.map(([k, m]) => k + " : " + ha(m) + " ha").join(" ; ") + ") : comptés au groupe 1, à confirmer auprès de la DDTM." : "")
+    + (S.vergers ? " Vergers détenus (" + ha(S.vergers) + " ha) non pondérés : coefficient selon l’espèce (8,8 à 9,2 pour les fruits à noyau et à pépins)." : "")
+    + " Terres et prés : contenance cadastrale des parcelles détenues, qu’elles soient exploitées par la société ou louées. Estimation à reprendre sur la déclaration de l’exploitant pour toute demande d’autorisation.");
   $("t-appreciation-dep").tBodies[0].innerHTML = A.dep.map(([d, e]) => "<tr><td>" + echap(d) + '</td><td class="n">' + nf.format(e.n) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + ha(e.agri) + '</td><td class="n">' + ha(e.vigne) + "</td></tr>").join("");
   $("regles-appreciation").innerHTML = regles.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("bloc-appreciation").hidden = false;
@@ -1787,7 +1862,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=21");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=22");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
