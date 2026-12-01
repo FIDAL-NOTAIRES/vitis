@@ -151,6 +151,12 @@
     }
 
     /* 2. valorisation indicative (envoi 5) */
+    /* envoi 28 : éléments d'appréciation SAFER et contrôle des structures (faits, aucune conclusion) */
+    const A1 = ETAT.appreciation;
+    if (A1) { corps.push(sous("Éléments d’appréciation : droit de préemption de la SAFER et contrôle des structures"));
+      corps.push(p("VITIS ne conclut pas : l’acquéreur et la forme de l’opération ne sont pas forcément connus au moment de l’audit. Surface cadastrale détenue : " + ha(A1.tot) + " ha, dont " + ha(A1.agri) + " ha de terres, prés, vignes et vergers et " + ha(A1.vigne) + " ha de vigne au cadastre" + (A1.cviTot != null ? " ; surface plantée au relevé du casier : " + ha(A1.cviTot) + " ha, dont " + ha(A1.cviFermage) + " ha en fermage" : "") + (A1.louees ? " ; " + A1.louees + " parcelles supposées louées à la société" : "") + (A1.baux.length ? " ; baux déposés au nom de la société, en place depuis " + A1.baux.map((b) => b.ans != null ? b.ans + " ans" : "?").join(", ") : "") + "."));
+      corps.push(tableau(["Département", "Parcelles", "Surface détenue (ha)", "Terres, prés, vignes (ha)", "Vigne au cadastre (ha)"], A1.dep.map(([d, e]) => [d, nf.format(e.n), ha(e.m2), ha(e.agri), ha(e.vigne)]), [1, 2, 3, 4], [20, 15, 22, 22, 21]));
+      A1.regles.forEach((t) => corps.push(puce(t))); }
     corps.push(titre("2. Valorisation indicative"));
     corps.push(p("Fourchette tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste), parcelle par parcelle : l’appellation du barème la mieux valorisée parmi celles qui couvrent la parcelle, appliquée à la vigne déclarée au registre parcellaire, dans la limite de la surface comprise dans cette appellation. Seuls le minimum et le maximum du barème sont retenus, sans valeur moyenne. Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente. Élément d’appréciation et non estimation : l’âge des vignes, l’encépagement et l’état du vignoble pèsent sur la valeur réelle."));
     if (V && V.evaluees.length) {
@@ -319,6 +325,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "SAFER et contrôle des structures : code rural (art. L. 143-1, L. 143-6 dans sa rédaction issue de la loi n° 2026-796 du 18 août 2026, L. 331-2, L. 333-1 et suivants), arrêté du préfet de la région Nouvelle-Aquitaine du 22 juillet 2024 (seuil d’agrandissement significatif), schéma directeur régional des exploitations agricoles de Nouvelle-Aquitaine du 6 septembre 2023.",
       "Fermages théoriques : arrêté préfectoral annuel fixant le prix des vins et arrêté-cadre du 8 décembre 2021 relatif au statut du fermage en Gironde (recueil des actes administratifs de la préfecture), arrêté déposé par l’utilisateur et lu par lecture optique.",
       "Conformité des cépages et densités : cahiers des charges des AOC homologués, publiés au Bulletin officiel du ministère de l’Agriculture (versions en vigueur au 1er décembre 2026, indiquées en section 10).",
       "Baux ruraux : actes déposés par l’utilisateur, lus dans le navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés) ; seule la pièce fait foi.",
