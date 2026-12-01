@@ -263,6 +263,11 @@
       <div class="defile"><table id="t-rne" style="min-width:620px"><thead><tr><th>Société</th><th>SIREN</th><th>Derniers statuts déposés</th><th class="n">Actes</th><th>Derniers comptes (clôture)</th></tr></thead><tbody></tbody></table></div>
       <div id="detail-rne"></div>
       <p class="aide">Source : Registre national des entreprises (INPI). Les actes et comptes confidentiels n’y figurent pas ; un document de plus de 4,4 Mo se télécharge directement sur data.inpi.fr.</p>
+      <h3>Marques déposées (INPI)</h3>
+      <div class="etat" id="etat-marques" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-marques" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-marques" style="min-width:680px"><thead><tr><th>Marque</th><th>Office</th><th>Numéro</th><th>Statut</th><th>Classes</th><th>Déposant ou titulaire</th><th>Société recherchée</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source : base marques de l’INPI (marques françaises, de l’Union européenne et internationales). Recherche par SIREN (marques françaises seulement) et par dénomination : une marque d’une société homonyme peut apparaître, une marque déposée sous une ancienne dénomination peut manquer. Les marques éteintes (expirées, retirées, renoncées) sont repliées en bas de liste.</p>
       <p class="aide" id="aide-groupe">Activité 01.21Z : culture de la vigne ; 11.02A : fabrication de vins effervescents ; 11.02B : vinification. Les sociétés viticoles du groupe sont à auditer à leur tour (marques, parcelles).</p>
     </div>
 
@@ -372,7 +377,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -397,6 +402,7 @@ async function analyser(){
   await valoriserTerres();
   await groupe();
   await rne();
+  await marques();
   await urbanisme();
   await batiments();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
@@ -649,6 +655,7 @@ function piecesAReclamer(){
     if(avec.length) pieces.push("Statuts : déposés au RNE et téléchargeables dans l’onglet Groupe pour " + avec.map((x) => (x.denomination || x.siren) + " (dépôt du " + dateFrRne(x.statuts.depose_le) + ")").join(", ") + " ; à faire confirmer à jour par le client." + (sans.length ? " Aucuns statuts déposés pour " + sans.join(", ") + " : à réclamer." : ""));
     pieces.push((avec.length ? "Registre" : "Statuts à jour, registre") + " des mouvements de titres et extrait du registre des bénéficiaires effectifs" + (chaine.length ? " de la société et des sociétés de la chaîne de contrôle apparente (" + chaine.join(", ") + ")" : "") + " ; organigramme juridique du groupe.");
   }
+  if(ETAT.marques && ETAT.marques.vigueur.length) pieces.push("Marques : justificatifs de titularité et de renouvellement, contrats de licence, de coexistence ou de cession portant sur les " + ETAT.marques.vigueur.length + " marque" + (ETAT.marques.vigueur.length > 1 ? "s" : "") + " en vigueur relevée" + (ETAT.marques.vigueur.length > 1 ? "s" : "") + " (onglet Groupe), et titularité des noms de domaine associés.");
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
@@ -875,6 +882,35 @@ async function rne(){
   piecesAReclamer();
 }
 
+/* ---------- envoi 15 (01/12/2026) : marques déposées, base marques de l'INPI ----------
+   Société auditée, chaîne de contrôle, sociétés dirigées : 10 au plus, une à la fois (quota de la passerelle INPI).
+   Doublons (même ukey trouvée pour deux sociétés) rattachés à la première société qui l'a fait remonter. */
+async function marques(){
+  const G = ETAT.groupe, vus = new Set(), liste = [];
+  const ajouter = (siren, denomination, role) => { if(siren && !vus.has(siren)){ vus.add(siren); liste.push({siren, denomination, role}); } };
+  ajouter(ETAT.societe.siren, ETAT.societe.denomination, "société auditée");
+  if(G){ G.chaine.slice(1).forEach((m) => ajouter(m.siren, m.denomination, "chaîne de contrôle")); G.filiales.forEach((f) => ajouter(f.siren, f.denomination, "dirigée par la chaîne")); }
+  const lot = liste.slice(0, 10), toutes = [], dejaVues = new Set(), erreurs = [];
+  for(let i = 0; i < lot.length; i++){
+    const x = lot[i];
+    etat("etat-marques", "Marques à l’INPI : " + i + " / " + lot.length + " sociétés…");
+    try{ const r = await fetch("/api/marques", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({siren: x.siren, denomination: x.denomination})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      (d.marques || []).forEach((m) => { const k = m.ukey || m.office + m.numero; if(dejaVues.has(k)) return; dejaVues.add(k); toutes.push({...m, societe: x.denomination || x.siren, role: x.role}); });
+      if(d.tronque) erreurs.push((x.denomination || x.siren) + " : plus de 200 marques, liste tronquée");
+    }catch(e){ erreurs.push((x.denomination || x.siren) + " : " + (e.message || e)); }
+  }
+  const ordre = (m) => m.en_vigueur === true ? 0 : m.en_vigueur === null ? 1 : 2;
+  toutes.sort((a, b) => ordre(a) - ordre(b) || a.marque.localeCompare(b.marque));
+  const vigueur = toutes.filter((m) => m.en_vigueur === true);
+  ETAT.marques = {toutes, vigueur, erreurs, nonTraitees: liste.length - lot.length};
+  $("chiffres-marques").innerHTML = chiffre(nf.format(vigueur.length), "marques en vigueur") + chiffre(nf.format(toutes.length - vigueur.length), "éteintes ou à vérifier") + chiffre(["FR", "EU", "WO"].filter((o) => vigueur.some((m) => m.office === o)).join(", ") || "—", "offices (en vigueur)");
+  const ligne = (m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + "><td>" + (m.notice ? '<a href="' + echap(m.notice) + '" target="_blank" rel="noopener">' + echap(m.marque) + "</a>" : echap(m.marque)) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td" + (m.en_vigueur === false ? ' class="aide"' : "") + ">" + echap(m.statut || "—") + "</td><td>" + echap(m.classes || "") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + (m.trouvee_par === "SIREN" ? ' <span class="aide">(SIREN)</span>' : "") + "</td></tr>";
+  $("t-marques").tBodies[0].innerHTML = toutes.map(ligne).join("") || '<tr><td colspan="7" class="aide">Aucune marque trouvée pour les sociétés interrogées.</td></tr>';
+  etat("etat-marques", lot.length + " société" + (lot.length > 1 ? "s" : "") + " interrogée" + (lot.length > 1 ? "s" : "") + " à l’INPI." + (ETAT.marques.nonTraitees ? " " + ETAT.marques.nonTraitees + " société(s) au-delà de 10 non interrogée(s)." : "") + (erreurs.length ? " " + erreurs.join(" ; ") + "." : ""), erreurs.length > 0);
+  piecesAReclamer();
+}
+
 /* ---------- envoi 12 (30/11/2026) : urbanisme par URBA ----------
    Toutes les parcelles analysées, lots de 40, deux lots à la fois. À regarder : parcelle en vigne hors zone agricole
    (zone dont le code ne commence pas par A), toute parcelle en zone d'urbanisation (U, AU), ZAC, servitude ou prescription. */
@@ -1031,7 +1067,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=11");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=12");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -1052,7 +1088,7 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
-window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, urbanisme, batiments, constatsBatiment };
+window.VITIS_ESSAI = { ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
 </script>
 </body>
 </html>
