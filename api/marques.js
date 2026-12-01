@@ -112,8 +112,9 @@ export default async function handler(req, res) {
     const total = (d.metadata && (d.metadata.count ?? d.metadata.total)) ?? d.total ?? d.count ?? liste.length;
     if (base === 'modeles') {
       const modeles = liste.map(aPlat).map((o) => {
-        const numero = texte(v(o, 'DesignApplicationNumber')), ukey = texte(v(o, 'ukey'));
-        const office = /^WO|DMINT|TMINT/i.test(ukey) || /^WO/i.test(numero) ? 'WO' : 'FR';
+        // 01/12 (essai réel) : pas de ukey ; l'identifiant est documentId, du type « FR20102606-001 »
+        const numero = texte(v(o, 'DesignApplicationNumber')), ukey = texte(v(o, 'ukey')) || texte(o.documentId);
+        const office = /^WO/i.test(ukey) || /^WO/i.test(numero) ? 'WO' : 'FR';
         const expire = jour(v(o, 'ExpiryDate'));
         let en_vigueur = null;
         if (expire) { const [j, mo, an] = expire.split('/'); const fin = new Date(+an, +mo - 1, +j); if (!isNaN(fin)) en_vigueur = fin >= new Date(); }
