@@ -472,8 +472,10 @@ async function choisir(soc){
     ETAT.parcelles = d.parcelles; ETAT.faites.add(2);
     $("chiffres-parcelles").innerHTML = chiffre(nf.format(d.total), "parcelles détenues") + chiffre(ha(d.contenance_m2) + " ha", "surface cadastrale")
       + chiffre(nf.format(d.vignes), "parcelles en nature de vigne") + chiffre(ha(d.contenance_vigne_m2) + " ha", "surface en vigne au cadastre");
+    const nonPleine = d.parcelles.filter((p) => droitsAutres(p).length);
+    if(nonPleine.length) $("chiffres-parcelles").innerHTML += chiffre(nf.format(nonPleine.length), "parcelles où la société n’est pas pleine propriétaire (usufruit, nue-propriété, emphytéose…)");
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
-      + " Le fichier ne connaît que la propriété : les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées »).";
+      + " Le fichier ne connaît que la propriété et les droits réels ou de gestion (usufruit, nue-propriété, emphytéose, bail à construction, gestionnaire…) : le preneur à bail rural, qui n’a qu’un droit personnel, n’y figure jamais. Les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées ») et par le relevé du casier.";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = d.vignes > 0;
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
@@ -706,9 +708,20 @@ $("b-imprimer").addEventListener("click", () => {
 window.addEventListener("afterprint", () => { document.body.classList.remove("impression-plan"); if(ETAT.carte){ ETAT.carte.invalidateSize(); cadrer(); } });
 
 /* motifs d'écart d'une parcelle */
+/* envoi 26 bis (01/12/2026), point « toujours prêt » du 13/11 : codes de droit du fichier des propriétaires (champ ccodro de la DGFiP,
+   nomenclature MAJIC reprise par le Cerema). Le preneur à bail rural, titulaire d'un droit personnel, n'y a AUCUN code : les baux ruraux
+   ne se lisent pas dans ce fichier. Seuls les droits réels et de gestion y figurent. */
+const DROITS = {P: "propriétaire", U: "usufruitier", N: "nu-propriétaire", B: "bailleur à construction ou bailleur d’un bail réel solidaire", R: "preneur à bail à construction",
+  F: "foncier", T: "tenuyer", D: "domanier", V: "bailleur d’un bail à réhabilitation", W: "preneur d’un bail à réhabilitation", A: "locataire-attributaire",
+  E: "emphytéote", K: "antichrésiste", L: "fonctionnaire logé", G: "gérant, mandataire ou gestionnaire", S: "syndic de copropriété",
+  H: "associé d’une société en transparence fiscale", O: "titulaire d’une autorisation d’occupation temporaire", J: "jeune agriculteur",
+  Q: "gestionnaire de la taxe sur les bureaux", X: "La Poste propriétaire et occupant", Y: "La Poste occupant non propriétaire", C: "fiduciaire",
+  M: "occupant d’un bien de l’État ou du département de Mayotte", Z: "preneur d’un bail réel solidaire ou gestionnaire d’un bien de l’État"};
+const droitsAutres = (p) => (p.droits || []).filter((d) => d !== "P" && d !== "X");
 function motifs(r, p){
-  const m = [], cad = p.contenance_m2 || 0;
-  if(r.erreur) return ["sans réponse : " + r.erreur];
+  const m = [], cad = p.contenance_m2 || 0, autres = droitsAutres(p);
+  if(autres.length) m.push("droit de la société autre que la pleine propriété : " + autres.map((d) => DROITS[d] || "code « " + d + " »").join(", "));
+  if(r.erreur) return m.concat(["sans réponse : " + r.erreur]);
   const ecart = (a, b, seuil, mini) => a && b && Math.abs(a - b) / Math.max(a, b) > seuil && Math.abs(a - b) >= mini;
   if(ecart(cad, r.surface_calculee_m2, ECART_SEUIL, MIN_DESSINEE)) m.push("surface dessinée différente du cadastre");
   /* 30/11/2026 (essai Lascombes, 215 écarts sur 363) : le registre ne se compare qu'aux parcelles EN NATURE DE VIGNE au cadastre ;
@@ -815,6 +828,9 @@ function piecesAReclamer(){
   if(ETAT.conformite){ const K = ETAT.conformite;
     if(K.nbNon) pieces.push("Explications et justificatifs pour " + (K.nbNon > 1 ? "les " + K.nbNon + " sous-parcelles relevées non conformes" : "la sous-parcelle relevée non conforme") + " au cahier des charges de leur appellation (cépage, densité ou écartements ; onglet Encépagement) : produit effectivement revendiqué, échanges avec l’ODG, programme d’arrachage ou de restructuration.");
     if(K.adaptation) pieces.push("Convention passée avec l’INAO et l’ODG pour les variétés d’intérêt à fin d’adaptation plantées (" + ha(K.adaptation) + " ha)."); }
+  { const np = (ETAT.parcelles || []).filter((p) => droitsAutres(p).length);
+    if(np.length){ const lib = [...new Set(np.flatMap(droitsAutres))].map((d) => DROITS[d] || d);
+      pieces.push("Titres constitutifs des droits autres que la pleine propriété relevés au fichier des propriétaires pour " + np.length + " parcelle" + (np.length > 1 ? "s" : "") + " (" + lib.join(", ") + ") : acte d’acquisition démembrée, bail emphytéotique ou à construction, mandat de gestion."); } }
   if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
   const louees = ETAT.louees || [];
   const bauxCVI = ETAT.cviRapprochement && ETAT.cviRapprochement.lignes.some((x) => x.m.some((t) => /fermage : bail/.test(t)));
