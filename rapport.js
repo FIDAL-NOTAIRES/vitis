@@ -192,6 +192,21 @@
       if (TE.nonCouvertes && TE.nonCouvertes.size) corps.push(p("Parcelles détenues non couvertes par ce barème : " + [...TE.nonCouvertes].map(([k, n]) => k + " (" + n + ")").join(", ") + ".", { size: 17, italics: true, color: GRIS, before: 60 }));
     }
 
+    /* envoi 30 : ventes enregistrées (DVF) */
+    const DV = ETAT.dvf;
+    if (DV) {
+      const eur = (x) => nf.format(Math.round(x));
+      corps.push(sous("Ventes enregistrées (DVF)"));
+      corps.push(p("Demandes de valeurs foncières de la DGFiP (jeu « DVF géolocalisées », data.gouv.fr, Licence ouverte 2.0), période " + (DV.periode.join(", ") || "—") + ". Ventes de vignes nues : toutes les parcelles de la vente en nature de vigne, sans bâtiment, au moins 10 ares ; prix à l’hectare = valeur foncière rapportée à la surface. Une cession de parts ou d’actions n’y figure pas ; le prix peut comprendre des éléments non fonciers."));
+      if (DV.stats.length) corps.push(tableau(["Commune", "Ventes", "Surface vendue (ha)", "€/ha bas", "€/ha médian", "€/ha haut"], DV.stats.map((x) => [x.nom, nf.format(x.n), ha(x.m2), eur(x.bas), eur(x.med), eur(x.haut)]), [1, 2, 3, 4, 5], [30, 10, 15, 15, 15, 15]));
+      else corps.push(p("Aucune vente de vignes nues dans les communes du portefeuille sur la période."));
+      if (DV.historique.length) {
+        corps.push(p("Mutations portant sur des parcelles de la société :", { before: 120 }));
+        corps.push(tableau(["Date", "Nature", "Valeur (€)", "Parcelles de la société", "Contenu"], DV.historique.map((h) => [h.date.split("-").reverse().join("/"), h.nature, h.valeur != null ? eur(h.valeur) : "—", h.refs.join(", "), h.contenu]), [2], [12, 14, 14, 32, 28]));
+      } else corps.push(p("Aucune mutation publiée sur les parcelles de la société sur la période.", { size: 18 }));
+      if (DV.echecs.length) corps.push(p("Réponse incomplète : " + DV.echecs.join(" ; ") + ".", { size: 17, italics: true, color: GRIS, before: 60 }));
+    }
+
     /* 3. écarts */
     corps.push(titre("3. Comparaison des surfaces et écarts"));
     corps.push(p("La surface du cadastre, celle de la parcelle dessinée et celle déclarée en vigne au registre parcellaire graphique doivent concorder. Un écart peut signaler une vigne arrachée ou non plantée, une déclaration erronée, ou une parcelle exploitée en partie seulement. Seuils retenus : 5 % et 100 m² entre cadastre et parcelle dessinée ; 10 % et 500 m² entre cadastre et vigne déclarée. Le relevé du casier viticole permettra de trancher."));
@@ -336,6 +351,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "Ventes enregistrées : demandes de valeurs foncières de la DGFiP, jeu « DVF géolocalisées » d’Etalab (data.gouv.fr, Licence ouverte 2.0), fenêtre de cinq ans.",
       "SAFER et contrôle des structures : code rural (art. L. 143-1, L. 143-6 dans sa rédaction issue de la loi n° 2026-796 du 18 août 2026, L. 331-2, L. 333-1 et suivants), arrêté du préfet de la région Nouvelle-Aquitaine du 22 juillet 2024 (seuil d’agrandissement significatif), schéma directeur régional des exploitations agricoles de Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001 ; annexe 2, coefficients d’équivalence et groupes d’appellation).",
       "Fermages théoriques : arrêté préfectoral annuel fixant le prix des vins et arrêté-cadre du 8 décembre 2021 relatif au statut du fermage en Gironde (recueil des actes administratifs de la préfecture), arrêté déposé par l’utilisateur et lu par lecture optique.",
       "Conformité des cépages et densités : cahiers des charges des AOC homologués, publiés au Bulletin officiel du ministère de l’Agriculture (versions en vigueur au 1er décembre 2026, indiquées en section 10).",
