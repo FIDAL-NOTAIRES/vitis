@@ -267,7 +267,20 @@
     pieces.forEach((x) => corps.push(puce(x)));
 
     /* 6. sources */
-    corps.push(titre("10. Sources et réserves"));
+    /* 10. encépagement (envoi 18) : relevé du casier viticole et déclaration de récolte déposés */
+    const C10 = ETAT.cvi, R10 = ETAT.cviRapprochement, D10 = ETAT.dr;
+    corps.push(titre("10. Encépagement et pièces viticoles"));
+    if (C10 && R10) {
+      corps.push(p("Relevé du casier viticole informatisé n° " + (C10.cvi || "?") + ", extrait du " + (C10.edite_le || "?") + " : " + nf.format(C10.plantees.length) + " sous-parcelles plantées, " + ha(R10.tot) + " ha" + (C10.total_releve_m2 === R10.tot ? " (total identique à celui du relevé)" : "") + ", dont " + ha(R10.tot - R10.fermier) + " ha en propriété et " + ha(R10.fermier) + " ha en fermage. Âge moyen des vignes : " + Math.round(R10.ageMoy) + " ans ; densité moyenne : " + nf.format(Math.round(R10.denMoy)) + " pieds par hectare ; jeunes vignes de moins de quatre ans : " + ha(R10.jeunes) + " ha."));
+      corps.push(tableau(["Cépage", "Surface (ha)", "Part", "Âge moyen", "Densité moyenne"], [...R10.cep].sort((a, b) => b[1].m2 - a[1].m2).map(([k, e]) => [k, ha(e.m2), Math.round(e.m2 / R10.tot * 100) + " %", e.ageM ? Math.round(e.ageP / e.ageM) + " ans" : "—", e.denM ? nf.format(Math.round(e.denP / e.denM)) : "—"]), [1, 2, 3, 4], [34, 16, 12, 16, 22]));
+      if (R10.nbLouees) corps.push(p("Supposées louées (déduction de VITIS) confirmées en fermage par le relevé : " + R10.confirmees + " sur " + R10.nbLouees + "."));
+      if (R10.lignes.length) { corps.push(sous("Rapprochement avec le fichier des propriétaires : parcelles à regarder"));
+        corps.push(tableau(["Parcelle", "Lieu-dit", "Plantée (m²)", "Faire-valoir", "À regarder"], R10.lignes.map((x) => [x.ref, x.lieu, x.m2 ? nf.format(x.m2) : "—", x.fv, x.m.join(" ; ")]), [2], [17, 17, 11, 15, 40])); }
+    } else corps.push(p("Relevé du casier viticole non déposé : à réclamer.", { italics: true, color: GRIS }));
+    if (D10 && D10.produits.length) { corps.push(sous("Déclaration de récolte, campagne " + (D10.campagne || "?")));
+      corps.push(tableau(["Produit", "Surface (ha)", "Volume commercialisable (hl)", "Rendement (hl/ha)"], D10.produits.map((x) => [x.produit, ha(x.surface_m2), nf.format(x.commercialisable_hl), x.surface_m2 ? (x.commercialisable_hl / (x.surface_m2 / 10000)).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—"]), [1, 2, 3], [34, 20, 26, 20])); }
+
+    corps.push(titre("11. Sources et réserves"));
     [
       "Parcelles détenues : fichier des propriétaires des personnes morales (DGFiP), par REDPAR. Il ne connaît que la propriété.",
       "Appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), par la Géoplateforme, à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.",
@@ -279,6 +292,7 @@
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
+      "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
       "Marques, dessins et modèles : bases de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux), interface API PI.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
