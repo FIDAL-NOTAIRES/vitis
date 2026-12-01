@@ -228,6 +228,16 @@
       corps.push(p("Les pièces sont téléchargeables dans l’onglet Groupe de VITIS. Les actes et comptes déclarés confidentiels ne sont pas diffusés par le registre." + (R6.nonTraitees ? " " + R6.nonTraitees + " société(s) au-delà de 20 non interrogée(s)." : ""), { italics: true, color: GRIS }));
     }
 
+    /* envoi 15 : marques déposées */
+    const M6 = ETAT.marques;
+    if (M6) {
+      corps.push(sous("Marques déposées (base marques de l’INPI)"));
+      corps.push(p(M6.vigueur.length + " marque" + (M6.vigueur.length > 1 ? "s" : "") + " en vigueur, " + (M6.toutes.length - M6.vigueur.length) + " éteinte" + (M6.toutes.length - M6.vigueur.length > 1 ? "s" : "") + " ou à vérifier. Recherche par SIREN (marques françaises) et par dénomination : une marque d’une société homonyme peut apparaître, une marque déposée sous une ancienne dénomination peut manquer." + (M6.erreurs.length ? " Réserves : " + M6.erreurs.join(" ; ") + "." : "")));
+      if (M6.vigueur.length) corps.push(tableau(["Marque", "Office", "Numéro", "Statut", "Classes", "Déposant ou titulaire"], M6.vigueur.map((m) => [m.marque, m.office, m.numero, m.statut, m.classes || "", m.deposant]), [], [28, 8, 13, 17, 10, 24]));
+      const eteintes = M6.toutes.filter((m) => m.en_vigueur !== true);
+      if (eteintes.length) corps.push(p("Éteintes ou à vérifier : " + eteintes.map((m) => m.marque + " (" + m.office + " " + m.numero + ", " + (m.statut || "statut inconnu") + ")").join(" ; ") + ".", { color: GRIS }));
+    }
+
     /* 7. urbanisme (envoi 12) */
     const U = ETAT.urba;
     corps.push(titre("7. Urbanisme"));
@@ -265,6 +275,7 @@
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
+      "Marques : base marques de l’INPI (marques françaises, de l’Union européenne et internationales), interface API PI.",
       "Géométrie des parcelles : cadastre (API Carto de l’IGN). Ce rapport ne remplace pas l’extrait cadastral officiel.",
     ].forEach((x) => corps.push(puce(x)));
 
