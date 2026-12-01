@@ -117,6 +117,11 @@
   th{font-weight:600;color:var(--gris);font-size:12.5px}
   td.n,th.n{text-align:right;white-space:nowrap}
   .ref{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:nowrap}
+  .anneau{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;margin:16px 0 4px;padding:16px;border:1px solid var(--trait);border-radius:12px;background:var(--papier)}
+  .anneau svg{flex:none;width:190px;height:190px}.anneau ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;min-width:220px;max-width:460px;flex:1}
+  .anneau li{display:flex;align-items:center;gap:8px;font-size:14px}.anneau li i{flex:none;width:12px;height:12px;border-radius:3px}
+  .anneau li b{margin-left:auto;font-variant-numeric:tabular-nums}.anneau li span.petit{min-width:72px;text-align:right}
+  .anneau .titre-anneau{flex-basis:100%;margin:0;font-weight:600}
   .aoc{display:inline-block;margin:1px 4px 2px 0;padding:1px 8px;border-radius:999px;background:var(--bordeaux-clair);font-size:12px;white-space:nowrap}
   .ecart{color:var(--orange);font-weight:600}
   .grave{color:var(--carmin);font-weight:600}
@@ -223,6 +228,7 @@
 
     <div data-panneau="synthese">
       <div class="chiffres" id="chiffres-synthese"></div>
+      <div class="anneau" id="anneau-aoc" hidden></div>
       <h3>Répartition par appellation</h3>
       <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
       <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
@@ -343,7 +349,7 @@
     </div>
 
     <div data-panneau="cepages" hidden>
-      <div class="explication">Déposez ici les pièces officielles de l’exploitation : le <b>relevé du casier viticole informatisé</b> (fiche de compte de l’exploitation, douanes) et, si vous l’avez, la <b>déclaration de récolte</b>. Elles sont lues dans votre navigateur ; rien n’est envoyé à un serveur. VITIS en tire l’encépagement, l’âge et la densité des vignes, le faire-valoir déclaré parcelle par parcelle, et les rapproche des parcelles détenues.</div>
+      <div class="explication">Déposez ici les pièces officielles de l’exploitation : le <b>relevé du casier viticole informatisé</b> (fiche de compte de l’exploitation, douanes), et si vous les avez la <b>déclaration de récolte</b> et l’<b>attestation de délimitation parcellaire de l’INAO</b> (même scannée). Elles sont lues dans votre navigateur ; rien n’est envoyé à un serveur. VITIS en tire l’encépagement, l’âge et la densité des vignes, le faire-valoir déclaré parcelle par parcelle, et les rapproche des parcelles détenues.</div>
       <div class="ligne" style="margin:10px 0"><label class="b second" style="padding:10px 15px;border-radius:10px;border:1px solid var(--accent-texte);cursor:pointer;font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" id="f-pieces" accept="application/pdf" multiple hidden></label><span class="petit" id="pieces-deposees"></span></div>
       <div class="etat" id="etat-cepages" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-cepages" style="margin:10px 0"></div>
@@ -361,7 +367,16 @@
         <h3>Déclaration de récolte</h3>
         <div class="defile"><table id="t-dr" style="min-width:520px"><thead><tr><th>Produit</th><th class="n">Surface (ha)</th><th class="n">Volume commercialisable (hl)</th><th class="n">Rendement (hl/ha)</th></tr></thead><tbody></tbody></table></div>
       </div>
-      <p class="aide" id="aide-cepages">Lecture calée sur les modèles en vigueur en 2022 (fiche de compte CVI, déclaration de récolte). L’attestation de délimitation de l’INAO, quand elle est scannée, n’a pas de texte lisible : elle se lit à l’œil, en attendant une lecture optique. Densité = 10 000 m² ÷ (écart entre pieds × écart entre rangs). Âge = années écoulées depuis la campagne de plantation.</p>
+      <div id="bloc-inao" hidden>
+        <h3>Attestation de délimitation de l’INAO <span class="petit" id="inao-titre"></span></h3>
+        <div class="chiffres" id="chiffres-inao" style="margin:6px 0 10px"></div>
+        <div class="defile"><table id="t-inao-ecarts" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th>Attestation</th><th>Appellation la plus précise</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
+        <details class="rne" style="margin-top:10px"><summary>Toutes les parcelles de l’attestation <span id="n-inao"></span></summary>
+          <div class="defile"><table id="t-inao" style="min-width:820px"><thead><tr><th class="n">Page</th><th>Commune</th><th>Section</th><th class="n">N°</th><th>Lieu-dit</th><th>Statut</th><th>AOC</th><th>Parcelle détenue</th></tr></thead><tbody></tbody></table></div>
+        </details>
+        <p class="aide">L’attestation scannée est lue par lecture optique, dans votre navigateur (une minute environ pour une quarantaine de pages). Les sections mal lues sont rapprochées des parcelles détenues ; toute ligne surprenante se vérifie sur la pièce, qui seule fait foi, avec le plan joint pour les parcelles partiellement en AOC.</p>
+      </div>
+      <p class="aide" id="aide-cepages">Lecture calée sur les modèles en vigueur en 2022 (fiche de compte CVI, déclaration de récolte, attestation de délimitation de l’INAO). Densité = 10 000 m² ÷ (écart entre pieds × écart entre rangs). Âge = années écoulées depuis la campagne de plantation.</p>
     </div>
   </section>
 </main>
@@ -421,7 +436,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc){
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -468,7 +483,7 @@ async function analyser(){
   ETAT.faites.add(3); afficher(); allerA(3);
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
-  if(ETAT.cvi || ETAT.dr) afficherCVI();
+  if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
   $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
@@ -728,6 +743,35 @@ function afficher(){
   $("chiffres-synthese").innerHTML = chiffre(nf.format(lignes.length), "parcelles analysées") + chiffre(ha(totCad) + " ha", "surface cadastrale analysée")
     + chiffre(ha(totVigne) + " ha", "vigne déclarée au registre" + (campagne ? " (" + campagne + ")" : "")) + chiffre(nf.format(aoc.size), "appellations rencontrées")
     + chiffre(nf.format(aRegarder.length), "parcelles à regarder");
+  /* 01/12/2026 (demande de JFD) : anneau de répartition, chaque m² compté une seule fois, dans l'appellation la plus
+     précise qui le couvre. La plus précise = celle qui couvre le moins de parcelles du portefeuille (Margaux avant
+     Haut-Médoc, avant Médoc, avant Bordeaux) ; à égalité, la plus petite surface. */
+  { /* à égalité parfaite dans le portefeuille (Haut-Médoc et Médoc sur les mêmes parcelles), l'appellation générale passe après */
+    const generale = (nom) => /^(bordeaux|cr[ée]mant|bourgogne|coteaux bourguignons|c[ôo]tes du rh[ôo]ne|c[ôo]tes de bordeaux|m[ée]doc$|alsace$|champagne$|languedoc$)/i.test(nom) ? 1 : 0;
+    const rang = (nom) => { const e = aoc.get(nom) || {n: 1e9, s: 1e18}; return [e.n, e.s, generale(nom)]; };
+    const parts = new Map(); let hors = 0;
+    lignes.forEach((r) => { const A = r.appellations; if(!A || !A.liste) return;
+      const l = A.liste.slice().sort((x, y) => { const a = rang(x.appellation), b = rang(y.appellation); return a[0] - b[0] || a[1] - b[1] || a[2] - b[2]; });
+      let deja = 0; l.forEach((a) => { const s = Math.max(0, (a.surface_m2 || 0) - deja); if(s > 0) parts.set(a.appellation, (parts.get(a.appellation) || 0) + s); deja = Math.max(deja, a.surface_m2 || 0); });
+      hors += A.hors_appellation_m2 || 0; });
+    const total = [...parts.values()].reduce((s, v) => s + v, 0) + hors, bloc = $("anneau-aoc");
+    if(!total){ bloc.hidden = true; }
+    else {
+      const COUL = ["#5E1224", "#A01040", "#C9667F", "#E7B9C3", "#8A5A44", "#B8650F", "#D9A066", "#6B6266"];
+      let seg = [...parts].sort((a, b) => b[1] - a[1]).map(([nom, s]) => ({nom, s}));
+      const petits = seg.filter((x) => x.s / total < 0.01); if(petits.length > 1){ seg = seg.filter((x) => x.s / total >= 0.01); seg.push({nom: "Autres appellations (" + petits.length + ")", s: petits.reduce((t, x) => t + x.s, 0)}); }
+      seg = seg.map((x, i) => ({...x, c: COUL[i % COUL.length]})); if(hors > 0) seg.push({nom: "Hors appellation", s: hors, c: "#CFC7CA"});
+      const R = 70, C = 2 * Math.PI * R; let pos = 0;
+      const arcs = seg.map((x) => { const l = x.s / total * C, a = '<circle r="' + R + '" cx="95" cy="95" fill="none" stroke="' + x.c + '" stroke-width="30" stroke-dasharray="' + l.toFixed(2) + " " + (C - l).toFixed(2) + '" stroke-dashoffset="' + (-pos).toFixed(2) + '" transform="rotate(-90 95 95)"><title>' + echap(x.nom) + " : " + Math.round(x.s / total * 1000) / 10 + ' %</title></circle>'; pos += l; return a; }).join("");
+      const prem = seg[0], pct = (s) => (s / total * 100).toLocaleString("fr-FR", {maximumFractionDigits: 1}) + " %";
+      bloc.innerHTML = '<p class="titre-anneau">Répartition par appellation la plus précise</p><svg viewBox="0 0 190 190" role="img" aria-label="Répartition des surfaces par appellation">' + arcs
+        + '<text x="95" y="92" text-anchor="middle" font-size="22" font-weight="700" fill="currentColor">' + pct(prem.s) + '</text><text x="95" y="112" text-anchor="middle" font-size="11" fill="currentColor" opacity=".75">' + echap(prem.nom.length > 22 ? prem.nom.slice(0, 21) + "…" : prem.nom) + "</text></svg>"
+        + "<ul>" + seg.map((x) => '<li><i style="background:' + x.c + '"></i>' + echap(x.nom) + '<b>' + pct(x.s) + '</b><span class="petit">' + ha(x.s) + " ha</span></li>").join("") + "</ul>"
+        + '<p class="aide" style="flex-basis:100%;margin:0">Chaque mètre carré est compté une seule fois, dans l’appellation la plus précise qui le couvre (communale avant sous-régionale, avant régionale) : les parts font 100 %. Total : ' + ha(total) + " ha de parcelles analysées.</p>";
+      bloc.hidden = false;
+    }
+    ETAT.anneauAoc = total ? {total, parts: [...parts], hors} : null;
+  }
   $("t-aoc").tBodies[0].innerHTML = [...aoc].sort((a, b) => b[1].s - a[1].s).map(([nom, e]) => "<tr><td>" + echap(nom) + '</td><td class="n">' + e.n + '</td><td class="n">' + ha(e.s) + "</td></tr>").join("")
     || '<tr><td colspan="3" class="aide">Aucune parcelle comprise dans une aire d’appellation viticole.</td></tr>';
   /* onglet Pièces à réclamer : le casier d'office (13/11), plus ce que les écarts appellent */
@@ -763,6 +807,10 @@ function piecesAReclamer(){
   }
   if(ETAT.marques && (ETAT.marques.vigueur.length || ETAT.marques.modelesVigueur.length)){ const nm = ETAT.marques.vigueur.length, nd = ETAT.marques.modelesVigueur.length;
     pieces.push("Propriété industrielle : justificatifs de titularité et de renouvellement, contrats de licence, de coexistence ou de cession portant sur " + [nm ? "les " + nm + " marque" + (nm > 1 ? "s" : "") + " en vigueur" : "", nd ? "les " + nd + " dessin" + (nd > 1 ? "s" : "") + " ou modèle" + (nd > 1 ? "s" : "") + " en vigueur" : ""].filter(Boolean).join(" et ") + " relevés (onglet Groupe), et titularité des noms de domaine associés."); }
+  if(!ETAT.inao) pieces.push("Attestation de délimitation parcellaire de l’INAO pour les parcelles en vigne (situation de chaque parcelle au regard des aires d’appellation, avec plan) : seule délimitation opposable.");
+  else { const R = ETAT.inaoRapprochement || {};
+    if(R.manquantes) pieces.push("Attestation de délimitation complémentaire de l’INAO pour " + (R.manquantes > 1 ? "les " + R.manquantes + " parcelles détenues en vigne absentes" : "la parcelle détenue en vigne absente") + " de l’attestation n° " + (ETAT.inao.attestation || "?") + " (onglet Encépagement).");
+    if(R.partiel) pieces.push("Plan joint à l’attestation de l’INAO pour " + (R.partiel > 1 ? "les " + R.partiel + " parcelles" : "la parcelle") + " partiellement en AOC (tracé de la limite)."); }
   pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
@@ -1184,15 +1232,15 @@ async function lirePieces(fichiers){
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
-    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=1");
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=2");
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
-      const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()));
+      const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => etat("etat-cepages", t)});
       r.fichier = f.name; lus.push(r);
-      if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r;
+      if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r;
     }
-    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de l’INAO", inconnu: "pièce non reconnue (scannée ou d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
+    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
 }
@@ -1201,7 +1249,7 @@ $("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files];
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
   const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
-  if(!C && !D){ etat("etat-cepages", ""); return; }
+  if(!C && !D && !ETAT.inao){ etat("etat-cepages", ""); return; }
   const parts = [];
   if(C){
     const detenues = new Map((ETAT.parcelles || []).map((p) => [p.ref, p]));
@@ -1244,7 +1292,7 @@ function afficherCVI(){
     $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + echap(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
     $("n-sous-parcelles").textContent = "(" + nf.format(C.plantees.length) + ")";
     $("bloc-cvi").hidden = false;
-    $("n-cepages").textContent = lignes.length;
+    $("n-cepages").textContent = lignes.length + (ETAT.inao && ETAT.inaoRapprochement ? ETAT.inaoRapprochement.lignes.length : 0);
     parts.push("Relevé CVI n° " + (C.cvi || "?") + " du " + (C.edite_le || "?") + " lu : " + nf.format(C.plantees.length) + " sous-parcelles, " + ha(tot) + " ha." + (C.total_releve_m2 != null && C.total_releve_m2 !== tot ? " Attention : le total lu diffère du total imprimé (" + ha(C.total_releve_m2) + " ha)." : ""));
     if(!(ETAT.parcelles || []).length) parts.push("Lancez l’analyse de la société pour le rapprochement avec les parcelles détenues.");
   }
@@ -1253,8 +1301,77 @@ function afficherCVI(){
     $("bloc-dr").hidden = false;
     parts.push("Déclaration de récolte, campagne " + (D.campagne || "?") + " : " + D.produits.length + " produit(s).");
   }
+  if(ETAT.inao) parts.push(afficherINAO());
   etat("etat-cepages", parts.join(" "));
   piecesAReclamer();
+}
+
+/* ---------- envoi 20 (01/12/2026) : attestation de délimitation de l'INAO, scannée, lue par lecture optique ----------
+   Rapprochement avec les parcelles détenues : commune (par son nom), section (préfixe d'ancienne commune « 91 » → 091 ;
+   confusions de lecture I / 1 / L tolérées), numéro. Confrontation avec la délimitation numérisée (Géoplateforme) et avec
+   l'appellation retenue pour la valorisation : l'attestation est la pièce opposable, la Géoplateforme est informative. */
+function rapprocherINAO(){
+  const I = ETAT.inao, det = ETAT.parcelles || [], cle = (t) => sansAccent(t).replace(/\s+/g, " ");
+  const insee = new Map(); det.forEach((p) => { if(p.commune) insee.set(cle(p.commune), p.ref.slice(0, 5)); });
+  const idx = new Map(), dejaVu = new Set(); det.forEach((p) => { if(dejaVu.has(p.ref)) return; dejaVu.add(p.ref); const k = p.ref.slice(0, 5) + "|" + p.ref.slice(8, 10) + "|" + p.ref.slice(10); (idx.get(k) || idx.set(k, []).get(k)).push(p); });
+  const variantes = (s) => { const v = new Set([s]), conf = {I: "1L", "1": "IL", L: "I1", O: "0D", "0": "OD", D: "O0", B: "8", "8": "B", S: "5", "5": "S", Z: "2", "2": "Z"};
+    [...s].forEach((c, i) => (conf[c] || "").split("").forEach((d) => v.add(s.slice(0, i) + d + s.slice(i + 1)))); return [...v].map((x) => x.padStart(2, "0")); };
+  const cviIdu = new Map(); ((ETAT.cvi || {}).plantees || []).forEach((x) => { if(x.idu) cviIdu.set(x.idu, x); });
+  const valo = new Map(((ETAT.valorisation || {}).evaluees || []).map((x) => [x.ref, x]));
+  const lignes = [], vues = new Set(), communes = new Set();
+  /* 1re passe : rattacher chaque ligne à une parcelle détenue */
+  I.parcelles.forEach((x) => {
+    const code = insee.get(cle(x.commune)); if(code) communes.add(code);
+    let p = null, ambigu = false;
+    if(code && x.numero){ const num = x.numero.padStart(4, "0"), pref = x.prefixe ? x.prefixe.padStart(3, "0") : "000";
+      /* section lue telle quelle d'abord (« AI » et « AL » coexistent à Soussans) ; variantes de lecture seulement à défaut */
+      const exacte = idx.get(code + "|" + x.section.padStart(2, "0") + "|" + num) || [];
+      const c = exacte.length ? exacte : variantes(x.section).flatMap((s) => idx.get(code + "|" + s + "|" + num) || []);
+      const bon = c.filter((q) => q.ref.slice(5, 8) === pref), autres = x.prefixe ? c.filter((q) => q.ref.slice(5, 8) !== "000") : c;
+      const l = bon.length ? bon : autres; if(l.length === 1) p = l[0]; else if(l.length > 1){ ambigu = true; p = l.find((q) => q.ref.slice(8, 10) === x.section.padStart(2, "0")) || l[0]; } }
+    x.ref = p ? p.ref : null; x.ambigu = ambigu; x.code = code; if(p) vues.add(p.ref);
+  });
+  /* une parcelle peut figurer sur deux lignes (« partiellement en AOC – MARGAUX » puis ses autres appellations) : AOC réunies */
+  const parRef = new Map(); I.parcelles.forEach((x) => { if(!x.ref) return; const e = parRef.get(x.ref) || new Set(); x.aoc.forEach((a) => e.add(a)); parRef.set(x.ref, e); });
+  const traitees = new Set();
+  /* 2e passe : confrontations */
+  I.parcelles.forEach((x) => {
+    const code = x.code, ambigu = x.ambigu, p = x.ref ? (det.find((q) => q.ref === x.ref)) : null;
+    if(p && traitees.has(p.ref) && x.statut !== "partiellement en AOC") return;
+    const aocs = p ? [...parRef.get(p.ref)] : x.aoc;
+    const m = [], r = p ? ETAT.resultats.get(p.ref) : null, A = aocs.map(cle);
+    const G = r && r.appellations && r.appellations.liste ? r.appellations.liste.map((a) => a.appellation) : null, Gc = G ? G.map(cle) : null;
+    const vigneRpg = r && r.rpg && r.rpg.vigne_m2 ? r.rpg.vigne_m2 : 0, v = p ? valo.get(p.ref) : null;
+    if(!p){ const id = code ? code + (x.prefixe ? x.prefixe.padStart(3, "0") : "000") + x.section.padStart(2, "0") + x.numero.padStart(4, "0") : null, c = id ? cviIdu.get(id) : null;
+      m.push(!code ? "commune sans parcelle détenue par la société" : "non retrouvée parmi les parcelles détenues" + (c && /fermier/i.test(c.faire_valoir || "") ? " (exploitée en fermage selon le CVI)" : " (autre propriétaire, fermage, ou référence à vérifier sur la pièce)")); }
+    if(ambigu) m.push("référence lue « " + x.section_lue + " » rapprochée de " + p.ref + " : à vérifier");
+    if(x.statut === "partiellement en AOC") m.push("partiellement en AOC : limite à lire sur le plan joint à l’attestation");
+    if(x.statut === "hors AOC" && p && (vigneRpg || v || (Gc && Gc.length))) m.push("hors AOC selon l’attestation" + (v ? ", alors que la valorisation la compte en « " + v.libelle + " »" : vigneRpg ? ", alors que " + nf.format(vigneRpg) + " m² de vigne sont déclarés au registre" : ", alors que la Géoplateforme la place en appellation"));
+    if(p && Gc && A.length){
+      if(!Gc.includes(A[0])) m.push(aocs[0] + " attestée par l’INAO, absente de la délimitation numérisée (Géoplateforme)");
+      const enTrop = G.filter((g, i) => !A.includes(Gc[i])); if(enTrop.length) m.push(enTrop.join(", ") + " selon la Géoplateforme, non retenue" + (enTrop.length > 1 ? "s" : "") + " par l’attestation");
+      if(v){ const ret = cle(v.libelle.split(" (")[0]); if(!A.includes(ret)) m.push("valorisée en « " + v.libelle + " », appellation que l’attestation ne retient pas : valorisation à revoir"); } }
+    if(p) traitees.add(p.ref);
+    if(m.length) lignes.push({ref: p ? p.ref : (x.commune + " " + x.section_lue + " " + x.numero), lieu: x.lieu_dit, statut: x.statut || "?", aoc: aocs[0] || "néant", m});
+  });
+  /* parcelles détenues en vigne, dans les communes de l'attestation, qu'elle ne couvre pas */
+  const manquantes = det.filter((p) => communes.has(p.ref.slice(0, 5)) && !vues.has(p.ref) && (p.vigne || ((ETAT.resultats.get(p.ref) || {}).rpg || {}).vigne_m2));
+  manquantes.forEach((p) => lignes.push({ref: p.ref, lieu: p.adresse || "", statut: "absente", aoc: "—", m: ["en vigne, absente de l’attestation : délimitation à demander à l’INAO"], manquante: true}));
+  const n = (s) => I.parcelles.filter((x) => x.statut === s).length;
+  return {lignes, manquantes: manquantes.length, retrouvees: I.parcelles.filter((x) => x.ref).length, entier: n("entièrement en AOC"), partiel: n("partiellement en AOC"), hors: n("hors AOC"),
+    sansDetenues: !det.length};
+}
+function afficherINAO(){
+  const I = ETAT.inao, R = ETAT.inaoRapprochement = rapprocherINAO();
+  $("inao-titre").textContent = (I.attestation ? "n° " + I.attestation : "") + (I.delivree_le ? " du " + I.delivree_le : "") + (I.demandeur ? ", délivrée à " + I.demandeur : "");
+  $("chiffres-inao").innerHTML = chiffre(nf.format(I.parcelles.length), "parcelles attestées (" + I.pages + " pages)") + chiffre(nf.format(R.entier), "entièrement en AOC") + chiffre(nf.format(R.partiel), "partiellement en AOC")
+    + chiffre(nf.format(R.hors), "hors AOC") + (R.sansDetenues ? "" : chiffre(nf.format(R.retrouvees) + " / " + nf.format(I.parcelles.length), "retrouvées parmi les parcelles détenues") + chiffre(nf.format(R.manquantes), "détenues en vigne absentes de l’attestation"));
+  $("t-inao-ecarts").tBodies[0].innerHTML = R.lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + "</td><td>" + echap(x.statut) + "</td><td>" + echap(x.aoc) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    || '<tr><td colspan="5" class="aide">Rien à regarder : l’attestation concorde avec les parcelles détenues et la délimitation numérisée.</td></tr>';
+  $("t-inao").tBodies[0].innerHTML = I.parcelles.map((x) => '<tr><td class="n">' + x.page + "</td><td>" + echap(x.commune) + "</td><td>" + echap((x.prefixe ? x.prefixe + " " : "") + x.section) + '</td><td class="n">' + echap(x.numero) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.statut || "?") + "</td><td>" + (x.aoc.length ? x.aoc.map((a) => '<span class="aoc">' + echap(a) + "</span>").join("") : '<span class="aide">néant</span>') + '</td><td class="ref">' + echap(x.ref || "—") + "</td></tr>").join("");
+  $("n-inao").textContent = "(" + nf.format(I.parcelles.length) + ")";
+  $("bloc-inao").hidden = false;
+  return "Attestation de l’INAO" + (I.attestation ? " n° " + I.attestation : "") + " lue" + (I.lecture === "optique" ? " par lecture optique" : "") + " : " + nf.format(I.parcelles.length) + " parcelles, " + R.lignes.length + " à regarder." + (R.sansDetenues ? " Lancez l’analyse de la société pour le rapprochement." : "");
 }
 
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
@@ -1262,7 +1379,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=14");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=15");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
