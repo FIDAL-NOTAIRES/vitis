@@ -36,6 +36,9 @@
     },
     "api/dvf.js": {
       "maxDuration": 60
+    },
+    "api/acces.js": {
+      "maxDuration": 60
     }
   }
 }
