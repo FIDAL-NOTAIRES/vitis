@@ -368,6 +368,12 @@
 
     <div data-panneau="pieces" hidden>
       <ul class="pieces" id="pieces"></ul>
+      <div id="bloc-aides">
+        <h3>Aides et engagements attachés aux vignes</h3>
+        <div class="explication">Les aides publiques à la viticulture s’accompagnent d’engagements qui peuvent survivre au paiement et suivre la parcelle ou l’exploitation : interdiction de replanter après un arrachage aidé, maintien en zone naturelle ou en bois, conservation des investissements, engagements agro-environnementaux. Ces aides ne figurent pas dans les données publiques exploitées par VITIS : il relève les faits qui appellent une question au client et rappelle les règles relevées au 2 décembre 2026 dans les décisions citées.</div>
+        <div class="chiffres" id="chiffres-aides" style="margin:10px 0"></div>
+        <ul class="petit" id="regles-aides" style="margin:10px 0 0 18px"></ul>
+      </div>
     </div>
 
     <div data-panneau="cepages" hidden>
@@ -842,6 +848,42 @@ function afficher(){
   piecesAReclamer();
   afficherAppreciation();
 }
+/* ---------- envoi 31 (02/12/2026) : aides et engagements (second rang ; choix de JFD du 02/12) ----------
+   Règles relevées le 02/12/2026 sur les textes :
+   - décision FranceAgriMer INTV-GPASV-2026-47 du 10/06/2026 (arrachage définitif, 4 000 €/ha) : pas d'autorisation de replantation
+     pour les surfaces arrachées ; engagement de ne pas demander d'autorisation de plantation nouvelle pendant dix campagnes ;
+     renonciation à celles détenues ; pièces et contrôles pendant dix ans ;
+   - notice de la préfecture de la Gironde du 15/12/2023 (arrachage sanitaire, 6 000 €/ha, État, CIVB, Région) : volet renaturation
+     ou boisement, maintien pendant au moins vingt ans, renonciation aux autorisations de replantation ; tout acquéreur ultérieur d'une
+     superficie aidée qui ne respecte pas les engagements est sanctionné à hauteur de l'aide majorée de 10 % ;
+   - décision INTV-GPASV-2026-02 (restructuration 2025-2026) : aucune durée de maintien des plantations ; pièces jusqu'à la fin de la
+     cinquième année civile suivant le paiement final ; contrôles possibles après paiement ;
+   - décision INTV-GPASV-2026-06 (investissements, appel à projets 2026), art. 7 et 12 : conservation 3 ans (PME) ou 5 ans après le
+     paiement final, changement de propriété signalé, reversement au prorata ; fusion-absorption vers une entité éligible sans
+     reversement à elle seule ; pièces dix ans ;
+   - notice Telepac MAEC et bio 2025 : engagements de cinq ans ; cession-reprise déclarée sous Telepac, sinon résiliation, qui peut
+     entraîner remboursements et pénalités. */
+const REGLES_AIDES = [
+  {t: "Arrachage définitif aidé (FranceAgriMer, 4 000 € par hectare) : les surfaces arrachées ne donnent pas d’autorisation de replantation ; pour le dispositif 2026-2027, le bénéficiaire s’engage à ne pas demander d’autorisation de plantation nouvelle pendant les dix campagnes qui suivent l’arrachage et renonce à celles qu’il détient ; pièces et contrôles pendant dix ans.", u: "https://www.franceagrimer.fr/sites/default/files/2026-06/INTV-GPASV-2026-47%20Arra%20Publi.pdf", l: "décision INTV-GPASV-2026-47 du 10 juin 2026"},
+  {t: "Arrachage sanitaire en Gironde (2023-2025, 6 000 € par hectare, État, interprofession et Région) : pour le volet renaturation ou boisement, maintien en zone naturelle ou en bois pendant au moins vingt ans et renonciation aux autorisations de replantation ; tout acquéreur ultérieur d’une superficie aidée qui ne respecte pas ces engagements est sanctionné à hauteur de l’aide, majorée de 10 %.", u: "https://www.gironde.gouv.fr/contenu/telechargement/71013/529669/file/Notice_dispositif_arrachage_15122023-3.pdf", l: "notice de la préfecture de la Gironde du 15 décembre 2023", gironde: true},
+  {t: "Restructuration et reconversion du vignoble (campagne 2025-2026) : la décision ne fixe pas de durée de maintien des plantations aidées ; pièces à conserver jusqu’à la fin de la cinquième année civile suivant le paiement final ; contrôles possibles après paiement.", u: "https://www.franceagrimer.fr/sites/default/files/2026-01/INTV-GPASV-2026-02_restructuration_25-26%20PUBLI.pdf", l: "décision INTV-GPASV-2026-02"},
+  {t: "Investissements vitivinicoles (appel à projets 2026) : l’aide n’est acquise que si l’investissement est conservé par le bénéficiaire, dans ses locaux, trois ans après le paiement final pour une PME, cinq ans sinon ; changement de propriété ou transfert d’activité à signaler, reversement au prorata de la durée non respectée ; la fusion-absorption au profit d’une entité éligible n’entraîne pas à elle seule de reversement ; pièces dix ans. Les appels à projets antérieurs fixent leurs propres règles.", u: "https://www.franceagrimer.fr/sites/default/files/2026-02/INTV-GPASV-2026-06_AAP26%20aide%20aux%20investissements%20vitivinicole%20et%20annexes.pdf", l: "décision INTV-GPASV-2026-06, art. 7 et 12"},
+  {t: "Engagements agro-environnementaux et aides à l’agriculture biologique (PAC 2023-2027) : engagements de cinq ans ; quand l’exploitant perd la maîtrise d’une terre engagée, il déclare la cession sous Telepac, avec reprise de l’engagement par le repreneur, sinon résiliation, qui peut entraîner des remboursements et des pénalités.", u: "https://www.telepac.agriculture.gouv.fr/telepac/pdf/tas/2025/Dossier-PAC-2025_telepac_presentation-MAEC-BIO.pdf", l: "notice Telepac 2025"},
+  {t: "Les bénéficiaires personnes morales des aides de la PAC sont publiés par l’Agence de services et de paiement, avec le montant par mesure : recherche par nom de la société.", u: "https://www.telepac.agriculture.gouv.fr/telepac/tbp/accueil/accueil.action", l: "publication des bénéficiaires sur Telepac"},
+];
+function aidesEngagements(){
+  const R = ETAT.cviRapprochement, C = ETAT.cvi;
+  const arrachees = R ? R.lignes.filter((x) => x.m.some((t) => /arrachée selon le CVI/.test(t))).map((x) => x.ref) : [];
+  const nonPlantees = C ? (C.non_plantees || []).length : 0, jeunes = R ? R.jeunes : 0;
+  const gironde = (ETAT.parcelles || []).some((p) => p.ref.startsWith("33"));
+  const A = {arrachees, nonPlantees, jeunes, gironde, regles: REGLES_AIDES.filter((r) => !r.gironde || gironde)};
+  ETAT.aides = A;
+  const ch = $("chiffres-aides"), ul = $("regles-aides");
+  if(ch) ch.innerHTML = (C ? chiffre(nf.format(arrachees.length), "parcelles détenues arrachées selon le CVI, encore en vigne au cadastre") + chiffre(nf.format(nonPlantees), "sous-parcelles non plantées au relevé du casier") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de quatre ans) : plantation récente, aide à la restructuration possible")
+    : chiffre("—", "relevé du casier non déposé : arrachages et plantations récentes non repérés"));
+  if(ul) ul.innerHTML = A.regles.map((r) => "<li>" + echap(r.t) + ' <a href="' + r.u + '" target="_blank" rel="noopener">(' + echap(r.l) + ")</a></li>").join("");
+  return A;
+}
 function piecesAReclamer(){
   const {multi, nbEcartsSurface} = ETAT.piecesBase || {multi: 0, nbEcartsSurface: 0};
   const pieces = [ETAT.cvi ? "Relevé du casier viticole : extrait du " + (ETAT.cvi.edite_le || "?") + " déposé et lu (onglet Encépagement)" + (/\d{4}$/.test(ETAT.cvi.edite_le || "") && new Date().getFullYear() - +ETAT.cvi.edite_le.slice(-4) >= 1 ? " ; en obtenir un extrait à jour, celui-ci date de plus d’un an" : "") + "."
@@ -882,7 +924,12 @@ function piecesAReclamer(){
   if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.autrePreneur.length) ETAT.bauxRapprochement.autrePreneur.forEach((b) => pieces.push("Justificatif de la transmission à la société du bail consenti à " + (b.preneur || "un autre preneur") + (b.preneur_siren ? " (SIREN " + b.preneur_siren + ")" : "") + (b.date_acte ? " le " + dateFr(b.date_acte) : "") + " : cession, apport ou fusion, avec l’accord ou l’agrément du bailleur."));
   if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.fusion) pieces.push("Si une fusion, un apport ou toute opération substituant une autre société au preneur est envisagé : agrément préalable et écrit de chaque bailleur (" + ETAT.bauxRapprochement.fusion.n + " bail" + (ETAT.bauxRapprochement.fusion.n > 1 ? "x" : "") + " consenti" + (ETAT.bauxRapprochement.fusion.n > 1 ? "s" : "") + " à une société), la cession du bail rural étant interdite sans cet agrément (art. L. 411-35 du code rural).");
   if((ETAT.baux || []).length) pieces.push("Avenants, congés et renouvellements des baux déposés, et justificatif du paiement des derniers fermages (bouteilles comprises).");
-  pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
+  /* envoi 31 : aides et engagements */
+  { const A = aidesEngagements();
+    pieces.push("État des aides publiques perçues par la société depuis dix ans (FranceAgriMer : restructuration du vignoble, investissements, arrachage ; PAC : engagements agro-environnementaux et aides à l’agriculture biologique ; Région ; interprofession), avec les décisions d’octroi et la liste des engagements encore en cours.");
+    if(A.arrachees.length || A.nonPlantees) pieces.push("Parcelles arrachées" + (A.arrachees.length ? " (" + A.arrachees.length + " parcelle" + (A.arrachees.length > 1 ? "s" : "") + " détenue" + (A.arrachees.length > 1 ? "s" : "") + " encore en nature de vigne au cadastre : " + A.arrachees.slice(0, 12).join(", ") + (A.arrachees.length > 12 ? "…" : "") + ")" : "") + (A.nonPlantees ? " ; " + A.nonPlantees + " sous-parcelle" + (A.nonPlantees > 1 ? "s" : "") + " non plantée" + (A.nonPlantees > 1 ? "s" : "") + " au relevé du casier" : "") + " : préciser si l’arrachage a été aidé et produire la décision d’octroi et les engagements souscrits (arrachage définitif sans autorisation de replantation" + (A.gironde ? " ; en Gironde, arrachage sanitaire avec maintien en zone naturelle ou en bois pendant vingt ans, opposable à l’acquéreur" : "") + ").");
+    pieces.push("Investissements aidés par FranceAgriMer (chai, cuverie, matériel) : liste, date du paiement final et décision d’octroi ; l’aide n’est acquise que si l’investissement est conservé (trois ans pour une PME, cinq ans sinon, selon l’appel à projets 2026) et tout changement de propriétaire doit être signalé.");
+    pieces.push("Engagements agro-environnementaux ou d’aide à l’agriculture biologique en cours (déclaration PAC) : mesures, parcelles, année de souscription ; leur transfert au repreneur se déclare sous Telepac, à défaut la résiliation peut entraîner des remboursements."); }
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
@@ -1925,7 +1972,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=23");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=24");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
