@@ -286,6 +286,13 @@
         corps.push(tableau(["Parcelle", "Commune", "Zone", "Servitudes et prescriptions", "À regarder"], U.lignes.map((x) => [x.ref, x.commune, x.zone, x.sp, x.m.join(" ; ")]), [], [16, 14, 10, 30, 30])); }
       else corps.push(p("Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée."));
     } else corps.push(p("Relevé non effectué.", { italics: true, color: GRIS }));
+    /* envoi 32 : accès et enclavement */
+    const AC = ETAT.acces;
+    if (AC) {
+      corps.push(sous("Accès et enclavement"));
+      corps.push(p("Indice tiré du plan cadastral, sans conclusion : les voies publiques et la plupart des chemins ruraux n’étant pas cadastrés, un îlot de parcelles de la société qui ne borde nulle part l’espace non cadastré (moins de 6 m) n’a pas d’accès apparent à une voie. " + nf.format(AC.ilots) + " îlot(s) examiné(s) ; " + AC.lignes.filter((x) => x.sur).length + " sans accès apparent ; " + AC.lignes.filter((x) => !x.sur).length + " à vérifier. Un ruisseau ou un défaut de dessin peut faire croire à un accès, un chemin d’exploitation cadastré à un enclavement. Code civil, art. 682 à 685-1 : passage sur les fonds voisins moyennant indemnité ; passage sur les terrains issus de la division si l’enclave en résulte ; assiette fixée par trente ans d’usage continu."));
+      if (AC.lignes.length) corps.push(tableau(["Îlot (parcelles de la société)", "Commune", "Contenance (ha)", "Voisins (tiers)", "Constat"], AC.lignes.map((x) => [x.refs.join(", "), x.commune, ha(x.m2), x.tiers.slice(0, 8).join(", ") + (x.tiers.length > 8 ? "…" : ""), x.constat]), [2], [26, 14, 10, 22, 28]));
+    }
 
     /* 8. bâtiments (envoi 8) */
     const B8 = ETAT.batiments;
@@ -358,6 +365,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "Accès et enclavement : plan cadastral (API Carto, IGN) ; code civil, art. 682 à 685-1.",
       "Aides et engagements : décisions FranceAgriMer INTV-GPASV-2026-47 (arrachage), INTV-GPASV-2026-02 (restructuration), INTV-GPASV-2026-06 (investissements) ; notice de la préfecture de la Gironde du 15 décembre 2023 (arrachage sanitaire) ; notice Telepac 2025 (engagements agro-environnementaux et bio).",
       "Ventes enregistrées : demandes de valeurs foncières de la DGFiP, jeu « DVF géolocalisées » d’Etalab (data.gouv.fr, Licence ouverte 2.0), fenêtre de cinq ans.",
       "SAFER et contrôle des structures : code rural (art. L. 143-1, L. 143-6 dans sa rédaction issue de la loi n° 2026-796 du 18 août 2026, L. 331-2, L. 333-1 et suivants), arrêté du préfet de la région Nouvelle-Aquitaine du 22 juillet 2024 (seuil d’agrandissement significatif), schéma directeur régional des exploitations agricoles de Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001 ; annexe 2, coefficients d’équivalence et groupes d’appellation).",
