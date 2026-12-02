@@ -316,6 +316,12 @@
       <h3>Parcelles à regarder</h3>
       <div class="defile"><table id="t-urbanisme"><thead><tr><th>Parcelle</th><th>Commune</th><th>Document</th><th>Zone</th><th>Servitudes et prescriptions</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN). Seuls les documents numérisés au Géoportail y figurent.</p>
+      <h3>Accès et enclavement</h3>
+      <div class="explication">Indice tiré du plan cadastral, sans conclusion. Les voies publiques et la plupart des chemins ruraux ne sont pas des parcelles : ils apparaissent comme un espace non cadastré. VITIS regroupe les parcelles contiguës de la société en îlots et signale ceux qui ne bordent cet espace nulle part (moins de 6 m) : leur accès passe vraisemblablement par le fonds d’un voisin. Un ruisseau, un fossé ou un défaut de dessin peut faire croire à un accès ; un chemin d’exploitation cadastré peut faire croire à un enclavement. Les titres et la situation sur place font foi.</div>
+      <div class="etat" id="etat-acces" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-acces" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-acces" style="min-width:600px"><thead><tr><th>Îlot (parcelles de la société)</th><th>Commune</th><th class="n">Contenance (ha)</th><th class="n">Bordure non cadastrée</th><th>Voisins (parcelles de tiers)</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-acces"></p>
     </div>
 
     <div data-panneau="batiments" hidden>
@@ -517,7 +523,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -554,6 +560,7 @@ const ETAPES_SUITE = [
   ["actes et comptes au RNE", () => rne(), []],
   ["marques, dessins et modèles", () => marques(), []],
   ["urbanisme", () => urbanisme(), ["urbanisme"]],
+  ["accès et enclavement", () => acces(), []],
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
 ];
 async function suiteAnalyse(){
@@ -908,6 +915,8 @@ function piecesAReclamer(){
     if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
     if(nbSans) pieces.push("Autorisations d’urbanisme antérieures à 2013 pour les " + nbSans + " parcelle" + (nbSans > 1 ? "s" : "") + " bâtie" + (nbSans > 1 ? "s" : "") + " sans autorisation relevée (chais, cuvier, logements).");
   }
+  if(ETAT.acces && ETAT.acces.lignes.length){ const L = ETAT.acces.lignes, sans = L.filter((x) => x.sur);
+    pieces.push("Accès : titres ou conventions de servitude de passage, ou description de l’accès effectivement utilisé, pour " + (sans.length ? sans.length + " îlot" + (sans.length > 1 ? "s" : "") + " sans accès apparent à une voie (" + sans.slice(0, 6).map((x) => x.refs[0] + (x.refs.length > 1 ? " et contiguës" : "")).join(" ; ") + (sans.length > 6 ? "…" : "") + ")" : "") + (sans.length && L.length > sans.length ? " et " : "") + (L.length > sans.length ? (L.length - sans.length) + " îlot" + (L.length - sans.length > 1 ? "s" : "") + " à vérifier" : "") + " (onglet Urbanisme) ; servitudes de passage consenties par la société sur ses propres parcelles."); }
   if(ETAT.urba && ETAT.urba.lignes.length) pieces.push("Certificats d’urbanisme d’information pour les " + ETAT.urba.lignes.length + " parcelle" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " relevée" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " à regarder dans l’onglet Urbanisme (zone, servitudes, prescriptions).");
   { const chaine = ETAT.groupe && ETAT.groupe.chaine.length > 1 ? ETAT.groupe.chaine.slice(1).map((m) => m.denomination) : [];
     const R = ETAT.rne ? ETAT.rne.lignes.filter((x) => x.role === "société auditée" || x.role.startsWith("chaîne")) : [];
@@ -1306,6 +1315,53 @@ async function urbanisme(){
     || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée.</td></tr>';
   $("n-urbanisme").textContent = lignes.length;
   etat("etat-urbanisme", (docs.size ? "Document" + (docs.size > 1 ? "s" : "") + " : " + [...docs].join(" ; ") + ". " : "") + (rnu ? rnu + " parcelle(s) sous règlement national d’urbanisme. " : "") + (echecs ? echecs + " parcelle(s) sans réponse d’URBA." : ""), echecs > 0);
+  piecesAReclamer();
+}
+
+/* ---------- envoi 32 (02/12/2026) : accès et enclavement (second rang « servitudes et accès ») ----------
+   /api/acces : pour chaque parcelle analysée, longueur de contour bordant l'espace non cadastré, un tiers ou une autre parcelle de
+   la société. Îlots = parcelles de la société contiguës (union). Îlot « sans accès apparent » : bordure non cadastrée < 6 m ;
+   « à vérifier » : îlot comprenant une parcelle détenue non analysée (sans dessin), ou parcelle sans réponse.
+   Règles (code civil, art. 682 à 685-1, relues le 02/12/2026) : le propriétaire d'un fonds enclavé, sans issue ou avec une issue
+   insuffisante sur la voie publique, peut réclamer un passage sur les fonds voisins moyennant indemnité (682) ; enclave née de la
+   division d'un fonds : passage sur les terrains issus de la division (684) ; assiette et mode fixés par trente ans d'usage continu
+   (685) ; extinction quand l'enclave cesse (685-1). */
+const ACCES_MIN_M = 6;
+async function acces(){
+  const avec = [...ETAT.resultats.values()].filter((r) => r.geometrie);
+  if(!avec.length){ etat("etat-acces", "Aucune parcelle dessinée : accès non examiné."); return; }
+  const detenues = (ETAT.parcelles || []).map((p) => p.ref), lots = [];
+  for(let i = 0; i < avec.length; i += 40) lots.push(avec.slice(i, i + 40).map((r) => ({ref: r.ref, geometrie: r.geometrie})));
+  const res = new Map(); let fait = 0, echecs = 0;
+  const ouvrier = async () => { while(lots.length){ const lot = lots.shift();
+    etat("etat-acces", "Accès par le cadastre : " + fait + " / " + avec.length + " parcelles…");
+    try{ const r = await fetch("/api/acces", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot, detenues})});
+      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); d.resultats.forEach((x) => { res.set(x.ref, x); if(x.erreur) echecs++; }); }
+    catch(x){ lot.forEach((p) => res.set(p.ref, {ref: p.ref, erreur: x.message || String(x)})); echecs += lot.length; }
+    fait += lot.length; } };
+  await Promise.all([ouvrier(), ouvrier()]);
+  /* îlots : union des parcelles contiguës */
+  const pere = new Map(), racine = (k) => { while(pere.get(k) !== k){ pere.set(k, pere.get(pere.get(k))); k = pere.get(k); } return k; };
+  const ajoute = (k) => { if(!pere.has(k)) pere.set(k, k); }, unir = (a, b) => { ajoute(a); ajoute(b); const x = racine(a), y = racine(b); if(x !== y) pere.set(x, y); };
+  res.forEach((x) => { ajoute(x.ref); (x.contigues || []).forEach((c) => unir(x.ref, c)); });
+  const parRef = new Map((ETAT.parcelles || []).map((p) => [p.ref, p])), ilots = new Map();
+  pere.forEach((_, k) => { const r = racine(k), e = ilots.get(r) || {refs: [], libre: 0, tiers: new Set(), nonVues: 0, erreurs: 0, m2: 0}; e.refs.push(k);
+    const x = res.get(k); if(!x) e.nonVues++; else if(x.erreur) e.erreurs++; else { e.libre += x.non_cadastre_m || 0; (x.voisins_tiers || []).forEach((t) => e.tiers.add(t)); }
+    e.m2 += (parRef.get(k) || {}).contenance_m2 || 0; ilots.set(r, e); });
+  const lignes = [];
+  ilots.forEach((e) => { if(e.libre >= ACCES_MIN_M) return;
+    const constat = e.nonVues ? "à vérifier : " + e.nonVues + " parcelle(s) de l’îlot non analysée(s)" : e.erreurs ? "à vérifier : " + e.erreurs + " parcelle(s) sans réponse du cadastre" : "sans accès apparent à une voie : passage vraisemblable sur le fonds d’un voisin";
+    const refs = e.refs.sort(), p0 = parRef.get(refs[0]) || {};
+    lignes.push({refs, commune: p0.commune || "", m2: e.m2, libre: Math.round(e.libre), tiers: [...e.tiers].sort(), constat, sur: !e.nonVues && !e.erreurs}); });
+  lignes.sort((a, b) => (b.sur - a.sur) || b.m2 - a.m2);
+  ETAT.acces = {ilots: ilots.size, lignes, echecs, analysees: res.size};
+  const sans = lignes.filter((x) => x.sur);
+  $("chiffres-acces").innerHTML = chiffre(nf.format(ilots.size), "îlots de parcelles contiguës") + chiffre(nf.format(sans.length), "îlots sans accès apparent à une voie") + chiffre(nf.format(lignes.length - sans.length), "îlots à vérifier");
+  $("t-acces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.refs.join(", ")) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + x.libre + ' m</td><td class="ref">' + echap(x.tiers.slice(0, 8).join(", ") + (x.tiers.length > 8 ? "…" : "")) + '</td><td class="' + (x.sur ? "ecart" : "") + '">' + echap(x.constat) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Tous les îlots bordent l’espace non cadastré (voie ou chemin apparent).</td></tr>';
+  $("aide-acces").textContent = "Code civil, art. 682 à 685-1 : le propriétaire d’un fonds sans issue, ou avec une issue insuffisante, sur la voie publique peut réclamer un passage sur les fonds voisins moyennant indemnité ; si l’enclave résulte de la division d’un fonds, le passage se prend sur les terrains issus de la division ; l’assiette et le mode du passage sont fixés par trente ans d’usage continu ; la servitude s’éteint quand l’enclave cesse. Source du plan : cadastre (API Carto, IGN).";
+  const n = $("n-urbanisme"); if(n && /^\d+$/.test(n.textContent)) n.textContent = +n.textContent + sans.length;
+  etat("etat-acces", echecs ? echecs + " parcelle(s) sans réponse du cadastre." : "", echecs > 0);
   piecesAReclamer();
 }
 
@@ -1972,7 +2028,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=24");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=25");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
