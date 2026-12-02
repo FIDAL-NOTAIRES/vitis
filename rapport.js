@@ -298,6 +298,13 @@
     /* 8. pièces */
     corps.push(titre("9. Pièces à réclamer au client"));
     pieces.forEach((x) => corps.push(puce(x)));
+    /* envoi 31 : aides et engagements — règles relevées */
+    const AI = ETAT.aides;
+    if (AI && AI.regles.length) {
+      corps.push(sous("Aides et engagements attachés aux vignes"));
+      corps.push(p("Les aides publiques à la viticulture s’accompagnent d’engagements qui peuvent survivre au paiement et suivre la parcelle ou l’exploitation. VITIS ne les voit pas dans les données publiques ; règles relevées au 2 décembre 2026 dans les textes cités :"));
+      AI.regles.forEach((r) => corps.push(puce(r.t + " (" + r.l + ")")));
+    }
 
     /* 6. sources */
     /* 10. encépagement (envoi 18) : relevé du casier viticole et déclaration de récolte déposés */
@@ -351,6 +358,7 @@
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
+      "Aides et engagements : décisions FranceAgriMer INTV-GPASV-2026-47 (arrachage), INTV-GPASV-2026-02 (restructuration), INTV-GPASV-2026-06 (investissements) ; notice de la préfecture de la Gironde du 15 décembre 2023 (arrachage sanitaire) ; notice Telepac 2025 (engagements agro-environnementaux et bio).",
       "Ventes enregistrées : demandes de valeurs foncières de la DGFiP, jeu « DVF géolocalisées » d’Etalab (data.gouv.fr, Licence ouverte 2.0), fenêtre de cinq ans.",
       "SAFER et contrôle des structures : code rural (art. L. 143-1, L. 143-6 dans sa rédaction issue de la loi n° 2026-796 du 18 août 2026, L. 331-2, L. 333-1 et suivants), arrêté du préfet de la région Nouvelle-Aquitaine du 22 juillet 2024 (seuil d’agrandissement significatif), schéma directeur régional des exploitations agricoles de Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001 ; annexe 2, coefficients d’équivalence et groupes d’appellation).",
       "Fermages théoriques : arrêté préfectoral annuel fixant le prix des vins et arrêté-cadre du 8 décembre 2021 relatif au statut du fermage en Gironde (recueil des actes administratifs de la préfecture), arrêté déposé par l’utilisateur et lu par lecture optique.",
