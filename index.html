@@ -1206,7 +1206,8 @@ async function valoriser(){
    département entier tant que la table communes → régions agricoles n'est pas chargée. */
 /* 03/12 (envoi 43) : REDPAR rend les natures en libellé (« T - Terre », « J - Jardins+S - Sols ») et non en code : on garde le code de tête de chaque élément */
 const codesNature = (p) => (p.natures || []).flatMap((x) => String(x == null ? "" : x).split("+")).map((x) => { const t = x.trim(), m = t.match(/^([A-Za-z]{1,3})(?=$|\s*[-–—:(])/); return m ? m[1].toUpperCase() : t; }).filter(Boolean);
-const NATURE_TERRE = /^(T|TERRES?)$/i, NATURE_PRE = /^(P|PA|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?)$/i;
+/* 03/12 (envoi 44, arbitrage JFD) : « PC - Pacages ou Pâtis » compté en pré (barème des terres, surface agricole, surface pondérée) */
+const NATURE_TERRE = /^(T|TERRES?)$/i, NATURE_PRE = /^(P|PA|PC|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|PACAGES?|P[AÂ]TIS)$/i, NATURE_PACAGE = /^(PC|PACAGES?|P[AÂ]TIS)$/i;
 async function valoriserTerres(){
   try{ if(!ETAT.baremeTerres){ const r = await fetch("/bareme-terres-2025.json?v=1"); if(!r.ok) throw new Error("barème des terres introuvable (" + r.status + ")"); ETAT.baremeTerres = await r.json(); } }
   catch(x){ $("aide-terres").textContent = "Barème des terres indisponible : " + (x.message || x); return; }
@@ -1229,7 +1230,7 @@ async function valoriserTerres(){
     if(horsInao.has(p.ref)) cat = "hors AOC selon l’attestation INAO (terre nue)";
     else if(p.vigne) cat = "vigne non évaluée au barème des vignes (terre nue)";
     else if(n.some((x) => NATURE_TERRE.test(x))) cat = "terre";
-    else if(n.some((x) => NATURE_PRE.test(x))) cat = "pré";
+    else if(n.some((x) => NATURE_PRE.test(x))) cat = n.some((x) => NATURE_PACAGE.test(x)) && !n.some((x) => NATURE_PRE.test(x) && !NATURE_PACAGE.test(x)) ? "pré (pacage ou pâtis)" : "pré";
     if(!cat){ const k = (p.natures || []).map((x) => String(x).trim()).join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
     const dep = p.ref.slice(0, 2), f = fourchette("libres", dep, p.ref.slice(0, 5));
     if(!f){ nonCouvertes.set("département sans valeur au tableau 1", (nonCouvertes.get("département sans valeur au tableau 1") || 0) + 1); return; }
@@ -1888,7 +1889,7 @@ function afficherConformite(){
    réécrit), loi n° 2021-1756 du 23 décembre 2021 (C. rur. L. 333-1 et s.), arrêté du préfet de la région Nouvelle-Aquitaine du
    22 juillet 2024 (seuil d'agrandissement significatif : 140 ha), SDREA Nouvelle-Aquitaine du 6 septembre 2023 (seuil : 70 ha de
    SAU pondérée, équivalences des vignes en annexe 2). */
-const NATURE_AGRI = /^(T|TERRES?|P|PA|PP|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|VI|VIGNES?|VE|VERGERS?)$/i;
+const NATURE_AGRI = /^(T|TERRES?|P|PA|PC|PP|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|PACAGES?|P[AÂ]TIS|VI|VIGNES?|VE|VERGERS?)$/i;
 /* ---------- envoi 29 (01/12/2026) : surface pondérée au sens du SDREA Nouvelle-Aquitaine ----------
    Arrêté du préfet de la région Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001), relu sur la pièce déposée par JFD :
    annexe 2 « Coefficients d'équivalence pour les productions » — vignes à raisin de cuve d'AOP : groupe 1 = 3, groupe 2 = 6,
