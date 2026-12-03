@@ -106,7 +106,10 @@ async function appellations(parcelle) {
 }
 const arrondir = (c) => (typeof c[0] === 'number' ? [Math.round(c[0] * 1e6) / 1e6, Math.round(c[1] * 1e6) / 1e6] : c.map(arrondir));
 const estVigneRpg = (p) => /^VR|^VI/i.test(String(p.code_cultu || p.code_culture || '')) || /vigne/i.test(String(p.lib_cultu || p.libelle || ''));
+// 03/12/2026 (envoi 45) : les campagnes en ERREUR (délai dépassé, campagne non publiée) sont rendues dans « echecs » : la page
+// fixe une seule campagne pour tout le dossier et ne doit pas prendre une erreur pour une absence de déclaration
 async function rpg(parcelle) {
+  const echecs = [];
   for (const annee of ANNEES_RPG) {
     try {
       const u = new URL(CARTO + '/rpg/v2'); u.searchParams.set('annee', String(annee)); u.searchParams.set('geom', JSON.stringify(parcelle.geometry));
@@ -122,10 +125,10 @@ async function rpg(parcelle) {
         if (f.geometry) ilots.push({ id: String((f.properties || {}).id_parcel || (f.properties || {}).id || ''), code: String(f.properties.code_cultu || ''),
           campagne: annee, geometrie: { type: f.geometry.type, coordinates: arrondir(f.geometry.coordinates) } });
       }
-      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean), autres_cultures: [...autres], vignes_declarees: ilots };   // autres codes : pour contrôler la reconnaissance de la vigne
-    } catch { /* campagne pas encore publiée : on remonte d'un an */ }
+      return { campagne: annee, vigne_m2: Math.round(s), cultures: [...cultures].filter(Boolean), autres_cultures: [...autres], vignes_declarees: ilots, echecs };   // autres codes : pour contrôler la reconnaissance de la vigne
+    } catch { echecs.push(annee); /* campagne pas encore publiée ou délai dépassé : on remonte d'un an */ }
   }
-  return { campagne: null, vigne_m2: null, cultures: [], indisponible: true, motif: 'aucune parcelle déclarée au registre sur les six dernières campagnes' };
+  return { campagne: null, vigne_m2: null, cultures: [], indisponible: true, echecs, motif: 'aucune parcelle déclarée au registre sur les six dernières campagnes' };
 }
 async function traiter(ref) {
   const out = { ref };
