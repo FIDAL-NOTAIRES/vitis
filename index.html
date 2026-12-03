@@ -117,21 +117,6 @@
   th{font-weight:600;color:var(--gris);font-size:12.5px}
   td.n,th.n{text-align:right;white-space:nowrap}
   .ref{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:nowrap}
-  /* envoi 34 (03/12/2026) : listes de parcelles à la ligne ; sous-parties repliables, repliées par défaut */
-  .ref.liste{white-space:normal;min-width:200px}
-  details.sous-partie{border-top:1px solid var(--trait);margin-top:10px}
-  details.sous-partie > summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:8px 2px}
-  details.sous-partie > summary::-webkit-details-marker{display:none}
-  details.sous-partie > summary::before{content:"▸";flex:none;color:var(--accent-texte);transition:transform .15s}
-  details.sous-partie[open] > summary::before{transform:rotate(90deg)}
-  details.sous-partie > summary > h3,details.sous-partie > summary > h4{margin:0 !important}
-  details.sous-partie > summary:hover > h3,details.sous-partie > summary:hover > h4{text-decoration:underline}
-  details.sous-partie > .sous-corps{padding:0 0 6px 18px}
-  .tout-deplier{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent-texte);margin:6px 0 0;display:inline-block}
-  .tout-deplier:hover{text-decoration:underline}
-  details.sous-partie > summary .pastille{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--bordeaux-clair);color:var(--accent-texte);font-size:12px;font-weight:600;white-space:nowrap}
-  details.sous-partie > summary .pastille.alerte{background:var(--orange);color:#fff}
-  details.sous-partie > summary .pastille.erreur{background:var(--carmin);color:#fff}
   .anneau{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;margin:16px 0 4px;padding:16px;border:1px solid var(--trait);border-radius:12px;background:var(--papier)}
   .anneau svg{flex:none;width:190px;height:190px}.anneau ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;min-width:220px;max-width:460px;flex:1}
   .anneau li{display:flex;align-items:center;gap:8px;font-size:14px}.anneau li i{flex:none;width:12px;height:12px;border-radius:3px}
@@ -248,16 +233,6 @@
       <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
       <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
-      <div id="bloc-appreciation" hidden>
-        <h3>Éléments d’appréciation : droit de préemption de la SAFER et contrôle des structures</h3>
-        <div class="explication">VITIS ne conclut pas : l’acquéreur et la forme de l’opération (vente des biens ou cession des titres) ne sont pas forcément connus au moment de l’audit. Il reporte les faits utiles et rappelle les règles relevées, au 1er décembre 2026, dans les textes et arrêtés cités.</div>
-        <div class="chiffres" id="chiffres-appreciation" style="margin:8px 0"></div>
-        <div class="defile"><table id="t-appreciation-dep" style="min-width:560px"><thead><tr><th>Département</th><th class="n">Parcelles</th><th class="n">Surface détenue (ha)</th><th class="n">Dont terres, prés et vignes (ha)</th><th class="n">Dont vigne au cadastre (ha)</th></tr></thead><tbody></tbody></table></div>
-        <h4 style="margin:14px 0 6px">Surface pondérée au sens du schéma directeur régional (Nouvelle-Aquitaine, 6 septembre 2023)</h4>
-        <div class="defile"><table id="t-sdrea" style="min-width:520px"><thead><tr><th>Catégorie (annexe 2)</th><th class="n">Coefficient</th><th class="n">Surface réelle (ha)</th><th class="n">Surface pondérée (ha)</th></tr></thead><tbody></tbody></table></div>
-        <p class="aide" id="note-sdrea"></p>
-        <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
-      </div>
     </div>
 
     <div data-panneau="parcelles" hidden>
@@ -282,18 +257,6 @@
       <div class="chiffres" id="chiffres-terres" style="margin:10px 0"></div>
       <div class="defile"><table id="t-terres"><thead><tr><th>Parcelle</th><th>Commune</th><th>Catégorie</th><th class="n">Contenance (m²)</th><th class="n">Barème (€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-terres"></p>
-      <h3>Ventes enregistrées (DVF) : historique des parcelles et ventes de vignes des communes</h3>
-      <div class="explication">Demandes de valeurs foncières de la DGFiP (jeu « DVF géolocalisées », data.gouv.fr, Licence ouverte), fenêtre glissante de cinq ans (juillet 2021 à juin 2026). Deux lectures : les mutations qui ont porté sur une parcelle de la société ; les ventes de vignes nues (toutes les parcelles de la vente en nature de vigne, sans bâtiment) des communes du portefeuille, avec leur prix à l’hectare, à rapprocher du barème. Le fichier ne recense que les mutations publiées au service de la publicité foncière : une cession de parts ou d’actions de société n’y figure pas. Le prix d’une vente peut comprendre des éléments non fonciers (bâtiments, matériel, stocks) ; une vente portant aussi sur des parcelles d’autres communes paraît plus chère qu’elle n’est.</div>
-      <div class="etat" id="etat-dvf" aria-live="polite"></div>
-      <div class="chiffres" id="chiffres-dvf" style="margin:10px 0"></div>
-      <h4 style="margin:12px 0 6px">Ventes de vignes nues, par commune</h4>
-      <div class="defile"><table id="t-dvf-communes" style="min-width:600px"><thead><tr><th>Commune</th><th class="n">Ventes</th><th class="n">Surface vendue (ha)</th><th class="n">Prix à l’hectare : bas</th><th class="n">médian</th><th class="n">haut</th></tr></thead><tbody></tbody></table></div>
-      <details style="margin-top:8px"><summary>Détail des ventes de vignes nues</summary>
-        <div class="defile"><table id="t-dvf-ventes" style="min-width:640px"><thead><tr><th>Date</th><th>Commune</th><th class="n">Parcelles</th><th class="n">Surface (ha)</th><th class="n">Prix (€)</th><th class="n">€/ha</th><th>Observation</th></tr></thead><tbody></tbody></table></div>
-      </details>
-      <h4 style="margin:12px 0 6px">Mutations portant sur des parcelles de la société</h4>
-      <div class="defile"><table id="t-dvf-historique" style="min-width:640px"><thead><tr><th>Date</th><th>Nature</th><th class="n">Valeur (€)</th><th class="n">Parcelles de la mutation</th><th>Parcelles de la société</th><th>Contenu</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide" id="aide-dvf"></p>
     </div>
 
     <div data-panneau="ecarts" hidden>
@@ -323,7 +286,7 @@
     </div>
 
     <div data-panneau="urbanisme" hidden>
-      <div class="explication">Urbanisme des parcelles analysées, relevé par URBA sur le Géoportail de l’urbanisme : document opposable (plan local d’urbanisme, carte communale ou règlement national), zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions (espaces boisés classés, éléments de paysage protégés…). Pour un vignoble, la zone attendue est agricole (A) ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder, sauf la prescription qui protège le vignoble ou l’appellation (terrains en vigne, AOC), situation normale d’un vignoble, donnée pour mémoire. Faits relevés, sans conclusion : le certificat d’urbanisme fait foi.</div>
+      <div class="explication">Urbanisme des parcelles analysées, relevé par URBA sur le Géoportail de l’urbanisme : document opposable (plan local d’urbanisme, carte communale ou règlement national), zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions (espaces boisés classés, éléments de paysage protégés…). Pour un vignoble, la zone attendue est agricole (A) ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder. Faits relevés, sans conclusion : le certificat d’urbanisme fait foi.</div>
       <div class="etat" id="etat-urbanisme" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-urbanisme" style="margin:10px 0"></div>
       <h3>Zones rencontrées</h3>
@@ -331,12 +294,6 @@
       <h3>Parcelles à regarder</h3>
       <div class="defile"><table id="t-urbanisme"><thead><tr><th>Parcelle</th><th>Commune</th><th>Document</th><th>Zone</th><th>Servitudes et prescriptions</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN). Seuls les documents numérisés au Géoportail y figurent.</p>
-      <h3>Accès et enclavement</h3>
-      <div class="explication">Indice tiré du plan cadastral, sans conclusion. Les voies publiques et la plupart des chemins ruraux ne sont pas des parcelles : ils apparaissent comme un espace non cadastré. VITIS regroupe les parcelles contiguës de la société en îlots et signale ceux qui ne bordent cet espace nulle part (moins de 6 m) : leur accès passe vraisemblablement par le fonds d’un voisin. Un ruisseau, un fossé ou un défaut de dessin peut faire croire à un accès ; un chemin d’exploitation cadastré peut faire croire à un enclavement. Les titres et la situation sur place font foi.</div>
-      <div class="etat" id="etat-acces" aria-live="polite"></div>
-      <div class="chiffres" id="chiffres-acces" style="margin:10px 0"></div>
-      <div class="defile"><table id="t-acces" style="min-width:600px"><thead><tr><th>Îlot (parcelles de la société)</th><th>Commune</th><th class="n">Contenance (ha)</th><th class="n">Bordure non cadastrée</th><th>Voisins (parcelles de tiers)</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide" id="aide-acces"></p>
     </div>
 
     <div data-panneau="batiments" hidden>
@@ -389,12 +346,6 @@
 
     <div data-panneau="pieces" hidden>
       <ul class="pieces" id="pieces"></ul>
-      <div id="bloc-aides">
-        <h3>Aides et engagements attachés aux vignes</h3>
-        <div class="explication">Les aides publiques à la viticulture s’accompagnent d’engagements qui peuvent survivre au paiement et suivre la parcelle ou l’exploitation : interdiction de replanter après un arrachage aidé, maintien en zone naturelle ou en bois, conservation des investissements, engagements agro-environnementaux. Ces aides ne figurent pas dans les données publiques exploitées par VITIS : il relève les faits qui appellent une question au client et rappelle les règles relevées au 2 décembre 2026 dans les décisions citées.</div>
-        <div class="chiffres" id="chiffres-aides" style="margin:10px 0"></div>
-        <ul class="petit" id="regles-aides" style="margin:10px 0 0 18px"></ul>
-      </div>
     </div>
 
     <div data-panneau="cepages" hidden>
@@ -427,18 +378,10 @@
       <div id="bloc-baux" hidden>
         <h3>Baux ruraux déposés</h3>
         <div class="chiffres" id="chiffres-baux" style="margin:6px 0 10px"></div>
-        <div class="explication" id="note-fusion" hidden></div>
         <div class="defile"><table id="t-baux" style="min-width:860px"><thead><tr><th>Bail</th><th>Preneur</th><th class="n">Parcelles</th><th>Durée et terme</th><th>Fermage</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
         <h3>Parcelles des baux et relevé du casier</h3>
         <div class="defile"><table id="t-baux-parcelles" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Lieu-dit</th><th class="n">Au bail (m²)</th><th>Bail</th><th>Relevé CVI</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
-        <p class="aide">Baux lus dans votre navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés ; les annexes ne sont pas lues). Une ligne de parcelle illisible sur le scan est signalée par l’écart entre le total imprimé et le total lu. Le terme en cours d’un bail renouvelé est calculé sous réserve de congé : seule la pièce fait foi. Fermage théorique (vignes en Gironde) : surface du bail × hectolitres par hectare prévus au bail × prix de l’hectolitre de l’appellation fixé par l’arrêté préfectoral du prix des vins déposé (arrêté-cadre du 8 décembre 2021, art. 7 A) ; à comparer aux dernières quittances.</p>
-      </div>
-      <div id="bloc-prix-vins" hidden>
-        <h3>Prix des vins servant au calcul des fermages <span class="petit" id="prix-vins-titre"></span></h3>
-        <details class="rne"><summary>Prix lus sur l’arrêté préfectoral <span id="n-prix-vins"></span></summary>
-          <div class="defile"><table id="t-prix-vins" style="min-width:560px"><thead><tr><th>Vins</th><th>Appellation</th><th class="n">Tonneau (900 l)</th><th class="n">Hectolitre</th><th>Lecture</th></tr></thead><tbody></tbody></table></div>
-        </details>
-        <p class="aide">Arrêté scanné lu par lecture optique, case par case ; le prix de l’hectolitre fait foi, le prix du tonneau (9 hl) sert de contrôle. Une ligne marquée « à vérifier » se relit sur la pièce.</p>
+        <p class="aide">Baux lus dans votre navigateur (lecture optique jusqu’à la fin de l’acte quand ils sont scannés ; les annexes ne sont pas lues). Une ligne de parcelle illisible sur le scan est signalée par l’écart entre le total imprimé et le total lu. Le terme en cours d’un bail renouvelé est calculé sous réserve de congé : seule la pièce fait foi.</p>
       </div>
       <div id="bloc-inao" hidden>
         <h3>Attestation de délimitation de l’INAO <span class="petit" id="inao-titre"></span></h3>
@@ -488,56 +431,6 @@ function onglet(nom){
 }
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
-/* ---------- envoi 34 (03/12/2026) : sous-parties repliables, repliées par défaut ----------
-   Chaque titre de sous-partie (h3, h4) d'un onglet devient l'en-tête d'un bloc repliable qui reprend tout ce qui le suit,
-   jusqu'au titre suivant de même rang ou au bloc suivant qui porte ses propres titres. Ce qui précède le premier titre
-   (explication et chiffres de l'onglet) reste visible. Les identifiants ne changent pas : le remplissage n'est pas touché.
-   Un lien « Tout déplier / Tout replier » en tête de chaque onglet qui a des sous-parties. */
-function replier(cont){
-  const enfants = [...cont.children], aTitres = (x) => x.tagName === "DIV" && !!x.querySelector(":scope > h3, :scope > h4");
-  let i = 0;
-  while(i < enfants.length){
-    const e = enfants[i];
-    if(/^H[34]$/.test(e.tagName)){
-      const rang = +e.tagName[1], d = document.createElement("details"), s = document.createElement("summary"), corps = document.createElement("div");
-      d.className = "sous-partie"; corps.className = "sous-corps";
-      cont.insertBefore(d, e); s.appendChild(e); d.append(s, corps); i++;
-      while(i < enfants.length){ const f = enfants[i];
-        if(/^H[1-6]$/.test(f.tagName) && +f.tagName[1] <= rang) break;
-        if(rang === 3 && aTitres(f) && f.querySelector(":scope > h3")) break;
-        corps.appendChild(f); i++; }
-      replier(corps); suivre(d);
-    } else { if(aTitres(e)) replier(e); i++; }
-  }
-}
-/* Pastille de l'en-tête replié, tenue à jour au fil du remplissage : nombre de lignes du tableau propre à la sous-partie
-   (s'il n'y en a qu'un) ; orange si une ligne porte une mention à regarder ; rouge si une source a mal répondu. */
-function suivre(d){
-  const s = d.querySelector(":scope > summary"), corps = d.querySelector(":scope > .sous-corps"), p = document.createElement("span");
-  p.className = "pastille"; p.hidden = true; s.appendChild(p);
-  const maj = () => {
-    const tables = [...corps.querySelectorAll("table")].filter((t) => t.closest("details.sous-partie") === d);
-    let n = null;
-    if(tables.length === 1 && tables[0].tBodies[0] && tables[0].tBodies[0].rows.length)
-      n = [...tables[0].tBodies[0].rows].filter((r) => !r.hidden && !(r.cells.length === 1 && r.cells[0].colSpan > 1)).length;
-    const alertes = new Set([...corps.querySelectorAll(".ecart")].filter((x) => !/^[\s—-]*$/.test(x.textContent)).map((x) => x.closest("tr") || x)).size, erreur = !!corps.querySelector(".etat.erreur");
-    p.className = "pastille" + (erreur ? " erreur" : alertes ? " alerte" : "");
-    p.textContent = [n != null ? nf.format(n) + (alertes ? " ligne" + (n > 1 ? "s" : "") : "") : "", alertes ? nf.format(alertes) + " à regarder" : "", erreur ? "réponse incomplète" : ""].filter(Boolean).join(" · ");
-    p.title = [erreur ? "une source a mal répondu" : "", alertes ? alertes + " mention(s) à regarder" : ""].filter(Boolean).join(" ; ");
-    p.hidden = !p.textContent; };
-  let minuterie = null;
-  new MutationObserver(() => { clearTimeout(minuterie); minuterie = setTimeout(maj, 60); })
-    .observe(corps, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"]});
-}
-document.querySelectorAll("[data-panneau]").forEach((p) => {
-  replier(p);
-  if(!p.querySelector("details.sous-partie")) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = "tout-deplier"; b.textContent = "Tout déplier";
-  b.addEventListener("click", () => { const ouvrir = b.textContent === "Tout déplier";
-    p.querySelectorAll("details.sous-partie").forEach((d) => { d.open = ouvrir; }); b.textContent = ouvrir ? "Tout replier" : "Tout déplier"; });
-  p.prepend(b);
-});
-
 /* ---------- ① la société (comme MARTEAU : chercher, puis choisir) ---------- */
 $("f-recherche").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -571,10 +464,8 @@ async function choisir(soc){
     ETAT.parcelles = d.parcelles; ETAT.faites.add(2);
     $("chiffres-parcelles").innerHTML = chiffre(nf.format(d.total), "parcelles détenues") + chiffre(ha(d.contenance_m2) + " ha", "surface cadastrale")
       + chiffre(nf.format(d.vignes), "parcelles en nature de vigne") + chiffre(ha(d.contenance_vigne_m2) + " ha", "surface en vigne au cadastre");
-    const nonPleine = d.parcelles.filter((p) => droitsAutres(p).length);
-    if(nonPleine.length) $("chiffres-parcelles").innerHTML += chiffre(nf.format(nonPleine.length), "parcelles où la société n’est pas pleine propriétaire (usufruit, nue-propriété, emphytéose…)");
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
-      + " Le fichier ne connaît que la propriété et les droits réels ou de gestion (usufruit, nue-propriété, emphytéose, bail à construction, gestionnaire…) : le preneur à bail rural, qui n’a qu’un droit personnel, n’y figure jamais. Les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées ») et par le relevé du casier.";
+      + " Le fichier ne connaît que la propriété : les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées »).";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = d.vignes > 0;
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
@@ -588,7 +479,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = false; ETAT.resultats.clear();
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = true;
   allerA(3); onglet("synthese");
   let fait = 0, erreurs = 0;
@@ -620,12 +511,10 @@ const ETAPES_SUITE = [
   ["supposées louées", () => fermages(), ["louees"]],
   ["valorisation des vignes", () => valoriser(), ["valeur"]],
   ["valorisation des terres", () => valoriserTerres(), []],
-  ["ventes enregistrées (DVF)", () => ventesDvf(), []],
   ["groupe et société mère", () => groupe(), []],   /* pastille Groupe libérée après les marques */
   ["actes et comptes au RNE", () => rne(), []],
   ["marques, dessins et modèles", () => marques(), []],
   ["urbanisme", () => urbanisme(), ["urbanisme"]],
-  ["accès et enclavement", () => acces(), []],
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
 ];
 async function suiteAnalyse(){
@@ -731,7 +620,6 @@ function afficherFermages(){
   $("n-louees").textContent = l.length;
   const vieux = $("chiffre-louees"); if(vieux) vieux.remove();
   $("chiffres-synthese").insertAdjacentHTML("beforeend", '<div class="chiffre" id="chiffre-louees"><b>' + nf.format(l.length) + "</b><span>parcelles supposées louées (" + ha(tot) + " ha)</span></div>");
-  afficherAppreciation();
   piecesAReclamer();
   if(ETAT.carte) dessinerPlan();
 }
@@ -810,23 +698,9 @@ $("b-imprimer").addEventListener("click", () => {
 window.addEventListener("afterprint", () => { document.body.classList.remove("impression-plan"); if(ETAT.carte){ ETAT.carte.invalidateSize(); cadrer(); } });
 
 /* motifs d'écart d'une parcelle */
-/* envoi 26 bis (01/12/2026), point « toujours prêt » du 13/11 : codes de droit du fichier des propriétaires (champ ccodro de la DGFiP,
-   nomenclature MAJIC reprise par le Cerema). Le preneur à bail rural, titulaire d'un droit personnel, n'y a AUCUN code : les baux ruraux
-   ne se lisent pas dans ce fichier. Seuls les droits réels et de gestion y figurent. */
-const DROITS = {P: "propriétaire", U: "usufruitier", N: "nu-propriétaire", B: "bailleur à construction ou bailleur d’un bail réel solidaire", R: "preneur à bail à construction",
-  F: "foncier", T: "tenuyer", D: "domanier", V: "bailleur d’un bail à réhabilitation", W: "preneur d’un bail à réhabilitation", A: "locataire-attributaire",
-  E: "emphytéote", K: "antichrésiste", L: "fonctionnaire logé", G: "gérant, mandataire ou gestionnaire", S: "syndic de copropriété",
-  H: "associé d’une société en transparence fiscale", O: "titulaire d’une autorisation d’occupation temporaire", J: "jeune agriculteur",
-  Q: "gestionnaire de la taxe sur les bureaux", X: "La Poste propriétaire et occupant", Y: "La Poste occupant non propriétaire", C: "fiduciaire",
-  M: "occupant d’un bien de l’État ou du département de Mayotte", Z: "preneur d’un bail réel solidaire ou gestionnaire d’un bien de l’État"};
-/* envoi 35 (03/12/2026, essai Lascombes : 277 parcelles sur 277 signalées) : REDPAR rend le droit sous la forme « P - Propriétaire »
-   et non « P » seul ; le code est la lettre de tête, quel que soit le libellé qui la suit. */
-const codeDroit = (d) => { const m = String(d == null ? "" : d).trim().match(/^([A-Za-z])(?=$|[\s\-–—:.(])/); return m ? m[1].toUpperCase() : /^plein[es]? propri|^propri[ée]taire/i.test(String(d).trim()) ? "P" : String(d).trim(); };
-const droitsAutres = (p) => [...new Set((p.droits || []).map(codeDroit))].filter((d) => d && d !== "P" && d !== "X");
 function motifs(r, p){
-  const m = [], cad = p.contenance_m2 || 0, autres = droitsAutres(p);
-  if(autres.length) m.push("droit de la société autre que la pleine propriété : " + autres.map((d) => DROITS[d] || "code « " + d + " »").join(", "));
-  if(r.erreur) return m.concat(["sans réponse : " + r.erreur]);
+  const m = [], cad = p.contenance_m2 || 0;
+  if(r.erreur) return ["sans réponse : " + r.erreur];
   const ecart = (a, b, seuil, mini) => a && b && Math.abs(a - b) / Math.max(a, b) > seuil && Math.abs(a - b) >= mini;
   if(ecart(cad, r.surface_calculee_m2, ECART_SEUIL, MIN_DESSINEE)) m.push("surface dessinée différente du cadastre");
   /* 30/11/2026 (essai Lascombes, 215 écarts sur 363) : le registre ne se compare qu'aux parcelles EN NATURE DE VIGNE au cadastre ;
@@ -921,43 +795,6 @@ function afficher(){
   const multi = lignes.filter((r) => ((r.appellations || {}).liste || []).length > 1).length;
   ETAT.piecesBase = {multi, nbEcartsSurface};
   piecesAReclamer();
-  afficherAppreciation();
-}
-/* ---------- envoi 31 (02/12/2026) : aides et engagements (second rang ; choix de JFD du 02/12) ----------
-   Règles relevées le 02/12/2026 sur les textes :
-   - décision FranceAgriMer INTV-GPASV-2026-47 du 10/06/2026 (arrachage définitif, 4 000 €/ha) : pas d'autorisation de replantation
-     pour les surfaces arrachées ; engagement de ne pas demander d'autorisation de plantation nouvelle pendant dix campagnes ;
-     renonciation à celles détenues ; pièces et contrôles pendant dix ans ;
-   - notice de la préfecture de la Gironde du 15/12/2023 (arrachage sanitaire, 6 000 €/ha, État, CIVB, Région) : volet renaturation
-     ou boisement, maintien pendant au moins vingt ans, renonciation aux autorisations de replantation ; tout acquéreur ultérieur d'une
-     superficie aidée qui ne respecte pas les engagements est sanctionné à hauteur de l'aide majorée de 10 % ;
-   - décision INTV-GPASV-2026-02 (restructuration 2025-2026) : aucune durée de maintien des plantations ; pièces jusqu'à la fin de la
-     cinquième année civile suivant le paiement final ; contrôles possibles après paiement ;
-   - décision INTV-GPASV-2026-06 (investissements, appel à projets 2026), art. 7 et 12 : conservation 3 ans (PME) ou 5 ans après le
-     paiement final, changement de propriété signalé, reversement au prorata ; fusion-absorption vers une entité éligible sans
-     reversement à elle seule ; pièces dix ans ;
-   - notice Telepac MAEC et bio 2025 : engagements de cinq ans ; cession-reprise déclarée sous Telepac, sinon résiliation, qui peut
-     entraîner remboursements et pénalités. */
-const REGLES_AIDES = [
-  {t: "Arrachage définitif aidé (FranceAgriMer, 4 000 € par hectare) : les surfaces arrachées ne donnent pas d’autorisation de replantation ; pour le dispositif 2026-2027, le bénéficiaire s’engage à ne pas demander d’autorisation de plantation nouvelle pendant les dix campagnes qui suivent l’arrachage et renonce à celles qu’il détient ; pièces et contrôles pendant dix ans.", u: "https://www.franceagrimer.fr/sites/default/files/2026-06/INTV-GPASV-2026-47%20Arra%20Publi.pdf", l: "décision INTV-GPASV-2026-47 du 10 juin 2026"},
-  {t: "Arrachage sanitaire en Gironde (2023-2025, 6 000 € par hectare, État, interprofession et Région) : pour le volet renaturation ou boisement, maintien en zone naturelle ou en bois pendant au moins vingt ans et renonciation aux autorisations de replantation ; tout acquéreur ultérieur d’une superficie aidée qui ne respecte pas ces engagements est sanctionné à hauteur de l’aide, majorée de 10 %.", u: "https://www.gironde.gouv.fr/contenu/telechargement/71013/529669/file/Notice_dispositif_arrachage_15122023-3.pdf", l: "notice de la préfecture de la Gironde du 15 décembre 2023", gironde: true},
-  {t: "Restructuration et reconversion du vignoble (campagne 2025-2026) : la décision ne fixe pas de durée de maintien des plantations aidées ; pièces à conserver jusqu’à la fin de la cinquième année civile suivant le paiement final ; contrôles possibles après paiement.", u: "https://www.franceagrimer.fr/sites/default/files/2026-01/INTV-GPASV-2026-02_restructuration_25-26%20PUBLI.pdf", l: "décision INTV-GPASV-2026-02"},
-  {t: "Investissements vitivinicoles (appel à projets 2026) : l’aide n’est acquise que si l’investissement est conservé par le bénéficiaire, dans ses locaux, trois ans après le paiement final pour une PME, cinq ans sinon ; changement de propriété ou transfert d’activité à signaler, reversement au prorata de la durée non respectée ; la fusion-absorption au profit d’une entité éligible n’entraîne pas à elle seule de reversement ; pièces dix ans. Les appels à projets antérieurs fixent leurs propres règles.", u: "https://www.franceagrimer.fr/sites/default/files/2026-02/INTV-GPASV-2026-06_AAP26%20aide%20aux%20investissements%20vitivinicole%20et%20annexes.pdf", l: "décision INTV-GPASV-2026-06, art. 7 et 12"},
-  {t: "Engagements agro-environnementaux et aides à l’agriculture biologique (PAC 2023-2027) : engagements de cinq ans ; quand l’exploitant perd la maîtrise d’une terre engagée, il déclare la cession sous Telepac, avec reprise de l’engagement par le repreneur, sinon résiliation, qui peut entraîner des remboursements et des pénalités.", u: "https://www.telepac.agriculture.gouv.fr/telepac/pdf/tas/2025/Dossier-PAC-2025_telepac_presentation-MAEC-BIO.pdf", l: "notice Telepac 2025"},
-  {t: "Les bénéficiaires personnes morales des aides de la PAC sont publiés par l’Agence de services et de paiement, avec le montant par mesure : recherche par nom de la société.", u: "https://www.telepac.agriculture.gouv.fr/telepac/tbp/accueil/accueil.action", l: "publication des bénéficiaires sur Telepac"},
-];
-function aidesEngagements(){
-  const R = ETAT.cviRapprochement, C = ETAT.cvi;
-  const arrachees = R ? R.lignes.filter((x) => x.m.some((t) => /arrachée selon le CVI/.test(t))).map((x) => x.ref) : [];
-  const nonPlantees = C ? (C.non_plantees || []).length : 0, jeunes = R ? R.jeunes : 0;
-  const gironde = (ETAT.parcelles || []).some((p) => p.ref.startsWith("33"));
-  const A = {arrachees, nonPlantees, jeunes, gironde, regles: REGLES_AIDES.filter((r) => !r.gironde || gironde)};
-  ETAT.aides = A;
-  const ch = $("chiffres-aides"), ul = $("regles-aides");
-  if(ch) ch.innerHTML = (C ? chiffre(nf.format(arrachees.length), "parcelles détenues arrachées selon le CVI, encore en vigne au cadastre") + chiffre(nf.format(nonPlantees), "sous-parcelles non plantées au relevé du casier") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de quatre ans) : plantation récente, aide à la restructuration possible")
-    : chiffre("—", "relevé du casier non déposé : arrachages et plantations récentes non repérés"));
-  if(ul) ul.innerHTML = A.regles.map((r) => "<li>" + echap(r.t) + ' <a href="' + r.u + '" target="_blank" rel="noopener">(' + echap(r.l) + ")</a></li>").join("");
-  return A;
 }
 function piecesAReclamer(){
   const {multi, nbEcartsSurface} = ETAT.piecesBase || {multi: 0, nbEcartsSurface: 0};
@@ -970,9 +807,6 @@ function piecesAReclamer(){
   if(ETAT.conformite){ const K = ETAT.conformite;
     if(K.nbNon) pieces.push("Explications et justificatifs pour " + (K.nbNon > 1 ? "les " + K.nbNon + " sous-parcelles relevées non conformes" : "la sous-parcelle relevée non conforme") + " au cahier des charges de leur appellation (cépage, densité ou écartements ; onglet Encépagement) : produit effectivement revendiqué, échanges avec l’ODG, programme d’arrachage ou de restructuration.");
     if(K.adaptation) pieces.push("Convention passée avec l’INAO et l’ODG pour les variétés d’intérêt à fin d’adaptation plantées (" + ha(K.adaptation) + " ha)."); }
-  { const np = (ETAT.parcelles || []).filter((p) => droitsAutres(p).length);
-    if(np.length){ const lib = [...new Set(np.flatMap(droitsAutres))].map((d) => DROITS[d] || d);
-      pieces.push("Titres constitutifs des droits autres que la pleine propriété relevés au fichier des propriétaires pour " + np.length + " parcelle" + (np.length > 1 ? "s" : "") + " (" + lib.join(", ") + ") : acte d’acquisition démembrée, bail emphytéotique ou à construction, mandat de gestion."); } }
   if(nbEcartsSurface) pieces.push("Explication des écarts de surface relevés sur " + nbEcartsSurface + " parcelle" + (nbEcartsSurface > 1 ? "s" : "") + " (vigne arrachée, non plantée, déclaration à rectifier).");
   const louees = ETAT.louees || [];
   const bauxCVI = ETAT.cviRapprochement && ETAT.cviRapprochement.lignes.some((x) => x.m.some((t) => /fermage : bail/.test(t)));
@@ -983,8 +817,6 @@ function piecesAReclamer(){
     if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
     if(nbSans) pieces.push("Autorisations d’urbanisme antérieures à 2013 pour les " + nbSans + " parcelle" + (nbSans > 1 ? "s" : "") + " bâtie" + (nbSans > 1 ? "s" : "") + " sans autorisation relevée (chais, cuvier, logements).");
   }
-  if(ETAT.acces && ETAT.acces.lignes.length){ const L = ETAT.acces.lignes, sans = L.filter((x) => x.sur);
-    pieces.push("Accès : titres ou conventions de servitude de passage, ou description de l’accès effectivement utilisé, pour " + (sans.length ? sans.length + " îlot" + (sans.length > 1 ? "s" : "") + " sans accès apparent à une voie (" + sans.slice(0, 6).map((x) => x.refs[0] + (x.refs.length > 1 ? " et contiguës" : "")).join(" ; ") + (sans.length > 6 ? "…" : "") + ")" : "") + (sans.length && L.length > sans.length ? " et " : "") + (L.length > sans.length ? (L.length - sans.length) + " îlot" + (L.length - sans.length > 1 ? "s" : "") + " à vérifier" : "") + " (onglet Urbanisme) ; servitudes de passage consenties par la société sur ses propres parcelles."); }
   if(ETAT.urba && ETAT.urba.lignes.length) pieces.push("Certificats d’urbanisme d’information pour les " + ETAT.urba.lignes.length + " parcelle" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " relevée" + (ETAT.urba.lignes.length > 1 ? "s" : "") + " à regarder dans l’onglet Urbanisme (zone, servitudes, prescriptions).");
   { const chaine = ETAT.groupe && ETAT.groupe.chaine.length > 1 ? ETAT.groupe.chaine.slice(1).map((m) => m.denomination) : [];
     const R = ETAT.rne ? ETAT.rne.lignes.filter((x) => x.role === "société auditée" || x.role.startsWith("chaîne")) : [];
@@ -999,14 +831,8 @@ function piecesAReclamer(){
     if(R.manquantes) pieces.push("Attestation de délimitation complémentaire de l’INAO pour " + (R.manquantes > 1 ? "les " + R.manquantes + " parcelles détenues en vigne absentes" : "la parcelle détenue en vigne absente") + " de l’attestation n° " + (ETAT.inao.attestation || "?") + " (onglet Encépagement).");
     if(R.partiel) pieces.push("Plan joint à l’attestation de l’INAO pour " + (R.partiel > 1 ? "les " + R.partiel + " parcelles" : "la parcelle") + " partiellement en AOC (tracé de la limite)."); }
   if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.autrePreneur.length) ETAT.bauxRapprochement.autrePreneur.forEach((b) => pieces.push("Justificatif de la transmission à la société du bail consenti à " + (b.preneur || "un autre preneur") + (b.preneur_siren ? " (SIREN " + b.preneur_siren + ")" : "") + (b.date_acte ? " le " + dateFr(b.date_acte) : "") + " : cession, apport ou fusion, avec l’accord ou l’agrément du bailleur."));
-  if(ETAT.bauxRapprochement && ETAT.bauxRapprochement.fusion) pieces.push("Si une fusion, un apport ou toute opération substituant une autre société au preneur est envisagé : agrément préalable et écrit de chaque bailleur (" + ETAT.bauxRapprochement.fusion.n + " bail" + (ETAT.bauxRapprochement.fusion.n > 1 ? "x" : "") + " consenti" + (ETAT.bauxRapprochement.fusion.n > 1 ? "s" : "") + " à une société), la cession du bail rural étant interdite sans cet agrément (art. L. 411-35 du code rural).");
   if((ETAT.baux || []).length) pieces.push("Avenants, congés et renouvellements des baux déposés, et justificatif du paiement des derniers fermages (bouteilles comprises).");
-  /* envoi 31 : aides et engagements */
-  { const A = aidesEngagements();
-    pieces.push("État des aides publiques perçues par la société depuis dix ans (FranceAgriMer : restructuration du vignoble, investissements, arrachage ; PAC : engagements agro-environnementaux et aides à l’agriculture biologique ; Région ; interprofession), avec les décisions d’octroi et la liste des engagements encore en cours.");
-    if(A.arrachees.length || A.nonPlantees) pieces.push("Parcelles arrachées" + (A.arrachees.length ? " (" + A.arrachees.length + " parcelle" + (A.arrachees.length > 1 ? "s" : "") + " détenue" + (A.arrachees.length > 1 ? "s" : "") + " encore en nature de vigne au cadastre : " + A.arrachees.slice(0, 12).join(", ") + (A.arrachees.length > 12 ? "…" : "") + ")" : "") + (A.nonPlantees ? " ; " + A.nonPlantees + " sous-parcelle" + (A.nonPlantees > 1 ? "s" : "") + " non plantée" + (A.nonPlantees > 1 ? "s" : "") + " au relevé du casier" : "") + " : préciser si l’arrachage a été aidé et produire la décision d’octroi et les engagements souscrits (arrachage définitif sans autorisation de replantation" + (A.gironde ? " ; en Gironde, arrachage sanitaire avec maintien en zone naturelle ou en bois pendant vingt ans, opposable à l’acquéreur" : "") + ").");
-    pieces.push("Investissements aidés par FranceAgriMer (chai, cuverie, matériel) : liste, date du paiement final et décision d’octroi ; l’aide n’est acquise que si l’investissement est conservé (trois ans pour une PME, cinq ans sinon, selon l’appel à projets 2026) et tout changement de propriétaire doit être signalé.");
-    pieces.push("Engagements agro-environnementaux ou d’aide à l’agriculture biologique en cours (déclaration PAC) : mesures, parcelles, année de souscription ; leur transfert au repreneur se déclare sous Telepac, à défaut la résiliation peut entraîner des remboursements."); }
+  pieces.push("Aides et engagements attachés aux parcelles (restructuration du vignoble, engagements agro-environnementaux) et leurs obligations de maintien.");
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
@@ -1286,60 +1112,9 @@ async function marques(){
   piecesAReclamer();
 }
 
-/* ---------- envoi 30 (01/12/2026) : ventes enregistrées (DVF), second rang ----------
-   Une commune par appel (/api/dvf), deux à la fois. Historique : mutations portant sur une parcelle détenue. Comparables :
-   « vignes nues » = vente (nature « Vente »), sans local, toutes les parcelles en nature de vigne, au moins 10 ares, prix > 0 ;
-   prix à l'hectare = valeur foncière / surface des parcelles. Une mutation présente dans plusieurs communes interrogées
-   (même identifiant) est réunie avant calcul. Médiane, plus bas et plus haut par commune ; aucune moyenne. */
-function mediane(t){ const a = t.slice().sort((x, y) => x - y), n = a.length; return n ? (n % 2 ? a[(n - 1) / 2] : (a[n / 2 - 1] + a[n / 2]) / 2) : null; }
-async function ventesDvf(){
-  const P = ETAT.parcelles || []; if(!P.length) return;
-  const parCommune = new Map(); P.forEach((p) => { const c = p.ref.slice(0, 5); (parCommune.get(c) || parCommune.set(c, []).get(c)).push(p.ref); });
-  const noms = new Map(P.map((p) => [p.ref.slice(0, 5), p.commune || p.ref.slice(0, 5)]));
-  const file = [...parCommune], reponses = [], echecs = []; let fait = 0;
-  const ouvrier = async () => { while(file.length){ const [c, refs] = file.shift();
-    etat("etat-dvf", "Ventes enregistrées (DVF) : " + fait + " / " + parCommune.size + " commune(s)…");
-    try{ const r = await fetch("/api/dvf", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({commune: c, parcelles: refs})});
-      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); reponses.push(d); if((d.erreurs || []).length) echecs.push(noms.get(c) + " : " + d.erreurs.join(" ; ")); }
-    catch(x){ echecs.push(noms.get(c) + " : " + (x.message || x)); }
-    fait++; } };
-  await Promise.all([ouvrier(), ouvrier()]);
-  /* réunion des mutations par identifiant */
-  const muts = new Map();
-  reponses.forEach((d) => d.mutations.forEach((m) => { const e = muts.get(m.id);
-    if(!e) muts.set(m.id, Object.assign({}, m, {communes: new Set([d.commune]), parcelles: m.parcelles.slice(), locaux: m.locaux.slice(), concerne: m.concerne.slice()}));
-    else { e.communes.add(d.commune); e.parcelles.push(...m.parcelles); e.locaux.push(...m.locaux); e.concerne.push(...m.concerne); } }));
-  const ventes = [], historique = [];
-  muts.forEach((m) => {
-    const m2 = m.parcelles.reduce((s, x) => s + (x.m2 || 0), 0), vigneM2 = m.parcelles.filter((x) => x.vigne).reduce((s, x) => s + (x.m2 || 0), 0);
-    const contenu = [vigneM2 ? ha(vigneM2) + " ha de vigne" : "", m2 - vigneM2 > 0 ? ha(m2 - vigneM2) + " ha d’autres natures" : "", m.locaux.length ? m.locaux.length + " local" + (m.locaux.length > 1 ? "aux" : "") + " (" + [...new Set(m.locaux.map((l) => l.type))].join(", ") + ")" : ""].filter(Boolean).join(", ");
-    if(m.concerne.length) historique.push({date: m.date, nature: m.nature, valeur: m.valeur, nb: new Set(m.parcelles.map((x) => x.ref)).size, refs: [...new Set(m.concerne)].sort(), contenu});
-    const nue = /^vente$/i.test(m.nature) && !m.locaux.length && m.parcelles.length && m.parcelles.every((x) => x.vigne) && m2 >= 1000 && m.valeur > 0;
-    if(nue) ventes.push({date: m.date, communes: [...m.communes], nb: new Set(m.parcelles.map((x) => x.ref)).size, m2, valeur: m.valeur, ha: m.valeur / (m2 / 1e4),
-      obs: [m.concerne.length ? "porte sur des parcelles de la société" : "", m.communes.size > 1 ? "plusieurs communes" : "", m.dispositions > 1 ? m.dispositions + " dispositions" : ""].filter(Boolean).join(" ; ")});
-  });
-  ventes.sort((a, b) => b.date.localeCompare(a.date)); historique.sort((a, b) => b.date.localeCompare(a.date));
-  const communes = new Map();
-  ventes.forEach((v) => { const c = v.communes[0], e = communes.get(c) || {nom: noms.get(c) || c, n: 0, m2: 0, prix: []}; e.n++; e.m2 += v.m2; e.prix.push(v.ha); communes.set(c, e); });
-  const stats = [...communes].map(([c, e]) => ({c, nom: e.nom, n: e.n, m2: e.m2, bas: Math.min(...e.prix), med: mediane(e.prix), haut: Math.max(...e.prix)})).sort((a, b) => b.n - a.n);
-  const annees = new Map(); reponses.forEach((d) => d.annees.forEach((a) => annees.set(a.annee, a.libelle)));
-  ETAT.dvf = {ventes, historique, stats, communes: parCommune.size, repondues: reponses.length, echecs, periode: [...annees.values()].sort()};
-  const eur = (x) => nf.format(Math.round(x));
-  $("chiffres-dvf").innerHTML = chiffre(nf.format(reponses.length) + " / " + nf.format(parCommune.size), "communes interrogées") + chiffre(nf.format(ventes.length), "ventes de vignes nues") + chiffre(nf.format(historique.length), "mutations portant sur des parcelles de la société");
-  $("t-dvf-communes").tBodies[0].innerHTML = stats.map((x) => "<tr><td>" + echap(x.nom) + '</td><td class="n">' + x.n + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + eur(x.bas) + '</td><td class="n">' + eur(x.med) + '</td><td class="n">' + eur(x.haut) + "</td></tr>").join("")
-    || '<tr><td colspan="6" class="aide">Aucune vente de vignes nues dans les communes du portefeuille sur la période.</td></tr>';
-  $("t-dvf-ventes").tBodies[0].innerHTML = ventes.map((v) => "<tr><td>" + dateFr(v.date) + "</td><td>" + echap(v.communes.map((c) => noms.get(c) || c).join(", ")) + '</td><td class="n">' + v.nb + '</td><td class="n">' + ha(v.m2) + '</td><td class="n">' + eur(v.valeur) + '</td><td class="n">' + eur(v.ha) + "</td><td>" + echap(v.obs) + "</td></tr>").join("")
-    || '<tr><td colspan="7" class="aide">Aucune.</td></tr>';
-  $("t-dvf-historique").tBodies[0].innerHTML = historique.map((h) => "<tr><td>" + dateFr(h.date) + "</td><td>" + echap(h.nature) + '</td><td class="n">' + (h.valeur != null ? eur(h.valeur) : "—") + '</td><td class="n">' + h.nb + '</td><td class="ref liste">' + echap(h.refs.join(", ")) + "</td><td>" + echap(h.contenu) + "</td></tr>").join("")
-    || '<tr><td colspan="6" class="aide">Aucune mutation publiée sur les parcelles de la société depuis juillet 2021.</td></tr>';
-  $("aide-dvf").textContent = "Période couverte : " + (ETAT.dvf.periode.join(", ") || "—") + ". Source : demandes de valeurs foncières (DGFiP), jeu « DVF géolocalisées » (Etalab, data.gouv.fr), Licence ouverte 2.0 ; données sans nom, réidentification des personnes interdite par les conditions d’utilisation de la DGFiP. Prix à l’hectare : valeur foncière rapportée à la surface des parcelles de la vente.";
-  etat("etat-dvf", echecs.length ? "Réponse incomplète : " + echecs.join(" ; ") : "", echecs.length > 0);
-}
-
 /* ---------- envoi 12 (30/11/2026) : urbanisme par URBA ----------
    Toutes les parcelles analysées, lots de 40, deux lots à la fois. À regarder : parcelle en vigne hors zone agricole
    (zone dont le code ne commence pas par A), toute parcelle en zone d'urbanisation (U, AU), ZAC, servitude ou prescription. */
-const PROTEGE_VIGNE = /vigne|vignoble|viticole|\bAOC\b|\bAOP\b|appellation|terroir/i;
 async function urbanisme(){
   const refs = [...ETAT.resultats.keys()];
   if(!refs.length) return;
@@ -1353,7 +1128,7 @@ async function urbanisme(){
     }catch(x){ lot.forEach((ref) => releve.set(ref, {statut: "erreur", raison: x.message || String(x)})); echecs += lot.length; }
     fait += lot.length; } };
   await Promise.all([ouvrier(), ouvrier()]);
-  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [], memoire = [], libMemoire = new Set();
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [];
   let docs = new Set(), rnu = 0;
   releve.forEach((x, ref) => {
     const p = parRef.get(ref) || {}, m = [];
@@ -1364,21 +1139,11 @@ async function urbanisme(){
       const z = (x.zones || [])[0];
       (x.zones || []).forEach((z) => { const k = z.libelle || "?"; const e = zones.get(k) || {libelong: z.libelong || "", n: 0, vigne: 0}; e.n++; if(p.vigne) e.vigne++; zones.set(k, e); });
       const code = z ? String(z.libelle || "").toUpperCase().trim() : "";
-      /* envoi 37 (03/12/2026) : parcelle à cheval sur plusieurs zones — « en partie hors zone agricole » dès que l'une est agricole */
-      const zonesLib = [...new Set((x.zones || []).map((y) => String(y.libelle || "").trim()).filter(Boolean))], agricole = (c) => /^A(?!U)/i.test(c);
-      const horsA = zonesLib.filter((c) => !agricole(c));
-      if(p.vigne && horsA.length) m.push("parcelle en vigne " + (horsA.length < zonesLib.length ? "en partie " : "") + "hors zone agricole (" + horsA.join(", ") + ")");
+      if(p.vigne && z && !/^A(?!U)/.test(code)) m.push("parcelle en vigne hors zone agricole (" + code + ")");
       if(z && /^(U|AU|\dAU)/.test(code) && !p.vigne) m.push("zone d’urbanisation (" + code + ")");
       if((x.zac || []).length) m.push("zone d’aménagement concerté");
       if((x.servitudes || []).length) m.push((x.servitudes.length > 1 ? x.servitudes.length + " servitudes" : "servitude") + " d’utilité publique");
-      /* envoi 36 (03/12/2026, essai Lascombes : 74 parcelles sur 75 signalées pour « AOC : MARGAUX ; Terrains en vignes ») :
-         une prescription qui PROTÈGE la vigne ou l'appellation est la situation normale d'un vignoble : affichée pour mémoire,
-         non comptée à regarder. Toute autre prescription (espace boisé classé, élément de paysage…) reste à regarder. */
-      const presc = x.prescriptions || [], autres = presc.filter((t) => !PROTEGE_VIGNE.test(String(t)));
-      if(autres.length) m.push("prescription" + (autres.length > 1 ? "s" : ""));
-      else if(presc.length){ presc.forEach((t) => libMemoire.add(String(t))); if(!m.length && !(x.zac || []).length && !(x.servitudes || []).length && !x.partiel)
-        memoire.push({ref, commune: p.commune || x.commune || "", document: x.rnu ? "règlement national" : (x.documents || []).map((d) => d.type).filter(Boolean).join(", ") || "—",
-          zone: (x.zones || []).map((z) => z.libelle).join(", ") || "—", sp: presc.join(" ; "), m: []}); }
+      if((x.prescriptions || []).length) m.push("prescription" + (x.prescriptions.length > 1 ? "s" : ""));
       if(x.partiel) m.push("relevé partiel");
     }
     if(m.length) lignes.push({ref, commune: p.commune || x.commune || "", document: x.rnu ? "règlement national" : (x.documents || []).map((d) => d.type).filter(Boolean).join(", ") || "—",
@@ -1386,64 +1151,14 @@ async function urbanisme(){
       sp: (x.servitudes || []).map((s) => s.categorie + (s.libelle ? " " + s.libelle : "")).concat(x.prescriptions || []).join(" ; ") || "—", m});
   });
   lignes.sort((a, b) => a.ref.localeCompare(b.ref));
-  memoire.sort((a, b) => a.ref.localeCompare(b.ref));
-  ETAT.urba = {releve, zones, lignes, docs: [...docs], rnu, echecs, memoire, libMemoire: [...libMemoire]};
-  $("chiffres-urbanisme").innerHTML = chiffre(nf.format(releve.size - echecs), "parcelles relevées") + chiffre(nf.format(zones.size), "zones rencontrées") + chiffre(nf.format(lignes.length), "parcelles à regarder")
-    + (memoire.length ? chiffre(nf.format(memoire.length), "parcelles sous prescription de protection du vignoble (pour mémoire)") : "");
+  ETAT.urba = {releve, zones, lignes, docs: [...docs], rnu, echecs};
+  $("chiffres-urbanisme").innerHTML = chiffre(nf.format(releve.size - echecs), "parcelles relevées") + chiffre(nf.format(zones.size), "zones rencontrées") + chiffre(nf.format(lignes.length), "parcelles à regarder");
   $("t-zones").tBodies[0].innerHTML = [...zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => "<tr><td>" + echap(k) + "</td><td>" + echap(e.libelong) + '</td><td class="n">' + e.n + '</td><td class="n">' + e.vigne + "</td></tr>").join("")
     || '<tr><td colspan="4" class="aide">Aucune zone relevée (document non numérisé au Géoportail, ou règlement national d’urbanisme).</td></tr>';
-  $("t-urbanisme").tBodies[0].innerHTML = (lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
-    || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni autre prescription que la protection du vignoble.</td></tr>')
-    + memoire.map((x) => '<tr style="opacity:.75"><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="aide">pour mémoire : prescription de protection du vignoble</td></tr>').join("");
+  $("t-urbanisme").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée.</td></tr>';
   $("n-urbanisme").textContent = lignes.length;
   etat("etat-urbanisme", (docs.size ? "Document" + (docs.size > 1 ? "s" : "") + " : " + [...docs].join(" ; ") + ". " : "") + (rnu ? rnu + " parcelle(s) sous règlement national d’urbanisme. " : "") + (echecs ? echecs + " parcelle(s) sans réponse d’URBA." : ""), echecs > 0);
-  piecesAReclamer();
-}
-
-/* ---------- envoi 32 (02/12/2026) : accès et enclavement (second rang « servitudes et accès ») ----------
-   /api/acces : pour chaque parcelle analysée, longueur de contour bordant l'espace non cadastré, un tiers ou une autre parcelle de
-   la société. Îlots = parcelles de la société contiguës (union). Îlot « sans accès apparent » : bordure non cadastrée < 6 m ;
-   « à vérifier » : îlot comprenant une parcelle détenue non analysée (sans dessin), ou parcelle sans réponse.
-   Règles (code civil, art. 682 à 685-1, relues le 02/12/2026) : le propriétaire d'un fonds enclavé, sans issue ou avec une issue
-   insuffisante sur la voie publique, peut réclamer un passage sur les fonds voisins moyennant indemnité (682) ; enclave née de la
-   division d'un fonds : passage sur les terrains issus de la division (684) ; assiette et mode fixés par trente ans d'usage continu
-   (685) ; extinction quand l'enclave cesse (685-1). */
-const ACCES_MIN_M = 6;
-async function acces(){
-  const avec = [...ETAT.resultats.values()].filter((r) => r.geometrie);
-  if(!avec.length){ etat("etat-acces", "Aucune parcelle dessinée : accès non examiné."); return; }
-  const detenues = (ETAT.parcelles || []).map((p) => p.ref), lots = [];
-  for(let i = 0; i < avec.length; i += 40) lots.push(avec.slice(i, i + 40).map((r) => ({ref: r.ref, geometrie: r.geometrie})));
-  const res = new Map(); let fait = 0, echecs = 0;
-  const ouvrier = async () => { while(lots.length){ const lot = lots.shift();
-    etat("etat-acces", "Accès par le cadastre : " + fait + " / " + avec.length + " parcelles…");
-    try{ const r = await fetch("/api/acces", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot, detenues})});
-      const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); d.resultats.forEach((x) => { res.set(x.ref, x); if(x.erreur) echecs++; }); }
-    catch(x){ lot.forEach((p) => res.set(p.ref, {ref: p.ref, erreur: x.message || String(x)})); echecs += lot.length; }
-    fait += lot.length; } };
-  await Promise.all([ouvrier(), ouvrier()]);
-  /* îlots : union des parcelles contiguës */
-  const pere = new Map(), racine = (k) => { while(pere.get(k) !== k){ pere.set(k, pere.get(pere.get(k))); k = pere.get(k); } return k; };
-  const ajoute = (k) => { if(!pere.has(k)) pere.set(k, k); }, unir = (a, b) => { ajoute(a); ajoute(b); const x = racine(a), y = racine(b); if(x !== y) pere.set(x, y); };
-  res.forEach((x) => { ajoute(x.ref); (x.contigues || []).forEach((c) => unir(x.ref, c)); });
-  const parRef = new Map((ETAT.parcelles || []).map((p) => [p.ref, p])), ilots = new Map();
-  pere.forEach((_, k) => { const r = racine(k), e = ilots.get(r) || {refs: [], libre: 0, tiers: new Set(), nonVues: 0, erreurs: 0, m2: 0}; e.refs.push(k);
-    const x = res.get(k); if(!x) e.nonVues++; else if(x.erreur) e.erreurs++; else { e.libre += x.non_cadastre_m || 0; (x.voisins_tiers || []).forEach((t) => e.tiers.add(t)); }
-    e.m2 += (parRef.get(k) || {}).contenance_m2 || 0; ilots.set(r, e); });
-  const lignes = [];
-  ilots.forEach((e) => { if(e.libre >= ACCES_MIN_M) return;
-    const constat = e.nonVues ? "à vérifier : " + e.nonVues + " parcelle(s) de l’îlot non analysée(s)" : e.erreurs ? "à vérifier : " + e.erreurs + " parcelle(s) sans réponse du cadastre" : "sans accès apparent à une voie : passage vraisemblable sur le fonds d’un voisin";
-    const refs = e.refs.sort(), p0 = parRef.get(refs[0]) || {};
-    lignes.push({refs, commune: p0.commune || "", m2: e.m2, libre: Math.round(e.libre), tiers: [...e.tiers].sort(), constat, sur: !e.nonVues && !e.erreurs}); });
-  lignes.sort((a, b) => (b.sur - a.sur) || b.m2 - a.m2);
-  ETAT.acces = {ilots: ilots.size, lignes, echecs, analysees: res.size};
-  const sans = lignes.filter((x) => x.sur);
-  $("chiffres-acces").innerHTML = chiffre(nf.format(ilots.size), "îlots de parcelles contiguës") + chiffre(nf.format(sans.length), "îlots sans accès apparent à une voie") + chiffre(nf.format(lignes.length - sans.length), "îlots à vérifier");
-  $("t-acces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref liste">' + echap(x.refs.join(", ")) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + x.libre + ' m</td><td class="ref liste">' + echap(x.tiers.slice(0, 8).join(", ") + (x.tiers.length > 8 ? "…" : "")) + '</td><td class="' + (x.sur ? "ecart" : "") + '">' + echap(x.constat) + "</td></tr>").join("")
-    || '<tr><td colspan="6" class="aide">Tous les îlots bordent l’espace non cadastré (voie ou chemin apparent).</td></tr>';
-  $("aide-acces").textContent = "Code civil, art. 682 à 685-1 : le propriétaire d’un fonds sans issue, ou avec une issue insuffisante, sur la voie publique peut réclamer un passage sur les fonds voisins moyennant indemnité ; si l’enclave résulte de la division d’un fonds, le passage se prend sur les terrains issus de la division ; l’assiette et le mode du passage sont fixés par trente ans d’usage continu ; la servitude s’éteint quand l’enclave cesse. Source du plan : cadastre (API Carto, IGN).";
-  const n = $("n-urbanisme"); if(n && /^\d+$/.test(n.textContent)) n.textContent = +n.textContent + sans.length;
-  etat("etat-acces", echecs ? echecs + " parcelle(s) sans réponse du cadastre." : "", echecs > 0);
   piecesAReclamer();
 }
 
@@ -1557,17 +1272,16 @@ async function lirePieces(fichiers){
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
-    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=4");
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=3");
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
       const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => etat("etat-cepages", t), nom: f.name});
       r.fichier = f.name; lus.push(r);
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r; else if(r.type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== r.fichier).concat([r]);
-      else if(r.type === "prix_vins"){ if(r.modificatif && !r.prix.length) ETAT.prixVinsModif = r; else ETAT.prixVins = r; }
     }
     if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
-    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + ((r.prix || []).length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
+    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
 }
@@ -1576,7 +1290,7 @@ $("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files];
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
   const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
-  if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length && !ETAT.prixVins){ etat("etat-cepages", ""); return; }
+  if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length){ etat("etat-cepages", ""); return; }
   const BX = bauxIndex();
   const parts = [];
   if(C){
@@ -1631,18 +1345,9 @@ function afficherCVI(){
     parts.push("Déclaration de récolte, campagne " + (D.campagne || "?") + " : " + D.produits.length + " produit(s).");
   }
   if(ETAT.inao) parts.push(afficherINAO());
-  if(ETAT.prixVins){ const P = ETAT.prixVins, M = ETAT.prixVinsModif;
-    $("prix-vins-titre").textContent = "— arrêté du " + dateFr(P.date_arrete) + ", campagne " + (P.campagne || "?") + (M ? ", modifié le " + dateFr(M.date_arrete) : "") + ((M && M.bouteille_ht) || P.bouteille_ht ? " ; mise en bouteille : " + ((M && M.bouteille_ht) || P.bouteille_ht).toLocaleString("fr-FR") + " € HT" : "");
-    $("n-prix-vins").textContent = "(" + P.prix.length + (P.douteux ? ", dont " + P.douteux + " à vérifier" : "") + ")";
-    const lib = (x) => x.couleur === "blanc" ? "blancs " + (x.sorte === "liquoreux" ? "liquoreux" : "secs") : "rouges et rosés", eu = (v) => v != null ? v.toLocaleString("fr-FR", {minimumFractionDigits: 2}) : "—";
-    $("t-prix-vins").tBodies[0].innerHTML = P.prix.map((x) => "<tr><td>" + lib(x) + "</td><td>" + echap(x.appellation) + '</td><td class="n">' + eu(x.tonneau) + '</td><td class="n">' + eu(x.hl) + '</td><td class="' + (x.douteux ? "ecart" : "") + '">' + (x.douteux ? "à vérifier" + (x.hl_lu != null && x.hl_lu !== x.hl ? " (lu " + eu(x.hl_lu) + ")" : "") : "concordante") + "</td></tr>").join("");
-    $("bloc-prix-vins").hidden = false; }
-  if(ETAT.prixVins) parts.push("Arrêté préfectoral du prix des vins" + (ETAT.prixVins.date_arrete ? " du " + dateFr(ETAT.prixVins.date_arrete) : "") + " lu (campagne " + (ETAT.prixVins.campagne || "?") + ", récolte " + (ETAT.prixVins.recolte || "?") + ") : " + ETAT.prixVins.prix.length + " prix" + (ETAT.prixVins.douteux ? ", dont " + ETAT.prixVins.douteux + " à vérifier" : "") + ".");
-  else if(ETAT.prixVinsModif) parts.push("Arrêté modificatif du prix des vins lu ; déposez aussi l’arrêté principal.");
   if((ETAT.baux || []).length) parts.push(afficherBaux(BX));
   etat("etat-cepages", parts.join(" "));
   piecesAReclamer();
-  afficherAppreciation();
 }
 
 /* ---------- envoi 24 (01/12/2026) : conformité des cépages et des densités aux cahiers des charges de l'INAO ----------
@@ -1802,111 +1507,6 @@ function afficherConformite(){
   return K;
 }
 
-/* ---------- envoi 28 (01/12/2026) : éléments d'appréciation SAFER et contrôle des structures (second rang, arbitrage du 13/11 :
-   faits seulement, aucune conclusion). Règles relevées le 01/12/2026 : loi n° 2026-796 du 18 août 2026 (art. 37, C. rur. L. 143-6
-   réécrit), loi n° 2021-1756 du 23 décembre 2021 (C. rur. L. 333-1 et s.), arrêté du préfet de la région Nouvelle-Aquitaine du
-   22 juillet 2024 (seuil d'agrandissement significatif : 140 ha), SDREA Nouvelle-Aquitaine du 6 septembre 2023 (seuil : 70 ha de
-   SAU pondérée, équivalences des vignes en annexe 2). */
-const NATURE_AGRI = /^(T|TERRES?|P|PA|PP|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?|VI|VIGNES?|VE|VERGERS?)$/i;
-/* ---------- envoi 29 (01/12/2026) : surface pondérée au sens du SDREA Nouvelle-Aquitaine ----------
-   Arrêté du préfet de la région Nouvelle-Aquitaine du 6 septembre 2023 (R75-2023-09-06-00001), relu sur la pièce déposée par JFD :
-   annexe 2 « Coefficients d'équivalence pour les productions » — vignes à raisin de cuve d'AOP : groupe 1 = 3, groupe 2 = 6,
-   groupe 3 = 10, groupe 4 = 16,9 ; autres vignes (IGP, sans IG, eau-de-vie, raisin de table, vignes mères) = 2,2 ;
-   vignes destinées au Cognac = 5,3 ; céréales, oléagineux, protéagineux, fourrages et prairies = 1.
-   Liste « Groupes d'appellation pour le coefficient viticulture AOP » (même annexe), recopiée telle quelle.
-   Art. 4 : zone 1 (11 départements hors Pyrénées-Atlantiques) : seuil de contrôle 70 ha de SAU pondérée ; art. 5 : agrandissement
-   excessif au-delà de 140 ha de SAU pondérée par chef d'exploitation (zone 1). */
-const SDREA_COEF = {1: 3, 2: 6, 3: 10, 4: 16.9, autres: 2.2, cognac: 5.3, terres: 1};
-/* [clé normalisée, groupe, précision de couleur éventuelle] — la clé doit ouvrir l'intitulé (après « AOC », « AOP ») */
-const SDREA_GROUPES = [
-  ["cotes du marmandais", 1, "rouge"], ["1eres cotes de bordeaux", 1], ["premieres cotes de bordeaux", 1], ["bergerac", 1], ["blaye cotes de bordeaux", 1],
-  ["bordeaux superieur", 1], ["bordeaux", 1], ["buzet", 1, "rouge"], ["cadillac cotes de bordeaux", 1], ["cadillac", 1], ["castillon cotes de bordeaux", 1],
-  ["cerons", 1], ["clairet", 1], ["cotes bourg", 1], ["cotes bx saint macaire", 1], ["cotes de bordeaux saint macaire", 1], ["cotes de bergerac", 1, "blanc"],
-  ["cotes de blaye", 1], ["cotes de bordeaux", 1], ["cotes de bourg", 1], ["cotes du brulhois", 1], ["duras", 1, "rouge"], ["entre deux mers haut benauge", 1],
-  ["entre deux mers", 1], ["francs cotes de bordeaux", 1], ["fronsac", 1], ["graves de vayres", 1], ["graves superieur", 1], ["graves superieures", 1], ["montravel", 1, "blanc"],
-  ["ste foy bordeaux", 1], ["sainte foy bordeaux", 1], ["sainte foy cotes de bordeaux", 1], ["bearn", 1], ["jurancon sec", 1], ["madiran", 1], ["pacherenc sec", 1],
-  ["pacherenc du vic bilh sec", 1], ["tursan", 1], ["haut poitou", 1], ["anjou villages", 1], ["anjou", 1], ["cabernet d anjou", 1], ["coteaux de saumur", 1],
-  ["cremant de loire", 1], ["rose d anjou", 1], ["rose de loire", 1], ["saumur", 1],
-  ["barsac", 2], ["canon fronsac", 2], ["cotes de bergerac", 2, "rouge"], ["cotes montravel", 2], ["cotes de montravel", 2], ["graves", 2], ["haut montravel", 2],
-  ["irouleguy", 2], ["jurancon", 2], ["loupiac", 2], ["medoc", 2], ["monbazillac", 2], ["montravel", 2, "rouge"], ["pacherenc", 2], ["pecharmant", 2], ["rosette", 2],
-  ["sainte croix du mont", 2], ["saussignac", 2], ["sauternes", 2], ["haut medoc", 2], ["lussac", 2], ["montagne", 2], ["puisseguin", 2], ["saint georges", 2],
-  ["lalande de pomerol", 3], ["listrac", 3], ["moulis", 3], ["saint emilion", 3],
-  ["margaux", 4], ["pauillac", 4], ["pessac leognan", 4], ["pomerol", 4], ["saint estephe", 4], ["saint julien", 4]];
-/* groupe d'un intitulé d'appellation ou de produit : {g, coef, libelle} — g = 1 à 4, « autres », « cognac », ou null (AOP non classée) */
-function groupeSdrea(texte, couleur){
-  let t = " " + sansAccent(texte).replace(/\b(aoc|aop|ao|vin|vins)\b/g, " ").replace(/\s+/g, " ").trim() + " ";
-  if(/ (igp|vsig|sans ig|vin de france|table|porte greffe|vignes? meres?) /.test(t)) return {g: "autres", coef: SDREA_COEF.autres, libelle: "autres vignes (hors AOP)"};
-  if(/ (cognac|pineau des charentes) /.test(t)) return {g: "cognac", coef: SDREA_COEF.cognac, libelle: "vignes destinées au Cognac"};
-  const c = couleur || (/ blanc /.test(t) ? "blanc" : / rose /.test(t) ? "rose" : / rouge /.test(t) ? "rouge" : null);
-  t = t.trim();
-  const cands = SDREA_GROUPES.filter(([k, g, col]) => (t === k || t.startsWith(k + " ")) && (!col || !c || col === c)).sort((a, b) => b[0].length - a[0].length);
-  if(!cands.length) return {g: null, coef: null, libelle: "AOP absente de la liste du schéma"};
-  const [k, g] = cands[0];
-  return {g, coef: SDREA_COEF[g], libelle: "vignes d’AOP, groupe " + g, cle: k};
-}
-/* surface pondérée de la société, estimée : vignes du relevé du casier (propriété et fermage), à défaut vigne au cadastre des parcelles
-   détenues ; terres et prés détenus au coefficient 1 ; vergers non pondérés (coefficient selon l'espèce, non lu). */
-function surfacePondereeSdrea(){
-  const C = ETAT.cvi, INAO = ETAT.inao ? inaoParParcelle() : new Map(), grp = new Map(), nonClassees = new Map(); let base = null, vigneM2 = 0, ponderee = 0, aConfirmer = 0;
-  const ajoute = (cle, libelle, coef, m2) => { const e = grp.get(cle) || {libelle, coef, m2: 0}; e.m2 += m2; grp.set(cle, e); vigneM2 += m2; ponderee += m2 * coef; };
-  /* appellation la plus précise couvrant la parcelle (même ordre que l'anneau de la Synthèse : le groupe le plus élevé l'emporte à défaut) */
-  const parParcelle = (ref, couleur) => { const a = appellationsDeParcelle(ref, INAO); if(/hors AOC/.test(a.source)) return {g: "autres", coef: SDREA_COEF.autres, libelle: "autres vignes (hors AOP)", source: a.source};
-    const l = a.liste.map((x) => Object.assign(groupeSdrea(x, couleur), {app: x})).filter((x) => x.g != null).sort((x, y) => (+y.g || 0) - (+x.g || 0));
-    return l.length ? Object.assign(l[0], {source: a.source}) : null; };
-  const range = (G, m2, intitule) => { if(G && G.g != null) ajoute(String(G.g), G.libelle, G.coef, m2);
-    else { const k = intitule || "appellation inconnue"; nonClassees.set(k, (nonClassees.get(k) || 0) + m2); aConfirmer += m2; ajoute("1", "vignes d’AOP, groupe 1", SDREA_COEF[1], m2); } };
-  if(C && C.plantees && C.plantees.length){ base = "relevé du casier viticole (vignes plantées, en propriété et en fermage)";
-    C.plantees.forEach((x) => { const coul = couleurCepage(x.cepage); let G = x.produit ? groupeSdrea(x.produit, coul) : null;
-      /* produit illisible ou absent : groupe de la parcelle ; produit reconnu mais absent de la liste (Crémant de Bordeaux…) : gardé tel quel, à confirmer */
-      if(!G || (G.g == null && !cdcDuProduit(x.produit))){ const P = x.idu ? parParcelle(x.idu, coul) : null; if(P) G = P; }
-      range(G, x.surface_m2 || 0, x.produit || null); }); }
-  else { base = "vigne au cadastre des parcelles détenues (relevé du casier non déposé)";
-    (ETAT.parcelles || []).filter((p) => p.vigne).forEach((p) => range(parParcelle(p.ref, null), p.contenance_m2 || 0, "parcelle " + p.ref)); }
-  let terres = 0, vergers = 0;
-  (ETAT.parcelles || []).filter((p) => !p.vigne).forEach((p) => { const n = (p.natures || []).map((x) => String(x).trim());
-    if(n.some((x) => /^(VE|VERGERS?)$/i.test(x))) vergers += p.contenance_m2 || 0; else if(n.some((x) => NATURE_AGRI.test(x))) terres += p.contenance_m2 || 0; });
-  ponderee += terres;
-  const lignes = [...grp].sort((a, b) => (+b[0] || 0) - (+a[0] || 0)).map(([, e]) => ({libelle: e.libelle, coef: e.coef, m2: e.m2, pond: e.m2 * e.coef}));
-  if(terres) lignes.push({libelle: "terres et prés détenus (hors vigne)", coef: 1, m2: terres, pond: terres});
-  return {base, lignes, vigneM2, terres, vergers, ponderee, aConfirmer, nonClassees: [...nonClassees], seuil: 70, excessif: 140};
-}
-function afficherAppreciation(){
-  const P = ETAT.parcelles || []; if(!P.length){ $("bloc-appreciation").hidden = true; ETAT.appreciation = null; return; }
-  const dep = new Map(); let tot = 0, agri = 0, vigne = 0;
-  P.forEach((p) => { const d = p.ref.slice(0, 2), e = dep.get(d) || {n: 0, m2: 0, agri: 0, vigne: 0}, c = p.contenance_m2 || 0, n = (p.natures || []).map((x) => String(x).trim());
-    e.n++; e.m2 += c; tot += c; if(p.vigne || n.some((x) => NATURE_AGRI.test(x))){ e.agri += c; agri += c; } if(p.vigne){ e.vigne += c; vigne += c; } dep.set(d, e); });
-  const R = ETAT.cviRapprochement, siren = String((ETAT.societe || {}).siren || "").replace(/\s/g, ""), auj = new Date();
-  const baux = (ETAT.baux || []).filter((b) => b.preneur_siren && b.preneur_siren === siren), bauxTiers = (ETAT.baux || []).filter((b) => !(b.preneur_siren && b.preneur_siren === siren));
-  const anciennete = (b) => b.effet ? Math.floor((auj - new Date(b.effet)) / 3.156e10) : null;
-  const A = {tot, agri, vigne, dep: [...dep].sort(), cviTot: R ? R.tot : null, cviFermage: R ? R.fermier : null, louees: (ETAT.louees || []).length,
-    baux: baux.map((b) => ({bailleur: b.bailleur, ans: anciennete(b), m2: b.total_lu_m2 || 0})), bauxTiers: bauxTiers.length};
-  const regles = [
-    "Vente des biens : la SAFER dispose d’un droit de préemption sur l’aliénation à titre onéreux de biens à usage ou vocation agricole (C. rur., art. L. 143-1). Il ne peut s’exercer contre le preneur en place (ou son conjoint, partenaire ou descendant subrogé) qui exploite le bien depuis plus de trois ans, est titulaire du droit de préemption du preneur (art. L. 412-5) et exploite régulièrement au regard du contrôle des structures (art. L. 143-6, réécrit par la loi n° 2026-796 du 18 août 2026).",
-    "Cession des titres de la société : la préemption de la SAFER ne vise que la cession de la totalité des parts ou actions d’une société ayant pour objet principal l’exploitation ou la propriété agricole (art. L. 143-1). Toute cession de titres d’une société possédant ou exploitant du foncier agricole doit en outre être déclarée à la SAFER (loi n° 2021-1756 du 23 décembre 2021) ; une autorisation préfectorale est requise si le cessionnaire prend le contrôle de la société et dépasse, toutes surfaces détenues ou exploitées additionnées, le seuil d’agrandissement significatif : 140 ha en Nouvelle-Aquitaine (arrêté du préfet de région du 22 juillet 2024), après application des équivalences du schéma directeur régional.",
-    "Contrôle des structures (autorisation d’exploiter, C. rur., art. L. 331-2) : en Nouvelle-Aquitaine, seuil de 70 ha de surface agricole utile pondérée (schéma directeur régional du 6 septembre 2023, zone 1) ; les vignes sont converties par les coefficients d’équivalence de l’annexe 2 du schéma (vignes d’AOP : groupe 1 × 3, groupe 2 × 6, groupe 3 × 10, groupe 4 × 16,9 ; autres vignes × 2,2 ; terres et prairies × 1) ; au-delà de 140 ha de surface pondérée par chef d’exploitation, l’agrandissement est réputé excessif (art. 5). L’opération s’apprécie au niveau de l’exploitant repreneur, toutes ses surfaces additionnées, inconnu à ce stade : la surface pondérée ci-dessus est celle de la société seule.",
-    "Les seuils cités sont ceux de la Nouvelle-Aquitaine (Gironde comprise) ; pour une autre région, voir l’arrêté du préfet de région et le schéma directeur régional. Seuils, équivalences et conditions de ces régimes évoluent : à vérifier sur les textes en vigueur à la date de l’opération ; la notification à la SAFER, la déclaration des cessions de titres et, le cas échéant, l’autorisation d’exploiter relèvent de la préparation de l’acte."];
-  const S = surfacePondereeSdrea(); A.sdrea = S;
-  ETAT.appreciation = Object.assign(A, {regles});
-  $("chiffres-appreciation").innerHTML = chiffre(ha(tot) + " ha", "surface cadastrale détenue") + chiffre(ha(agri) + " ha", "dont terres, prés, vignes et vergers (natures cadastrales)")
-    + chiffre(ha(vigne) + " ha", "dont vigne au cadastre")
-    + (R ? chiffre(ha(R.tot) + " ha", "plantés au relevé du casier, dont " + ha(R.fermier) + " ha en fermage") : "")
-    + (A.louees ? chiffre(nf.format(A.louees), "parcelles supposées louées à la société (fermier en place : la société)") : "")
-    + (baux.length ? chiffre(nf.format(baux.length), "bail" + (baux.length > 1 ? "x" : "") + " déposé" + (baux.length > 1 ? "s" : "") + " au nom de la société, en place depuis " + baux.map((b) => anciennete(b) != null ? anciennete(b) + " ans" : "?").join(", ")) : "")
-    + (bauxTiers.length ? chiffre(nf.format(bauxTiers.length), "bail" + (bauxTiers.length > 1 ? "x" : "") + " déposé" + (bauxTiers.length > 1 ? "s" : "") + " au nom d’un autre preneur") : "");
-  const vs = (x) => x.toLocaleString("fr-FR", {maximumFractionDigits: 1});
-  $("chiffres-appreciation").innerHTML += chiffre(ha(S.ponderee) + " ha", "surface agricole pondérée estimée de la société (schéma directeur, annexe 2)")
-    + chiffre(S.ponderee >= S.excessif * 1e4 ? "&gt; 140 ha" : S.ponderee >= S.seuil * 1e4 ? "&gt; 70 ha" : "&lt; 70 ha", S.ponderee >= S.excessif * 1e4 ? "au-delà du seuil d’agrandissement excessif du schéma (140 ha)" : S.ponderee >= S.seuil * 1e4 ? "au-delà du seuil de contrôle (70 ha), en deçà de 140 ha" : "en deçà du seuil de contrôle du schéma (70 ha)");
-  $("t-sdrea").tBodies[0].innerHTML = S.lignes.map((l) => "<tr><td>" + echap(l.libelle) + '</td><td class="n">' + vs(l.coef) + '</td><td class="n">' + ha(l.m2) + '</td><td class="n">' + ha(l.pond) + "</td></tr>").join("")
-    + '<tr><td><b>Total</b></td><td></td><td class="n"><b>' + ha(S.vigneM2 + S.terres) + '</b></td><td class="n"><b>' + ha(S.ponderee) + "</b></td></tr>";
-  $("note-sdrea").innerHTML = echap("Base des vignes : " + S.base + ". Groupe tiré de l’intitulé du produit au relevé, à défaut de l’appellation la plus élevée couvrant la parcelle (attestation INAO, sinon délimitation numérisée)."
-    + (S.aConfirmer ? " " + ha(S.aConfirmer) + " ha sans groupe au schéma (" + S.nonClassees.map(([k, m]) => k + " : " + ha(m) + " ha").join(" ; ") + ") : comptés au groupe 1, à confirmer auprès de la DDTM." : "")
-    + (S.vergers ? " Vergers détenus (" + ha(S.vergers) + " ha) non pondérés : coefficient selon l’espèce (8,8 à 9,2 pour les fruits à noyau et à pépins)." : "")
-    + " Terres et prés : contenance cadastrale des parcelles détenues, qu’elles soient exploitées par la société ou louées. Estimation à reprendre sur la déclaration de l’exploitant pour toute demande d’autorisation.");
-  $("t-appreciation-dep").tBodies[0].innerHTML = A.dep.map(([d, e]) => "<tr><td>" + echap(d) + '</td><td class="n">' + nf.format(e.n) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + ha(e.agri) + '</td><td class="n">' + ha(e.vigne) + "</td></tr>").join("");
-  $("regles-appreciation").innerHTML = regles.map((t) => "<li>" + echap(t) + "</li>").join("");
-  $("bloc-appreciation").hidden = false;
-}
-
 /* ---------- envoi 23 (01/12/2026) : baux ruraux déposés ----------
    Rapprochement des parcelles des baux avec le relevé du casier (parcelles en fermage) et les parcelles détenues :
    clé commune INSEE + section + numéro (préfixe d'ancienne commune ignoré : « MARGAUX » au bail de 2008 = Margaux-Cantenac). */
@@ -1932,46 +1532,10 @@ function termeBail(b){
   if(/ann[ée]e/.test(b.renouvellement || "")) return {texte: "terme initial " + dateFr(b.fin) + " ; reconduit d’année en année", alerte: "terme initial dépassé : bail reconduit d’année en année, vérifier l’absence de congé"};
   return {texte: "terme " + dateFr(b.fin) + " dépassé", alerte: "terme dépassé : renouvellement ou congé à vérifier"};
 }
-/* ---------- envoi 25 (01/12/2026) : fermage théorique des baux viticoles (Gironde) ----------
-   Arrêté-cadre du 8 décembre 2021 (statut du fermage en Gironde), art. 7 A : fermage des vignes AOC = quantité de vin
-   (hl/ha, entre minima et maxima par catégorie) × prix annuel de l'hectolitre de l'appellation fixé par arrêté préfectoral
-   (vin de la récolte de l'année, hors taxes) ; les parties choisissent l'AOC de base quand la vigne peut prétendre à plusieurs.
-   Arbitrage JFD du 01/12/2026 : le prix est lu sur l'arrêté déposé (lecture optique). */
-const FERMAGE_GIRONDE_HAUT = ["pauillac", "saint julien", "margaux", "saint estephe", "moulis", "listrac", "pomerol", "lalande de pomerol", "pessac leognan", "saint emilion", "lussac", "puisseguin", "montagne", "saint georges", "haut medoc", "canon fronsac"];
-const FERMAGE_LIQUOREUX = ["sauternes", "barsac", "loupiac", "sainte croix du mont", "cadillac", "cerons"];
-function fourchetteFermage(appellation, hl){
-  const k = sansAccent(appellation || ""), liq = FERMAGE_LIQUOREUX.some((a) => k.startsWith(a)), haut = !liq && FERMAGE_GIRONDE_HAUT.some((a) => k.startsWith(a));
-  const max1 = liq ? 8 : haut ? 14 : 11, min = liq ? 2 : 3, texte = liq ? "2 à 8 hl/ha" : "3 à " + max1 + " hl/ha";
-  if(hl >= min && hl <= max1) return {ok: true, texte: nf.format(hl) + " hl/ha : dans les fourchettes de l’arrêté-cadre du 8 décembre 2021 (" + texte + " selon la catégorie de la vigne" + (hl >= 7 && !liq ? ", soit la 1re catégorie" : "") + ")"};
-  if(hl > max1 && hl <= max1 * 2) return {ok: false, texte: nf.format(hl) + " hl/ha : au-dessus de la 1re catégorie (" + max1 + " hl/ha au plus), admis seulement en catégorie exceptionnelle (crus classés, plafond doublé)"};
-  return {ok: false, texte: nf.format(hl) + " hl/ha : hors des fourchettes de l’arrêté-cadre en vigueur (" + texte + ") ; le bail a pu être conclu sous un arrêté antérieur"};
-}
-function prixDuVin(appellation, couleur){
-  const P = ETAT.prixVins; if(!P || !appellation) return null;
-  const k = sansAccent(appellation).replace(/\b(aoc|aop|rouge|blanc|rose|sec)\b/g, "").replace(/\s+/g, " ").trim();
-  const lignes = P.prix.filter((x) => x.couleur === (couleur || "rouge") && x.hl);
-  return lignes.find((x) => sansAccent(x.appellation) === k) || lignes.find((x) => sansAccent(x.appellation).replace(/s\b/g, "") === k.replace(/s\b/g, "")) || null;
-}
-function fermageTheorique(b, produits){
-  if(!b.fermage_hl_ha) return null;
-  const m2 = b.total_lu_m2 || 0, incomplet = (b.controles || []).some((c) => Math.abs((c.imprime_m2 || 0) - (c.lu_m2 || 0)) > Math.max(5, (c.imprime_m2 || 0) * 0.005));
-  let app = b.fermage_appellation, source = "appellation de référence du bail";
-  if(!app && produits && produits.size){ const l = [...produits].map((p) => cdcDuProduit(p)).filter(Boolean).sort((a, b) => CDC[a].rang - CDC[b].rang); if(l.length){ app = CDC[l[0]].nom; source = "appellation déduite du relevé du casier (le bail ne la précise pas)"; } }
-  const couleur = /blanc/i.test(app || "") ? "blanc" : "rouge", f = fourchetteFermage(app, b.fermage_hl_ha);
-  const r = {hl_ha: b.fermage_hl_ha, appellation: app, source, fourchette: f, m2, m2_douteux: incomplet, montant: null, prix: null, texte: ""};
-  if(!app){ r.texte = "appellation de référence ni précisée au bail ni déductible : fermage théorique non calculé (les parties doivent choisir l’AOC de base, arrêté-cadre art. 7 A)"; return r; }
-  if(!ETAT.prixVins){ r.texte = "déposez l’arrêté préfectoral fixant le prix annuel des vins pour calculer le fermage théorique"; return r; }
-  const p = prixDuVin(app, couleur);
-  if(!p){ r.texte = "prix de l’appellation « " + app + " » non trouvé dans l’arrêté déposé"; return r; }
-  r.prix = p; r.montant = Math.round(m2 / 10000 * b.fermage_hl_ha * p.hl);
-  r.texte = "fermage théorique, récolte " + (ETAT.prixVins.recolte || "?") + " : " + ha(m2) + " ha × " + nf.format(b.fermage_hl_ha) + " hl/ha × " + p.hl.toLocaleString("fr-FR", {minimumFractionDigits: 2}) + " €/hl (" + p.appellation.toLowerCase() + ") = " + nf.format(r.montant) + " € HT"
-    + (p.douteux ? " (prix lu de façon incertaine : à vérifier sur l’arrêté)" : "") + (r.m2_douteux ? " ; surface lue incomplète, à rapprocher du total du bail" : "");
-  return r;
-}
 function afficherBaux(BX){
   const B = ETAT.baux || [], C = ETAT.cvi, siren = String((ETAT.societe || {}).siren || "").replace(/\s/g, "");
   const det = new Map((ETAT.parcelles || []).map((p) => [cleRef(p.ref), p]));
-  const cvi = new Map(); ((C || {}).plantees || []).forEach((x) => { if(!x.idu) return; const k = cleRef(x.idu), e = cvi.get(k) || {m2: 0, fv: new Set(), produits: new Set()}; e.m2 += x.surface_m2; if(x.faire_valoir) e.fv.add(x.faire_valoir); if(x.produit) e.produits.add(x.produit); cvi.set(k, e); });
+  const cvi = new Map(); ((C || {}).plantees || []).forEach((x) => { if(!x.idu) return; const k = cleRef(x.idu), e = cvi.get(k) || {m2: 0, fv: new Set()}; e.m2 += x.surface_m2; if(x.faire_valoir) e.fv.add(x.faire_valoir); cvi.set(k, e); });
   const lignesBaux = B.map((b) => {
     const t = termeBail(b), m = [];
     if(siren && b.preneur_siren && b.preneur_siren !== siren) m.push("preneur : " + (b.preneur || "autre société") + " (SIREN " + b.preneur_siren + "), autre que la société auditée : justifier la transmission du bail" + (b.clauses.some((c) => c.cle === "cession") ? ", la cession étant interdite par le bail" : ""));
@@ -1981,10 +1545,7 @@ function afficherBaux(BX){
     if(b.fermage_devise === "francs") m.push("fermage exprimé en francs (bail antérieur à 2002)");
     if(!b.parcelles.length) m.push("aucune parcelle lue : vérifier la désignation sur la pièce");
     const ferm = [b.fermage_hl_ha ? nf.format(b.fermage_hl_ha) + " hl/ha" + (b.fermage_appellation ? " de " + b.fermage_appellation : "") : "", b.fermage_montant ? nf.format(b.fermage_montant) + " " + (b.fermage_devise === "francs" ? "F" : "€") + " par an" : "", b.fermage_bouteilles ? b.fermage_bouteilles + " bouteilles" : "", b.prix_arrete ? "prix de l’arrêté préfectoral" : ""].filter(Boolean).join(" ; ");
-    const produits = new Set(); b.parcelles.forEach((p) => { const i = inseeDeCommune(p.commune); const c = i && p.section && p.numero ? cvi.get(i + "|" + p.section.padStart(2, "0") + "|" + String(p.numero).padStart(4, "0")) : null; if(c) c.produits.forEach((x) => produits.add(x)); });
-    const theo = fermageTheorique(b, produits);
-    if(theo && !theo.fourchette.ok) m.push("fermage de " + theo.fourchette.texte);
-    return {b, t, m, ferm, theo, n: b.parcelles.length, m2: b.total_lu_m2 || 0};
+    return {b, t, m, ferm, n: b.parcelles.length, m2: b.total_lu_m2 || 0};
   });
   /* parcelle par parcelle */
   const lp = [], couverts = new Set();
@@ -2002,24 +1563,13 @@ function afficherBaux(BX){
   /* parcelles en fermage au casier sans bail déposé */
   const sansBail = []; cvi.forEach((e, k) => { if(e.fv.has("Fermier") && !couverts.has(k) && !det.has(k)) sansBail.push({k, m2: e.m2}); });
   sansBail.forEach((x) => lp.push({ref: x.k.replace(/\|/g, " "), lieu: "", m2: null, bail: "—", cvi: "Fermier (" + nf.format(x.m2) + " m²)", m: ["en fermage au casier, aucun bail déposé"]}));
-  ETAT.bauxRapprochement = {baux: lignesBaux.map((x) => ({fichier: x.b.fichier, bailleur: x.b.bailleur, date: x.b.date_acte, notaire: x.b.notaire, preneur: x.b.preneur, siren: x.b.preneur_siren, n: x.n, m2: x.m2, terme: x.t.texte, fermage: x.ferm, theorique: x.theo ? x.theo.texte : "", theoMontant: x.theo ? x.theo.montant : null, clauses: x.b.clauses.map((c) => c.texte), m: x.m})),
+  ETAT.bauxRapprochement = {baux: lignesBaux.map((x) => ({fichier: x.b.fichier, bailleur: x.b.bailleur, date: x.b.date_acte, notaire: x.b.notaire, preneur: x.b.preneur, siren: x.b.preneur_siren, n: x.n, m2: x.m2, terme: x.t.texte, fermage: x.ferm, clauses: x.b.clauses.map((c) => c.texte), m: x.m})),
     parcelles: lp, sansBail: sansBail.length, sansBailM2: sansBail.reduce((s, x) => s + x.m2, 0), autrePreneur: lignesBaux.filter((x) => x.m.some((t) => /^preneur :/.test(t))).map((x) => x.b)};
-  /* envoi 26 (01/12/2026) : opération sur la société preneuse. Point « toujours prêt » du 13/11 vérifié : Cass. 3e civ., 23 avril 1976,
-     n° 75-10.009 (Bull. III n° 167) — l'interdiction de céder le bail rural (ancien art. 832, aujourd'hui L. 411-35) empêche de
-     transmettre le droit au bail par apport en société comme par fusion ; à l'inverse du bail commercial (C. com., L. 145-16). */
-  const preneursSociete = lignesBaux.filter((x) => x.b.preneur_siren || /\b(SOCI[ÉE]T[ÉE]|SCEA|SCA|SAS|SA|SARL|EARL|GFA|GAEC|GFV|SCI|CH[ÂA]TEAU)\b/i.test(x.b.preneur || ""));
-  ETAT.bauxRapprochement.fusion = preneursSociete.length ? {n: preneursSociete.length, cessibles: preneursSociete.filter((x) => /cessible/i.test(x.b.nature || "")).length,
-    texte: "Opération sur la société preneuse : la fusion de la société titulaire d’un bail rural, comme l’apport de ce bail à une autre société, la substitue comme preneur et s’analyse en une cession du bail, interdite sans l’agrément du bailleur (code rural et de la pêche maritime, art. L. 411-35 ; Cass. 3e civ., 23 avril 1976, n° 75-10.009, publié au Bulletin). À défaut d’agrément, le bailleur peut demander la résiliation du bail (art. L. 411-31, II, 1°). Même analyse probable pour la scission ou la dissolution avec transmission universelle du patrimoine (aucune décision relevée). À la différence du bail commercial, aucun texte n’écarte la clause d’agrément en cas de fusion. Une transformation régulière de la société, sans création d’une personne morale nouvelle, n’est pas une cession."} : null;
-  if(ETAT.bauxRapprochement.fusion){ const F = ETAT.bauxRapprochement.fusion;
-    $("note-fusion").innerHTML = "<b>" + F.n + (F.n > 1 ? " baux consentis" : " bail consenti") + " à une société.</b> " + echap(F.texte) + (F.cessibles ? " " + F.cessibles + " bail" + (F.cessibles > 1 ? "x sont" : " est") + " cessible" + (F.cessibles > 1 ? "s" : "") + " hors du cadre familial (art. L. 418-1 et suivants) : la cession y reste soumise à l’agrément du bailleur ou, à défaut, à l’autorisation du tribunal paritaire." : "");
-    $("note-fusion").hidden = false; } else $("note-fusion").hidden = true;
-  ETAT.bauxRapprochement.prixVins = ETAT.prixVins ? {date: ETAT.prixVins.date_arrete, campagne: ETAT.prixVins.campagne, recolte: ETAT.prixVins.recolte, bouteille: (ETAT.prixVinsModif && ETAT.prixVinsModif.bouteille_ht) || ETAT.prixVins.bouteille_ht, modif: ETAT.prixVinsModif ? ETAT.prixVinsModif.date_arrete : null} : null;
-  const theoTot = lignesBaux.reduce((s, x) => s + (x.theo && x.theo.montant || 0), 0);
   const surf = lignesBaux.reduce((s, x) => s + x.m2, 0), eur = lignesBaux.reduce((s, x) => s + (x.b.fermage_devise === "euros" && x.b.fermage_montant || 0), 0);
   $("chiffres-baux").innerHTML = chiffre(nf.format(B.length), B.length > 1 ? "baux déposés" : "bail déposé") + chiffre(ha(surf) + " ha", "parcelles lues aux baux")
-    + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus aux actes (en euros)") : "") + (theoTot ? chiffre(nf.format(theoTot) + " € HT", "fermages théoriques, récolte " + (ETAT.prixVins.recolte || "?")) : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
+    + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus (en euros)") : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
   $("t-baux").tBodies[0].innerHTML = lignesBaux.map((x) => "<tr><td><b>" + echap(x.b.bailleur || "bailleur non lu") + "</b><br><span class=\"aide\">" + echap((x.b.nature || "bail") + (x.b.date_acte ? " du " + dateFr(x.b.date_acte) : "") + (x.b.notaire ? ", " + x.b.notaire : "")) + "<br>" + echap(x.b.fichier) + "</span></td><td>" + echap(x.b.preneur || "?") + (x.b.preneur_siren ? '<br><span class="aide">SIREN ' + echap(x.b.preneur_siren) + "</span>" : "")
-    + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.theo ? '<br><b>' + echap(x.theo.texte) + "</b>" + (x.theo.fourchette.ok ? '<br><span class="aide">' + echap(x.theo.fourchette.texte) + "</span>" : "") + (x.theo.appellation && x.theo.source !== "appellation de référence du bail" ? '<br><span class="aide">' + echap(x.theo.source) + "</span>" : "") : "") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
+    + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
   $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
   $("bloc-baux").hidden = false;
   return (B.length > 1 ? B.length + " baux ruraux lus" : "1 bail rural lu") + " : " + lp.filter((x) => x.bail !== "—").length + " parcelles." + (!(ETAT.parcelles || []).length ? " Lancez l’analyse de la société pour le rapprochement." : "");
@@ -2110,7 +1660,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=26");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=18");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
