@@ -1364,7 +1364,10 @@ async function urbanisme(){
       const z = (x.zones || [])[0];
       (x.zones || []).forEach((z) => { const k = z.libelle || "?"; const e = zones.get(k) || {libelong: z.libelong || "", n: 0, vigne: 0}; e.n++; if(p.vigne) e.vigne++; zones.set(k, e); });
       const code = z ? String(z.libelle || "").toUpperCase().trim() : "";
-      if(p.vigne && z && !/^A(?!U)/.test(code)) m.push("parcelle en vigne hors zone agricole (" + code + ")");
+      /* envoi 37 (03/12/2026) : parcelle à cheval sur plusieurs zones — « en partie hors zone agricole » dès que l'une est agricole */
+      const zonesLib = [...new Set((x.zones || []).map((y) => String(y.libelle || "").trim()).filter(Boolean))], agricole = (c) => /^A(?!U)/i.test(c);
+      const horsA = zonesLib.filter((c) => !agricole(c));
+      if(p.vigne && horsA.length) m.push("parcelle en vigne " + (horsA.length < zonesLib.length ? "en partie " : "") + "hors zone agricole (" + horsA.join(", ") + ")");
       if(z && /^(U|AU|\dAU)/.test(code) && !p.vigne) m.push("zone d’urbanisation (" + code + ")");
       if((x.zac || []).length) m.push("zone d’aménagement concerté");
       if((x.servitudes || []).length) m.push((x.servitudes.length > 1 ? x.servitudes.length + " servitudes" : "servitude") + " d’utilité publique");
