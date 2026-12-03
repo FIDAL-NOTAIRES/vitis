@@ -1204,6 +1204,8 @@ async function valoriser(){
    Arbitrage JFD du 30/11 (réponse « 2 ») : supposées louées non valorisées au barème des vignes ; barème des terres
    appliqué aux supposées louées ET aux parcelles détenues que le barème des vignes n'évalue pas. Fourchette du
    département entier tant que la table communes → régions agricoles n'est pas chargée. */
+/* 03/12 (envoi 43) : REDPAR rend les natures en libellé (« T - Terre », « J - Jardins+S - Sols ») et non en code : on garde le code de tête de chaque élément */
+const codesNature = (p) => (p.natures || []).flatMap((x) => String(x == null ? "" : x).split("+")).map((x) => { const t = x.trim(), m = t.match(/^([A-Za-z]{1,3})(?=$|\s*[-–—:(])/); return m ? m[1].toUpperCase() : t; }).filter(Boolean);
 const NATURE_TERRE = /^(T|TERRES?)$/i, NATURE_PRE = /^(P|PA|PRES?|PRÉS?|PATURES?|PÂTURES?|PRAIRIES?)$/i;
 async function valoriserTerres(){
   try{ if(!ETAT.baremeTerres){ const r = await fetch("/bareme-terres-2025.json?v=1"); if(!r.ok) throw new Error("barème des terres introuvable (" + r.status + ")"); ETAT.baremeTerres = await r.json(); } }
@@ -1222,13 +1224,13 @@ async function valoriserTerres(){
   const lignes = [], nonCouvertes = new Map();
   ETAT.parcelles.forEach((p) => {
     if(evaluees.has(p.ref)) return;
-    const n = (p.natures || []).map((x) => String(x).trim());
+    const n = codesNature(p);
     let cat = null;
     if(horsInao.has(p.ref)) cat = "hors AOC selon l’attestation INAO (terre nue)";
     else if(p.vigne) cat = "vigne non évaluée au barème des vignes (terre nue)";
     else if(n.some((x) => NATURE_TERRE.test(x))) cat = "terre";
     else if(n.some((x) => NATURE_PRE.test(x))) cat = "pré";
-    if(!cat){ const k = n.join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
+    if(!cat){ const k = (p.natures || []).map((x) => String(x).trim()).join("/") || "nature inconnue"; nonCouvertes.set(k, (nonCouvertes.get(k) || 0) + 1); return; }
     const dep = p.ref.slice(0, 2), f = fourchette("libres", dep, p.ref.slice(0, 5));
     if(!f){ nonCouvertes.set("département sans valeur au tableau 1", (nonCouvertes.get("département sans valeur au tableau 1") || 0) + 1); return; }
     const base = p.contenance_m2 || 0;
@@ -1942,7 +1944,7 @@ function surfacePondereeSdrea(){
   else { base = "vigne au cadastre des parcelles détenues (relevé du casier non déposé)";
     (ETAT.parcelles || []).filter((p) => p.vigne).forEach((p) => range(parParcelle(p.ref, null), p.contenance_m2 || 0, "parcelle " + p.ref)); }
   let terres = 0, vergers = 0;
-  (ETAT.parcelles || []).filter((p) => !p.vigne).forEach((p) => { const n = (p.natures || []).map((x) => String(x).trim());
+  (ETAT.parcelles || []).filter((p) => !p.vigne).forEach((p) => { const n = codesNature(p);
     if(n.some((x) => /^(VE|VERGERS?)$/i.test(x))) vergers += p.contenance_m2 || 0; else if(n.some((x) => NATURE_AGRI.test(x))) terres += p.contenance_m2 || 0; });
   ponderee += terres;
   const lignes = [...grp].sort((a, b) => (+b[0] || 0) - (+a[0] || 0)).map(([, e]) => ({libelle: e.libelle, coef: e.coef, m2: e.m2, pond: e.m2 * e.coef}));
@@ -1952,7 +1954,7 @@ function surfacePondereeSdrea(){
 function afficherAppreciation(){
   const P = ETAT.parcelles || []; if(!P.length){ $("bloc-appreciation").hidden = true; ETAT.appreciation = null; return; }
   const dep = new Map(); let tot = 0, agri = 0, vigne = 0;
-  P.forEach((p) => { const d = p.ref.slice(0, 2), e = dep.get(d) || {n: 0, m2: 0, agri: 0, vigne: 0}, c = p.contenance_m2 || 0, n = (p.natures || []).map((x) => String(x).trim());
+  P.forEach((p) => { const d = p.ref.slice(0, 2), e = dep.get(d) || {n: 0, m2: 0, agri: 0, vigne: 0}, c = p.contenance_m2 || 0, n = codesNature(p);
     e.n++; e.m2 += c; tot += c; if(p.vigne || n.some((x) => NATURE_AGRI.test(x))){ e.agri += c; agri += c; } if(p.vigne){ e.vigne += c; vigne += c; } dep.set(d, e); });
   const R = ETAT.cviRapprochement, siren = String((ETAT.societe || {}).siren || "").replace(/\s/g, ""), auj = new Date();
   const baux = (ETAT.baux || []).filter((b) => b.preneur_siren && b.preneur_siren === siren), bauxTiers = (ETAT.baux || []).filter((b) => !(b.preneur_siren && b.preneur_siren === siren));
