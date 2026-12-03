@@ -117,7 +117,9 @@
   .encours .jauge{grid-column:2;height:10px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}
   .encours .jauge i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#E3B5CF,#fff);transition:width .5s ease}
   .encours .pct{grid-column:3;grid-row:1 / span 3;font:700 40px Georgia,serif;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
-  .encours.fini .jauge,.encours.fini .pct{display:none}
+  .encours .pct{grid-row:1 / span 2;align-self:end;line-height:1}
+  .encours .reste{grid-column:3;grid-row:3;text-align:right;font:600 13px "Segoe UI",system-ui,sans-serif;opacity:.85;white-space:nowrap}
+  .encours.fini .jauge,.encours.fini .pct,.encours.fini .reste{display:none}
   .encours:not(.fini) .vague{fill:#F07A98}
   .encours.fini{font-size:16px;padding:12px 20px}
   .onglet{position:relative}
@@ -218,7 +220,7 @@
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 23)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 23)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
   </div>
 
   <!-- ① Société -->
@@ -660,7 +662,9 @@ function niveauVin(y){ $("vin").setAttribute("transform", "translate(0 " + Numbe
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
 function progDebut(){
   PROG.phases = [{nom: "appellations et surfaces", onglets: ["synthese", "parcelles", "ecarts", "plan"]}].concat(ETAPES_SUITE.map(([nom]) => ({nom, onglets: ONGLETS_ETAPE[nom] || []})));
-  PROG.actif = true; PROG.debut = Date.now(); PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
+  PROG.actif = true; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
+  if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) afficherReste(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
+  PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
   const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini");
   $("encours-cases").innerHTML = PROG.phases.map(() => "<i></i>").join("");
   document.querySelectorAll(".onglet").forEach((o) => { let j = o.querySelector(".jauge-onglet");
@@ -678,7 +682,7 @@ function majJauges(){
   const P = PROG.phases, n = P.length; if(!n) return;
   const frac = (k) => !PROG.actif || k < PROG.i ? 1 : k === PROG.i ? PROG.sub : 0;
   const glob = P.reduce((s, _, k) => s + frac(k), 0) / n, pc = Math.min(100, Math.round(glob * 100));
-  $("encours-pct").textContent = pc + " %"; $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
+  $("encours-pct").textContent = pc + " %"; PROG.glob = glob; afficherReste(); $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
   niveauVin(23 - 21 * glob);
   document.querySelectorAll(".onglet").forEach((o) => { const j = o.querySelector(".jauge-onglet"); if(!j) return;
     const cle = o.dataset.onglet, ks = cle === "pieces" ? P.map((_, k) => k) : P.map((p, k) => p.onglets.includes(cle) ? k : -1).filter((k) => k >= 0);
@@ -686,6 +690,17 @@ function majJauges(){
     const v = ks.reduce((s, k) => s + frac(k), 0) / ks.length; j.hidden = false;
     j.firstElementChild.style.width = (v * 100).toFixed(1) + "%"; j.classList.toggle("pleine", v >= 1);
     o.title = v >= 1 ? "" : "Chargement : " + Math.round(v * 100) + " %"; });
+}
+/* envoi 40 (03/12/2026, JFD) : estimation du temps restant sous le pourcentage — temps écoulé rapporté à l'avancée, lissé,
+   recalculé chaque seconde ; affichée après 10 s et 5 % (avant, « estimation en cours »). Les étapes n'ont pas toutes la même durée : ordre de grandeur. */
+function afficherReste(){
+  const el = $("encours-reste"); if(!el) return;
+  if(!PROG.actif){ el.textContent = ""; return; }
+  const ecoule = (Date.now() - PROG.debut) / 1000, g = PROG.glob || 0;
+  if(ecoule < 10 || g < 0.05){ el.textContent = "estimation en cours…"; return; }
+  const brut = ecoule / g * (1 - g); PROG.reste = PROG.reste == null ? brut : 0.7 * PROG.reste + 0.3 * brut;
+  const r = Math.max(0, PROG.reste), m = Math.floor(r / 60), sec = Math.round((r % 60) / 15) * 15;
+  el.textContent = r < 60 ? "moins d’une minute restante" : "environ " + (sec === 60 ? m + 1 : m) + " min" + (sec && sec < 60 ? " " + sec + " s" : "") + " restante" + ((sec === 60 ? m + 1 : m) > 1 || sec ? "s" : "");
 }
 async function suiteAnalyse(){
   const texte = $("encours-texte"), enErreur = [];
