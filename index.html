@@ -129,6 +129,9 @@
   details.sous-partie > .sous-corps{padding:0 0 6px 18px}
   .tout-deplier{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent-texte);margin:6px 0 0;display:inline-block}
   .tout-deplier:hover{text-decoration:underline}
+  details.sous-partie > summary .pastille{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--bordeaux-clair);color:var(--accent-texte);font-size:12px;font-weight:600;white-space:nowrap}
+  details.sous-partie > summary .pastille.alerte{background:var(--orange);color:#fff}
+  details.sous-partie > summary .pastille.erreur{background:var(--carmin);color:#fff}
   .anneau{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;margin:16px 0 4px;padding:16px;border:1px solid var(--trait);border-radius:12px;background:var(--papier)}
   .anneau svg{flex:none;width:190px;height:190px}.anneau ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;min-width:220px;max-width:460px;flex:1}
   .anneau li{display:flex;align-items:center;gap:8px;font-size:14px}.anneau li i{flex:none;width:12px;height:12px;border-radius:3px}
@@ -503,9 +506,28 @@ function replier(cont){
         if(/^H[1-6]$/.test(f.tagName) && +f.tagName[1] <= rang) break;
         if(rang === 3 && aTitres(f) && f.querySelector(":scope > h3")) break;
         corps.appendChild(f); i++; }
-      replier(corps);
+      replier(corps); suivre(d);
     } else { if(aTitres(e)) replier(e); i++; }
   }
+}
+/* Pastille de l'en-tête replié, tenue à jour au fil du remplissage : nombre de lignes du tableau propre à la sous-partie
+   (s'il n'y en a qu'un) ; orange si une ligne porte une mention à regarder ; rouge si une source a mal répondu. */
+function suivre(d){
+  const s = d.querySelector(":scope > summary"), corps = d.querySelector(":scope > .sous-corps"), p = document.createElement("span");
+  p.className = "pastille"; p.hidden = true; s.appendChild(p);
+  const maj = () => {
+    const tables = [...corps.querySelectorAll("table")].filter((t) => t.closest("details.sous-partie") === d);
+    let n = null;
+    if(tables.length === 1 && tables[0].tBodies[0] && tables[0].tBodies[0].rows.length)
+      n = [...tables[0].tBodies[0].rows].filter((r) => !r.hidden && !(r.cells.length === 1 && r.cells[0].colSpan > 1)).length;
+    const alertes = new Set([...corps.querySelectorAll(".ecart")].filter((x) => !/^[\s—-]*$/.test(x.textContent)).map((x) => x.closest("tr") || x)).size, erreur = !!corps.querySelector(".etat.erreur");
+    p.className = "pastille" + (erreur ? " erreur" : alertes ? " alerte" : "");
+    p.textContent = [n != null ? nf.format(n) + (alertes ? " ligne" + (n > 1 ? "s" : "") : "") : "", alertes ? nf.format(alertes) + " à regarder" : "", erreur ? "réponse incomplète" : ""].filter(Boolean).join(" · ");
+    p.title = [erreur ? "une source a mal répondu" : "", alertes ? alertes + " mention(s) à regarder" : ""].filter(Boolean).join(" ; ");
+    p.hidden = !p.textContent; };
+  let minuterie = null;
+  new MutationObserver(() => { clearTimeout(minuterie); minuterie = setTimeout(maj, 60); })
+    .observe(corps, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden"]});
 }
 document.querySelectorAll("[data-panneau]").forEach((p) => {
   replier(p);
