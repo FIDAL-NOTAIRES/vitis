@@ -1,4 +1,10 @@
-// VITIS — GET /api/entreprises?q=… (repris de MARTEAU le 30/11/2026, à l'identique)
+// VITIS — /api/entreprises : annuaire des entreprises ET dossiers conservés (03/12/2026, envoi 46)
+//   GET  ?q=…            recherche dans l'annuaire (repris de MARTEAU le 30/11/2026)
+//   GET  ?dossier=SIREN  lit le dossier conservé de la société (demande de pièces, destinataires)
+//   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
+// Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
+// et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
+// Base : Neon partagée de la suite (variable DATABASE_URL), table vitis_dossiers, créée au premier appel.
 //
 // L'étape « Vérification SIREN », reprise de REDPAR : avant toute
 // photographie, on identifie la société dans l'annuaire officiel des
@@ -14,9 +20,62 @@
 // politique CORS de l'API, ni de son format s'il change — un seul endroit
 // à corriger.
 
+import { neon } from '@neondatabase/serverless';
+
 const API = 'https://recherche-entreprises.api.gouv.fr/search';
 
+let _sql = null, _table = false;
+function base() {
+  if (!process.env.DATABASE_URL) { const e = new Error('base non branchée : variable DATABASE_URL absente du projet vitis'); e.code = 'SANS_BASE'; throw e; }
+  _sql ??= neon(process.env.DATABASE_URL);
+  return _sql;
+}
+async function table(sql) {
+  if (_table) return;
+  await sql`CREATE TABLE IF NOT EXISTS vitis_dossiers (
+    siren text PRIMARY KEY, denomination text, ouvert_le timestamptz NOT NULL DEFAULT now(),
+    maj_le timestamptz NOT NULL DEFAULT now(), donnees jsonb NOT NULL DEFAULT '{}'::jsonb)`;
+  _table = true;
+}
+async function dossiers(req, res) {
+  try {
+    const sql = base(); await table(sql);
+    if (req.method === 'GET') {
+      const siren = String(req.query.dossier || '').replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees FROM vitis_dossiers WHERE siren = ${siren}`;
+      return res.status(200).json({ dossier: r[0] || null });
+    }
+    let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
+    const siren = String((c && c.siren) || '').replace(/\s/g, '');
+    if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+    const donnees = c.donnees && typeof c.donnees === 'object' ? c.donnees : {};
+    if (JSON.stringify(donnees).length > 500000) return res.status(413).json({ erreur: 'dossier trop volumineux' });
+    const r = await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify(donnees)}::jsonb)
+      ON CONFLICT (siren) DO UPDATE SET denomination = EXCLUDED.denomination, donnees = EXCLUDED.donnees, maj_le = now()
+      RETURNING siren, ouvert_le, maj_le`;
+    return res.status(200).json({ dossier: r[0] });
+  } catch (e) {
+    return res.status(e.code === 'SANS_BASE' ? 503 : 500).json({ erreur: e.code === 'SANS_BASE' ? e.message : 'base indisponible', motif: e.message });
+  }
+}
+// 03/12/2026 (envoi 46, accord de JFD) : l'annuaire public a connu une panne passagère ; une seconde tentative est faite
+// automatiquement après une seconde et demie avant d'annoncer l'échec
+async function interroger(url) {
+  let derniere;
+  for (const attente of [0, 1500]) {
+    if (attente) await new Promise((ok) => setTimeout(ok, attente));
+    try {
+      const r = await fetch(url, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+      if (r.ok) return r.json();
+      derniere = new Error(`annuaire des entreprises — HTTP ${r.status}`);
+    } catch (e) { derniere = e; }
+  }
+  throw derniere;
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'POST' || req.query?.dossier != null) return dossiers(req, res);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
@@ -27,9 +86,7 @@ export default async function handler(req, res) {
     // Personnes morales seulement : le cadastre (MAJIC) ne connaît pas
     // les personnes physiques, inutile de les proposer.
     url.searchParams.set('est_entrepreneur_individuel', 'false');
-    const r = await fetch(url, { headers: { Accept: 'application/json' } });
-    if (!r.ok) throw new Error(`annuaire des entreprises — HTTP ${r.status}`);
-    const d = await r.json();
+    const d = await interroger(url);
 
     const entreprises = (d.results ?? []).map((x) => ({
       siren: x.siren,
