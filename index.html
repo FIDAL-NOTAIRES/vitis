@@ -1056,8 +1056,10 @@ function piecesAReclamer(){
   if(bauxCVI){} else if(louees.length) pieces.push("Baux ruraux et conventions de mise à disposition, notamment pour " + (louees.length > 1 ? "les " + louees.length + " parcelles supposées louées" : "la parcelle supposée louée") + " (vigne déclarée d’un seul tenant avec des parcelles de la société) : " + louees.map((x) => x.ref + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + ".");
   else if(!bauxCVI) pieces.push("Baux ruraux et conventions de mise à disposition portant sur des parcelles exploitées par la société.");
   { const rel = ETAT.batiments ? [...ETAT.batiments.releve.values()] : [];
-    const nbAut = rel.reduce((n, x) => n + (x.autorisations || []).length, 0), nbSans = rel.filter((x) => x.statut === "ok" && x.emprises && x.emprises.bati && !(x.autorisations || []).length).length;
-    if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (onglet Bâtiments), à demander au client et à la mairie.");
+    /* envoi 42 (03/12/2026) : un permis portant sur plusieurs parcelles n'est compté qu'une fois (Lascombes : 4 comptés pour 2 permis) */
+    const auts = [...new Map(rel.flatMap((x) => x.autorisations || []).map((a) => [a.numero || JSON.stringify(a), a])).values()];
+    const nbAut = auts.length, listeAut = auts.slice(0, 6).map((a) => [a.type, a.numero].filter(Boolean).join(" ")).join(", ") + (auts.length > 6 ? "…" : ""), nbSans = rel.filter((x) => x.statut === "ok" && x.emprises && x.emprises.bati && !(x.autorisations || []).length).length;
+    if(nbAut) pieces.push("Déclarations d’achèvement et attestations de non-contestation de la conformité pour les " + nbAut + " autorisation" + (nbAut > 1 ? "s" : "") + " d’urbanisme relevée" + (nbAut > 1 ? "s" : "") + " (" + listeAut + " ; onglet Bâtiments), à demander au client et à la mairie.");
     if(nbSans) pieces.push("Autorisations d’urbanisme antérieures à 2013 pour les " + nbSans + " parcelle" + (nbSans > 1 ? "s" : "") + " bâtie" + (nbSans > 1 ? "s" : "") + " sans autorisation relevée (chais, cuvier, logements).");
   }
   if(ETAT.acces && ETAT.acces.lignes.length){ const L = ETAT.acces.lignes, sans = L.filter((x) => x.sur);
