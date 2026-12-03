@@ -819,7 +819,10 @@ const DROITS = {P: "propriétaire", U: "usufruitier", N: "nu-propriétaire", B: 
   H: "associé d’une société en transparence fiscale", O: "titulaire d’une autorisation d’occupation temporaire", J: "jeune agriculteur",
   Q: "gestionnaire de la taxe sur les bureaux", X: "La Poste propriétaire et occupant", Y: "La Poste occupant non propriétaire", C: "fiduciaire",
   M: "occupant d’un bien de l’État ou du département de Mayotte", Z: "preneur d’un bail réel solidaire ou gestionnaire d’un bien de l’État"};
-const droitsAutres = (p) => (p.droits || []).filter((d) => d !== "P" && d !== "X");
+/* envoi 35 (03/12/2026, essai Lascombes : 277 parcelles sur 277 signalées) : REDPAR rend le droit sous la forme « P - Propriétaire »
+   et non « P » seul ; le code est la lettre de tête, quel que soit le libellé qui la suit. */
+const codeDroit = (d) => { const m = String(d == null ? "" : d).trim().match(/^([A-Za-z])(?=$|[\s\-–—:.(])/); return m ? m[1].toUpperCase() : /^plein[es]? propri|^propri[ée]taire/i.test(String(d).trim()) ? "P" : String(d).trim(); };
+const droitsAutres = (p) => [...new Set((p.droits || []).map(codeDroit))].filter((d) => d && d !== "P" && d !== "X");
 function motifs(r, p){
   const m = [], cad = p.contenance_m2 || 0, autres = droitsAutres(p);
   if(autres.length) m.push("droit de la société autre que la pleine propriété : " + autres.map((d) => DROITS[d] || "code « " + d + " »").join(", "));
