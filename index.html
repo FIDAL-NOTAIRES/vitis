@@ -629,7 +629,7 @@ async function analyser(){
   }
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
-  ETAT.faites.add(3); afficher(); allerA(3);
+  ETAT.faites.add(3); normaliserRpg(); afficher(); allerA(3);
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
@@ -910,7 +910,9 @@ function motifs(r, p){
      pour les autres (bois, sols, bâtiments), seule une vigne déclarée sur une parcelle non classée en vigne est à regarder */
   const vg = r.rpg && r.rpg.vigne_m2;
   if(p.vigne){
-    if(vg === 0) m.push("aucune vigne déclarée au registre");
+    if(r.rpg && r.rpg.indisponible_ref) m.push("registre indisponible pour la campagne " + r.rpg.campagne + (r.rpg.historique ? " (" + histRpg(r.rpg) + ")" : ""));
+    else if(r.rpg && r.rpg.non_declaree) m.push("aucune déclaration au registre en " + r.rpg.campagne + (r.rpg.historique ? " (" + histRpg(r.rpg) + ")" : " ni sur les cinq campagnes précédentes"));
+    else if(vg === 0) m.push("aucune vigne déclarée au registre");
     else if(vg != null && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE)) m.push("vigne déclarée différente du cadastre");
   } else if(vg > Math.max(100, 0.15 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
@@ -920,9 +922,31 @@ function motifs(r, p){
   return m;
 }
 
+/* ---------- envoi 45 (03/12/2026, arbitrage JFD) : UNE seule campagne du registre pour tout le dossier ----------
+   La campagne de référence est la plus récente rencontrée sur les parcelles analysées (la plus récente publiée).
+   Parcelle sans déclaration cette année-là : « non déclarée en N », vigne comptée 0 ; sa dernière déclaration plus ancienne
+   est gardée POUR INFORMATION (historique, demandé par JFD), sans être comptée ni servir au croisement des supposées louées.
+   Parcelle dont la campagne de référence a répondu en erreur : registre indisponible (non compté, non comparé). */
+function normaliserRpg(){
+  let ref = null; ETAT.resultats.forEach((r) => { const k = r.rpg && r.rpg.campagne; if(k && (!ref || k > ref)) ref = k; });
+  ETAT.campagneRpg = ref; if(!ref) return;
+  ETAT.resultats.forEach((r) => { const g = r.rpg; if(!g || g.erreur || g.campagne === ref || g.non_declaree || g.indisponible_ref) return;
+    const hist = g.campagne ? {campagne: g.campagne, vigne_m2: g.vigne_m2, cultures: g.cultures || []} : null;
+    r.rpg = (g.echecs || []).includes(ref)
+      ? {campagne: ref, vigne_m2: null, cultures: [], autres_cultures: [], vignes_declarees: [], indisponible_ref: true, historique: hist}
+      : {campagne: ref, vigne_m2: 0, cultures: [], autres_cultures: [], vignes_declarees: [], non_declaree: true, historique: hist}; });
+}
+const histRpg = (g) => g && g.historique ? "dernière déclaration : campagne " + g.historique.campagne + ", " + (g.historique.vigne_m2 ? nf.format(g.historique.vigne_m2) + " m² de vigne" : "sans vigne") : "";
+function celluleRpg(r){
+  const g = r.rpg || {};
+  if(g.indisponible_ref) return '<span class="grave">registre indisponible</span>' + (g.historique ? '<br><span class="aide">' + echap(histRpg(g)) + "</span>" : "");
+  if(g.non_declaree) return "non déclarée" + (g.historique ? '<br><span class="aide">' + echap(histRpg(g)) + "</span>" : "");
+  return g.vigne_m2 == null ? "—" : nf.format(g.vigne_m2);
+}
+
 function afficher(){
   const lignes = [...ETAT.resultats.values()], parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
-  let campagne = null;
+  let campagne = null, nonDecl = 0, avecHist = 0, indisp = 0;
   const ecart = (a, b, seuil, mini) => a && b && Math.abs(a - b) / Math.max(a, b) > (seuil || ECART_SEUIL) && Math.abs(a - b) >= (mini || MIN_DESSINEE);
   const aocHtml = (r) => r.appellations && r.appellations.liste
     ? (r.appellations.liste.map((a) => '<span class="aoc">' + echap(a.appellation) + " " + Math.round(a.part * 100) + " %</span>").join("") || '<span class="aide">aucune</span>')
@@ -933,12 +957,13 @@ function afficher(){
     if(r.erreur) return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + '</td><td colspan="4" class="grave">' + echap(r.erreur) + "</td></tr>";
     const des = r.surface_calculee_m2 || 0, vg = r.rpg && r.rpg.vigne_m2;
     if(r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
+    if(r.rpg && r.rpg.non_declaree) nonDecl++; if(r.rpg && r.rpg.non_declaree && r.rpg.historique) avecHist++; if(r.rpg && r.rpg.indisponible_ref) indisp++;
     return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + "</td>"
       + '<td class="n' + (ecart(cad, des) ? " ecart" : "") + '">' + nf.format(des) + "</td>"
-      + '<td class="n' + (vg != null && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + (vg == null ? "—" : nf.format(vg)) + "</td>"
+      + '<td class="n' + (vg != null && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + celluleRpg(r) + "</td>"
       + "<td>" + aocHtml(r) + '</td><td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
   }).join("");
-  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + " (publié une fois par an avec environ un an de retard)." : " : non obtenu.") + " En orange : écart avec la surface du cadastre de plus de 5 % et 100 m² pour la parcelle dessinée, de plus de 10 % et 500 m² pour la vigne déclarée. Au survol de la colonne du registre : les autres cultures déclarées.";
+  $("aide-rpg").textContent = "Registre parcellaire graphique" + (campagne ? " : campagne " + campagne + ", la plus récente publiée, retenue pour toutes les parcelles (publié une fois par an avec environ un an de retard)." + (nonDecl ? " " + nonDecl + " parcelle" + (nonDecl > 1 ? "s" : "") + " sans déclaration cette année-là" + (avecHist ? ", dont " + avecHist + " déclarée" + (avecHist > 1 ? "s" : "") + " auparavant : dernière déclaration indiquée pour information, non comptée" : "") + "." : "") + (indisp ? " " + indisp + " parcelle" + (indisp > 1 ? "s" : "") + " sans réponse du registre pour cette campagne." : "") : " : non obtenu.") + " En orange : écart avec la surface du cadastre de plus de 5 % et 100 m² pour la parcelle dessinée, de plus de 10 % et 500 m² pour la vigne déclarée. Au survol de la colonne du registre : les autres cultures déclarées.";
   $("n-parcelles").textContent = lignes.length;
   /* onglet Écarts */
   const aRegarder = lignes.map((r) => ({r, p: parRef.get(r.ref) || {}, m: motifs(r, parRef.get(r.ref) || {})})).filter((x) => x.m.length);
@@ -2205,9 +2230,9 @@ $("b-rapport").addEventListener("click", async () => {
 /* ---------- export du tableau (tableur) ---------- */
 $("b-export").addEventListener("click", () => {
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p]));
-  const l = [["Parcelle", "Commune", "Cadastre (m2)", "Dessinée (m2)", "Vigne au registre (m2)", "Campagne du registre", "Appellations (part)", "Hors appellation (m2)", "À regarder"]];
+  const l = [["Parcelle", "Commune", "Cadastre (m2)", "Dessinée (m2)", "Vigne au registre (m2)", "Campagne du registre", "Déclaration antérieure (pour information)", "Appellations (part)", "Hors appellation (m2)", "À regarder"]];
   ETAT.resultats.forEach((r) => { const p = parRef.get(r.ref) || {};
-    l.push([r.ref, p.commune || "", p.contenance_m2 || "", r.surface_calculee_m2 || "", r.rpg && r.rpg.vigne_m2 != null ? r.rpg.vigne_m2 : "", r.rpg && r.rpg.campagne || "",
+    l.push([r.ref, p.commune || "", p.contenance_m2 || "", r.surface_calculee_m2 || "", r.rpg && r.rpg.vigne_m2 != null ? r.rpg.vigne_m2 : "", r.rpg && r.rpg.campagne || "", r.rpg && r.rpg.non_declaree ? (histRpg(r.rpg) || "non déclarée") : r.rpg && r.rpg.indisponible_ref ? "registre indisponible" + (r.rpg.historique ? " ; " + histRpg(r.rpg) : "") : "",
       ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(" ; ") || r.erreur || "", r.appellations && r.appellations.hors_appellation_m2 != null ? Math.round(r.appellations.hors_appellation_m2) : "", motifs(r, p).join(" ; ")]); });
   const csv = "\ufeff" + l.map((x) => x.map((v) => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\r\n");
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
