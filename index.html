@@ -117,6 +117,18 @@
   th{font-weight:600;color:var(--gris);font-size:12.5px}
   td.n,th.n{text-align:right;white-space:nowrap}
   .ref{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;white-space:nowrap}
+  /* envoi 34 (03/12/2026) : listes de parcelles à la ligne ; sous-parties repliables, repliées par défaut */
+  .ref.liste{white-space:normal;min-width:200px}
+  details.sous-partie{border-top:1px solid var(--trait);margin-top:10px}
+  details.sous-partie > summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;gap:8px;padding:8px 2px}
+  details.sous-partie > summary::-webkit-details-marker{display:none}
+  details.sous-partie > summary::before{content:"▸";flex:none;color:var(--accent-texte);transition:transform .15s}
+  details.sous-partie[open] > summary::before{transform:rotate(90deg)}
+  details.sous-partie > summary > h3,details.sous-partie > summary > h4{margin:0 !important}
+  details.sous-partie > summary:hover > h3,details.sous-partie > summary:hover > h4{text-decoration:underline}
+  details.sous-partie > .sous-corps{padding:0 0 6px 18px}
+  .tout-deplier{all:unset;cursor:pointer;font-size:12.5px;font-weight:600;color:var(--accent-texte);margin:6px 0 0;display:inline-block}
+  .tout-deplier:hover{text-decoration:underline}
   .anneau{display:flex;flex-wrap:wrap;gap:18px 28px;align-items:center;margin:16px 0 4px;padding:16px;border:1px solid var(--trait);border-radius:12px;background:var(--papier)}
   .anneau svg{flex:none;width:190px;height:190px}.anneau ul{list-style:none;margin:0;padding:0;display:grid;gap:5px;min-width:220px;max-width:460px;flex:1}
   .anneau li{display:flex;align-items:center;gap:8px;font-size:14px}.anneau li i{flex:none;width:12px;height:12px;border-radius:3px}
@@ -472,6 +484,37 @@ function onglet(nom){
   if(nom === "plan") ouvrirPlan();
 }
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
+
+/* ---------- envoi 34 (03/12/2026) : sous-parties repliables, repliées par défaut ----------
+   Chaque titre de sous-partie (h3, h4) d'un onglet devient l'en-tête d'un bloc repliable qui reprend tout ce qui le suit,
+   jusqu'au titre suivant de même rang ou au bloc suivant qui porte ses propres titres. Ce qui précède le premier titre
+   (explication et chiffres de l'onglet) reste visible. Les identifiants ne changent pas : le remplissage n'est pas touché.
+   Un lien « Tout déplier / Tout replier » en tête de chaque onglet qui a des sous-parties. */
+function replier(cont){
+  const enfants = [...cont.children], aTitres = (x) => x.tagName === "DIV" && !!x.querySelector(":scope > h3, :scope > h4");
+  let i = 0;
+  while(i < enfants.length){
+    const e = enfants[i];
+    if(/^H[34]$/.test(e.tagName)){
+      const rang = +e.tagName[1], d = document.createElement("details"), s = document.createElement("summary"), corps = document.createElement("div");
+      d.className = "sous-partie"; corps.className = "sous-corps";
+      cont.insertBefore(d, e); s.appendChild(e); d.append(s, corps); i++;
+      while(i < enfants.length){ const f = enfants[i];
+        if(/^H[1-6]$/.test(f.tagName) && +f.tagName[1] <= rang) break;
+        if(rang === 3 && aTitres(f) && f.querySelector(":scope > h3")) break;
+        corps.appendChild(f); i++; }
+      replier(corps);
+    } else { if(aTitres(e)) replier(e); i++; }
+  }
+}
+document.querySelectorAll("[data-panneau]").forEach((p) => {
+  replier(p);
+  if(!p.querySelector("details.sous-partie")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = "tout-deplier"; b.textContent = "Tout déplier";
+  b.addEventListener("click", () => { const ouvrir = b.textContent === "Tout déplier";
+    p.querySelectorAll("details.sous-partie").forEach((d) => { d.open = ouvrir; }); b.textContent = ouvrir ? "Tout replier" : "Tout déplier"; });
+  p.prepend(b);
+});
 
 /* ---------- ① la société (comme MARTEAU : chercher, puis choisir) ---------- */
 $("f-recherche").addEventListener("submit", async (e) => {
@@ -1262,7 +1305,7 @@ async function ventesDvf(){
     || '<tr><td colspan="6" class="aide">Aucune vente de vignes nues dans les communes du portefeuille sur la période.</td></tr>';
   $("t-dvf-ventes").tBodies[0].innerHTML = ventes.map((v) => "<tr><td>" + dateFr(v.date) + "</td><td>" + echap(v.communes.map((c) => noms.get(c) || c).join(", ")) + '</td><td class="n">' + v.nb + '</td><td class="n">' + ha(v.m2) + '</td><td class="n">' + eur(v.valeur) + '</td><td class="n">' + eur(v.ha) + "</td><td>" + echap(v.obs) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune.</td></tr>';
-  $("t-dvf-historique").tBodies[0].innerHTML = historique.map((h) => "<tr><td>" + dateFr(h.date) + "</td><td>" + echap(h.nature) + '</td><td class="n">' + (h.valeur != null ? eur(h.valeur) : "—") + '</td><td class="n">' + h.nb + '</td><td class="ref">' + echap(h.refs.join(", ")) + "</td><td>" + echap(h.contenu) + "</td></tr>").join("")
+  $("t-dvf-historique").tBodies[0].innerHTML = historique.map((h) => "<tr><td>" + dateFr(h.date) + "</td><td>" + echap(h.nature) + '</td><td class="n">' + (h.valeur != null ? eur(h.valeur) : "—") + '</td><td class="n">' + h.nb + '</td><td class="ref liste">' + echap(h.refs.join(", ")) + "</td><td>" + echap(h.contenu) + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Aucune mutation publiée sur les parcelles de la société depuis juillet 2021.</td></tr>';
   $("aide-dvf").textContent = "Période couverte : " + (ETAT.dvf.periode.join(", ") || "—") + ". Source : demandes de valeurs foncières (DGFiP), jeu « DVF géolocalisées » (Etalab, data.gouv.fr), Licence ouverte 2.0 ; données sans nom, réidentification des personnes interdite par les conditions d’utilisation de la DGFiP. Prix à l’hectare : valeur foncière rapportée à la surface des parcelles de la vente.";
   etat("etat-dvf", echecs.length ? "Réponse incomplète : " + echecs.join(" ; ") : "", echecs.length > 0);
@@ -1357,7 +1400,7 @@ async function acces(){
   ETAT.acces = {ilots: ilots.size, lignes, echecs, analysees: res.size};
   const sans = lignes.filter((x) => x.sur);
   $("chiffres-acces").innerHTML = chiffre(nf.format(ilots.size), "îlots de parcelles contiguës") + chiffre(nf.format(sans.length), "îlots sans accès apparent à une voie") + chiffre(nf.format(lignes.length - sans.length), "îlots à vérifier");
-  $("t-acces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.refs.join(", ")) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + x.libre + ' m</td><td class="ref">' + echap(x.tiers.slice(0, 8).join(", ") + (x.tiers.length > 8 ? "…" : "")) + '</td><td class="' + (x.sur ? "ecart" : "") + '">' + echap(x.constat) + "</td></tr>").join("")
+  $("t-acces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref liste">' + echap(x.refs.join(", ")) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + ha(x.m2) + '</td><td class="n">' + x.libre + ' m</td><td class="ref liste">' + echap(x.tiers.slice(0, 8).join(", ") + (x.tiers.length > 8 ? "…" : "")) + '</td><td class="' + (x.sur ? "ecart" : "") + '">' + echap(x.constat) + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Tous les îlots bordent l’espace non cadastré (voie ou chemin apparent).</td></tr>';
   $("aide-acces").textContent = "Code civil, art. 682 à 685-1 : le propriétaire d’un fonds sans issue, ou avec une issue insuffisante, sur la voie publique peut réclamer un passage sur les fonds voisins moyennant indemnité ; si l’enclave résulte de la division d’un fonds, le passage se prend sur les terrains issus de la division ; l’assiette et le mode du passage sont fixés par trente ans d’usage continu ; la servitude s’éteint quand l’enclave cesse. Source du plan : cadastre (API Carto, IGN).";
   const n = $("n-urbanisme"); if(n && /^\d+$/.test(n.textContent)) n.textContent = +n.textContent + sans.length;
