@@ -278,13 +278,14 @@
     /* 7. urbanisme (envoi 12) */
     const U = ETAT.urba;
     corps.push(titre("7. Urbanisme"));
-    corps.push(p("Relevé par URBA sur le Géoportail de l’urbanisme : document opposable, zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions. Pour un vignoble, la zone attendue est agricole ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder. Le certificat d’urbanisme fait foi."));
+    corps.push(p("Relevé par URBA sur le Géoportail de l’urbanisme : document opposable, zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions. Pour un vignoble, la zone attendue est agricole ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder, sauf la prescription qui protège le vignoble ou l’appellation (terrains en vigne, AOC), donnée pour mémoire. Le certificat d’urbanisme fait foi."));
     if (U) {
       if (U.docs.length) corps.push(p("Document(s) d’urbanisme : " + U.docs.join(" ; ") + (U.rnu ? " ; " + U.rnu + " parcelle(s) sous règlement national d’urbanisme" : "") + "."));
       if (U.zones.size) corps.push(tableau(["Zone", "Libellé", "Parcelles", "Dont en vigne"], [...U.zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => [k, e.libelong, nf.format(e.n), nf.format(e.vigne)]), [2, 3], [15, 55, 15, 15]));
       if (U.lignes.length) { corps.push(sous("Parcelles à regarder"));
         corps.push(tableau(["Parcelle", "Commune", "Zone", "Servitudes et prescriptions", "À regarder"], U.lignes.map((x) => [x.ref, x.commune, x.zone, x.sp, x.m.join(" ; ")]), [], [16, 14, 10, 30, 30])); }
-      else corps.push(p("Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée."));
+      else corps.push(p("Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni autre prescription que la protection du vignoble."));
+      if ((U.memoire || []).length) corps.push(p("Pour mémoire : " + nf.format(U.memoire.length) + " parcelle(s) sous prescription du document d’urbanisme protégeant le vignoble ou l’appellation (" + U.libMemoire.slice(0, 6).join(" ; ") + (U.libMemoire.length > 6 ? "…" : "") + "), situation normale d’un vignoble, non comptée à regarder."));
     } else corps.push(p("Relevé non effectué.", { italics: true, color: GRIS }));
     /* envoi 32 : accès et enclavement */
     const AC = ETAT.acces;
