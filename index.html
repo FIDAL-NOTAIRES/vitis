@@ -361,7 +361,7 @@
     </div>
 
     <div data-panneau="batiments" hidden>
-      <div class="explication">Bâtiments et autorisations d’urbanisme, relevés par TRAVAUX sur les parcelles détenues en nature de sol (bâti) : autorisations de la base Sitadel depuis 2013 (permis de construire, d’aménager, de démolir, déclarations), emprise bâtie selon le plan cadastral et selon la BD TOPO de l’IGN. Mêmes règles que MARTEAU : un permis relevé appelle la déclaration d’achèvement et l’attestation de conformité ; un bâti sans autorisation relevée appelle les autorisations antérieures ; un écart d’emprise de plus de 5 % est à regarder. La date d’apparition dans la base de l’IGN n’est pas une date de construction.</div>
+      <div class="explication">Bâtiments et autorisations d’urbanisme, relevés par TRAVAUX sur les parcelles détenues en nature de sol (bâti) : autorisations de la base Sitadel depuis 2013 (permis de construire, d’aménager, de démolir, déclarations), emprise bâtie selon le plan cadastral et selon la BD TOPO de l’IGN. Mêmes règles que MARTEAU : un permis relevé appelle la déclaration d’achèvement et l’attestation de conformité ; un bâti sans autorisation relevée appelle les autorisations antérieures ; un bâti relevé par l’IGN dépassant de plus de 5 % l’emprise du plan cadastral est à regarder (construction ou extension que le cadastre ne porte pas) ; une emprise IGN inférieure au cadastre n’est pas signalée. La date d’apparition dans la base de l’IGN n’est pas une date de construction.</div>
       <div class="etat" id="etat-batiments" aria-live="polite"></div>
       <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-batiments-tout" hidden>Relever aussi les autres parcelles</button></div>
       <div class="defile"><table id="t-batiments"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Bâti au cadastre (m²)</th><th class="n">Bâti IGN (m²)</th><th>Autorisations depuis 2013</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
@@ -654,6 +654,10 @@ const ETAPES_SUITE = [
 ];
 /* envoi 38 (03/12/2026, JFD) : bandeau agrandi avec pourcentage et jauge d'ensemble, et une jauge sous chaque onglet.
    Phase 0 = appellations et surfaces, puis les étapes ci-dessus ; dans une étape, l'avancée « fait / total » de sa ligne d'état. */
+/* envoi 41 (03/12/2026) : poids de chaque étape dans le pourcentage et le temps restant = durée relevée sur Lascombes (277 parcelles,
+   136 s : appellations 20 s, protections 88 s, urbanisme 16 s, le reste quelques secondes). Étape inconnue : poids 2. */
+const POIDS_ETAPE = {"appellations et surfaces": 20, "protections réglementaires": 88, "supposées louées": 3, "valorisation des vignes": 1, "valorisation des terres": 1,
+  "ventes enregistrées (DVF)": 4, "groupe et société mère": 2, "actes et comptes au RNE": 2, "marques, dessins et modèles": 2, "urbanisme": 16, "accès et enclavement": 4, "bâtiments et autorisations": 4};
 const ONGLETS_ETAPE = {"protections réglementaires": ["protections"], "supposées louées": ["louees"], "valorisation des vignes": ["valeur"],
   "valorisation des terres": ["valeur"], "ventes enregistrées (DVF)": ["valeur"], "groupe et société mère": ["groupe"], "actes et comptes au RNE": ["groupe"],
   "marques, dessins et modèles": ["groupe"], "urbanisme": ["urbanisme"], "accès et enclavement": ["urbanisme"], "bâtiments et autorisations": ["batiments"]};
@@ -681,7 +685,8 @@ function progEtape(i){
 function majJauges(){
   const P = PROG.phases, n = P.length; if(!n) return;
   const frac = (k) => !PROG.actif || k < PROG.i ? 1 : k === PROG.i ? PROG.sub : 0;
-  const glob = P.reduce((s, _, k) => s + frac(k), 0) / n, pc = Math.min(100, Math.round(glob * 100));
+  const poids = (k) => POIDS_ETAPE[P[k].nom] || 2, total = P.reduce((s, _, k) => s + poids(k), 0);
+  const glob = P.reduce((s, _, k) => s + poids(k) * frac(k), 0) / total, pc = Math.min(100, Math.round(glob * 100));
   $("encours-pct").textContent = pc + " %"; PROG.glob = glob; afficherReste(); $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
   niveauVin(23 - 21 * glob);
   document.querySelectorAll(".onglet").forEach((o) => { const j = o.querySelector(".jauge-onglet"); if(!j) return;
@@ -1551,7 +1556,7 @@ function constatsBatiment(x){
   if(x.statut === "erreur") m.push("relevé impossible : " + (x.raison || "erreur"));
   if(a.length) m.push("achèvement et conformité à réclamer pour " + a.length + " autorisation" + (a.length > 1 ? "s" : ""));
   if(e.bati && !a.length && x.statut === "ok") m.push("bâti sans autorisation relevée depuis 2013 : autorisations antérieures à réclamer");
-  if(e.ecart_significatif) m.push("écart d’emprise entre cadastre et IGN au-delà de 5 %");
+  if(e.ecart_significatif) m.push("bâti IGN supérieur de plus de 5 % à l’emprise cadastrale" + (e.ecart != null ? " (+" + Math.round(e.ecart * 100) + " %)" : "") + " : construction ou extension non portée au cadastre ?");
   if(x.sitadel_partiel && x.sitadel_partiel.length) m.push("Sitadel incomplet (" + x.sitadel_partiel.join(", ") + ")");
   if(e.erreur) m.push(e.erreur);
   return m;
@@ -2182,7 +2187,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=26");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=27");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
