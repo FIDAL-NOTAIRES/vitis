@@ -323,7 +323,7 @@
     </div>
 
     <div data-panneau="urbanisme" hidden>
-      <div class="explication">Urbanisme des parcelles analysées, relevé par URBA sur le Géoportail de l’urbanisme : document opposable (plan local d’urbanisme, carte communale ou règlement national), zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions (espaces boisés classés, éléments de paysage protégés…). Pour un vignoble, la zone attendue est agricole (A) ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder. Faits relevés, sans conclusion : le certificat d’urbanisme fait foi.</div>
+      <div class="explication">Urbanisme des parcelles analysées, relevé par URBA sur le Géoportail de l’urbanisme : document opposable (plan local d’urbanisme, carte communale ou règlement national), zone, zones d’aménagement concerté, servitudes d’utilité publique et prescriptions (espaces boisés classés, éléments de paysage protégés…). Pour un vignoble, la zone attendue est agricole (A) ; une zone constructible ou naturelle, une servitude ou une prescription sur une parcelle en vigne est à regarder, sauf la prescription qui protège le vignoble ou l’appellation (terrains en vigne, AOC), situation normale d’un vignoble, donnée pour mémoire. Faits relevés, sans conclusion : le certificat d’urbanisme fait foi.</div>
       <div class="etat" id="etat-urbanisme" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-urbanisme" style="margin:10px 0"></div>
       <h3>Zones rencontrées</h3>
@@ -1339,6 +1339,7 @@ async function ventesDvf(){
 /* ---------- envoi 12 (30/11/2026) : urbanisme par URBA ----------
    Toutes les parcelles analysées, lots de 40, deux lots à la fois. À regarder : parcelle en vigne hors zone agricole
    (zone dont le code ne commence pas par A), toute parcelle en zone d'urbanisation (U, AU), ZAC, servitude ou prescription. */
+const PROTEGE_VIGNE = /vigne|vignoble|viticole|\bAOC\b|\bAOP\b|appellation|terroir/i;
 async function urbanisme(){
   const refs = [...ETAT.resultats.keys()];
   if(!refs.length) return;
@@ -1352,7 +1353,7 @@ async function urbanisme(){
     }catch(x){ lot.forEach((ref) => releve.set(ref, {statut: "erreur", raison: x.message || String(x)})); echecs += lot.length; }
     fait += lot.length; } };
   await Promise.all([ouvrier(), ouvrier()]);
-  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [];
+  const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [], memoire = [], libMemoire = new Set();
   let docs = new Set(), rnu = 0;
   releve.forEach((x, ref) => {
     const p = parRef.get(ref) || {}, m = [];
@@ -1367,7 +1368,14 @@ async function urbanisme(){
       if(z && /^(U|AU|\dAU)/.test(code) && !p.vigne) m.push("zone d’urbanisation (" + code + ")");
       if((x.zac || []).length) m.push("zone d’aménagement concerté");
       if((x.servitudes || []).length) m.push((x.servitudes.length > 1 ? x.servitudes.length + " servitudes" : "servitude") + " d’utilité publique");
-      if((x.prescriptions || []).length) m.push("prescription" + (x.prescriptions.length > 1 ? "s" : ""));
+      /* envoi 36 (03/12/2026, essai Lascombes : 74 parcelles sur 75 signalées pour « AOC : MARGAUX ; Terrains en vignes ») :
+         une prescription qui PROTÈGE la vigne ou l'appellation est la situation normale d'un vignoble : affichée pour mémoire,
+         non comptée à regarder. Toute autre prescription (espace boisé classé, élément de paysage…) reste à regarder. */
+      const presc = x.prescriptions || [], autres = presc.filter((t) => !PROTEGE_VIGNE.test(String(t)));
+      if(autres.length) m.push("prescription" + (autres.length > 1 ? "s" : ""));
+      else if(presc.length){ presc.forEach((t) => libMemoire.add(String(t))); if(!m.length && !(x.zac || []).length && !(x.servitudes || []).length && !x.partiel)
+        memoire.push({ref, commune: p.commune || x.commune || "", document: x.rnu ? "règlement national" : (x.documents || []).map((d) => d.type).filter(Boolean).join(", ") || "—",
+          zone: (x.zones || []).map((z) => z.libelle).join(", ") || "—", sp: presc.join(" ; "), m: []}); }
       if(x.partiel) m.push("relevé partiel");
     }
     if(m.length) lignes.push({ref, commune: p.commune || x.commune || "", document: x.rnu ? "règlement national" : (x.documents || []).map((d) => d.type).filter(Boolean).join(", ") || "—",
@@ -1375,12 +1383,15 @@ async function urbanisme(){
       sp: (x.servitudes || []).map((s) => s.categorie + (s.libelle ? " " + s.libelle : "")).concat(x.prescriptions || []).join(" ; ") || "—", m});
   });
   lignes.sort((a, b) => a.ref.localeCompare(b.ref));
-  ETAT.urba = {releve, zones, lignes, docs: [...docs], rnu, echecs};
-  $("chiffres-urbanisme").innerHTML = chiffre(nf.format(releve.size - echecs), "parcelles relevées") + chiffre(nf.format(zones.size), "zones rencontrées") + chiffre(nf.format(lignes.length), "parcelles à regarder");
+  memoire.sort((a, b) => a.ref.localeCompare(b.ref));
+  ETAT.urba = {releve, zones, lignes, docs: [...docs], rnu, echecs, memoire, libMemoire: [...libMemoire]};
+  $("chiffres-urbanisme").innerHTML = chiffre(nf.format(releve.size - echecs), "parcelles relevées") + chiffre(nf.format(zones.size), "zones rencontrées") + chiffre(nf.format(lignes.length), "parcelles à regarder")
+    + (memoire.length ? chiffre(nf.format(memoire.length), "parcelles sous prescription de protection du vignoble (pour mémoire)") : "");
   $("t-zones").tBodies[0].innerHTML = [...zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => "<tr><td>" + echap(k) + "</td><td>" + echap(e.libelong) + '</td><td class="n">' + e.n + '</td><td class="n">' + e.vigne + "</td></tr>").join("")
     || '<tr><td colspan="4" class="aide">Aucune zone relevée (document non numérisé au Géoportail, ou règlement national d’urbanisme).</td></tr>';
-  $("t-urbanisme").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
-    || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni prescription relevée.</td></tr>';
+  $("t-urbanisme").tBodies[0].innerHTML = (lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni autre prescription que la protection du vignoble.</td></tr>')
+    + memoire.map((x) => '<tr style="opacity:.75"><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="aide">pour mémoire : prescription de protection du vignoble</td></tr>').join("");
   $("n-urbanisme").textContent = lignes.length;
   etat("etat-urbanisme", (docs.size ? "Document" + (docs.size > 1 ? "s" : "") + " : " + [...docs].join(" ; ") + ". " : "") + (rnu ? rnu + " parcelle(s) sous règlement national d’urbanisme. " : "") + (echecs ? echecs + " parcelle(s) sans réponse d’URBA." : ""), echecs > 0);
   piecesAReclamer();
@@ -2096,7 +2107,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=25");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=26");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
