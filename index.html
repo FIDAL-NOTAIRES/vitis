@@ -1997,7 +1997,7 @@ function afficherVersions(){
   const derniere = VERS.liste[0], dt = (v) => new Date(v.cree_le).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"});
   z.innerHTML = '<div class="dem-titre">Versions du dossier</div>'
     + '<p class="petit">Dernière version : n° ' + derniere.n + " du " + dt(derniere) + (derniere.auteur ? " (" + echap(derniere.auteur) + ")" : "") + (VERS.courante === derniere.n ? " — celle de l’analyse en cours." : ". Relancer l’analyse réinterroge les sources et crée une nouvelle version.")
-    + ' <button type="button" class="lien" data-voir="' + derniere.id + '">voir</button></p>'
+    + '</p><p class="ligne"><button type="button" class="b second" data-voir="' + derniere.id + '">Voir la version n° ' + derniere.n + '</button></p>'
     + (VERS.liste.length > 1 ? '<details><summary class="petit">Anciennes versions (' + (VERS.liste.length - 1) + ")</summary><ul class=\"petit\">"
       + VERS.liste.slice(1).map((v) => "<li>n° " + v.n + " du " + dt(v) + (v.auteur ? " (" + echap(v.auteur) + ")" : "") + (v.resume && v.resume.ecarts != null ? " — " + v.resume.ecarts + " parcelle(s) à regarder, " + (v.resume.pieces || 0) + " pièce(s)" : "")
         + ' <button type="button" class="lien" data-voir="' + v.id + '" data-ancienne="1">voir</button></li>').join("") + "</ul></details>" : "")
