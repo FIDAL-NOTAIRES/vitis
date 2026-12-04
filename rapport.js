@@ -144,6 +144,17 @@
       ["Valeur indicative au barème des terres 2025 (parcelles détenues non évaluées en vigne)", ETAT.terres ? nf.format(ETAT.terres.detenues.bas) + " € à " + nf.format(ETAT.terres.detenues.haut) + " € (" + nf.format(ETAT.terres.detenues.n) + " parcelles)" : "non calculée"],
       ["Âge des vignes, cépages, densités", "à tirer du relevé du casier viticole réclamé au client"],
     ], [], [55, 45]));
+    /* envoi 54 : voyants par famille (niveaux de risque préconfigurés) */
+    const VY = ETAT.voyants;
+    if (VY) {
+      corps.push(sous("Voyants par famille"));
+      const FOND = { canard: "0E6E6B", jaune: "C99A00", orange: "C8651B", carmin: "9B1B30" };
+      corps.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: VY.familles.map((f) => new TableRow({ children: [
+        new TableCell({ width: { size: 4, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, color: "auto", fill: FOND[f.couleur] }, children: [new Paragraph("")] }),
+        new TableCell({ width: { size: 26, type: WidthType.PERCENTAGE }, margins: { top: 50, bottom: 50, left: 80, right: 80 }, children: [new Paragraph({ children: [t(f.nom, { size: 18, bold: true })] })] }),
+        new TableCell({ width: { size: 70, type: WidthType.PERCENTAGE }, margins: { top: 50, bottom: 50, left: 80, right: 80 }, children: [new Paragraph({ children: [t(f.phrase, { size: 18 })] })] })] })) }));
+      corps.push(p("Canard : rien relevé ; jaune : risque faible ; orange : risque moyen ; carmin : risque élevé. Niveaux fixés par une liste préconfigurée, modifiable par l’administrateur général seulement.", { size: 16, italics: true, color: GRIS, before: 60 }));
+    }
     if (aoc.size) {
       corps.push(sous("Répartition par appellation"));
       corps.push(tableau(["Appellation", "Parcelles", "Surface comprise (ha)"], [...aoc].sort((a, b) => b[1].s - a[1].s).map(([n, e]) => [n, nf.format(e.n), ha(e.s)]), [1, 2], [60, 15, 25]));
@@ -595,7 +606,17 @@
       corps.push(tableau(["Marque", "Office", "Numéro", "Statut", "Déposant ou titulaire"], M6.vigueur.map((m) => [m.marque, m.office, m.numero, m.statut, m.deposant]), [], [28, 10, 16, 20, 26])); }]);
 
     corps.push(titre("3. Alertes"));
-    corps.push(p("Toutes les alertes relevées, sans conclusion ni niveau de risque à ce stade (liste des niveaux faible, moyen, élevé à arrêter). Seules les alertes de niveau élevé passeront sur la note client, en points à vérifier.", { size: 18 }));
+    corps.push(p("Toutes les alertes relevées, sans conclusion, graduées par la liste préconfigurée des niveaux de risque (faible, moyen, élevé).", { size: 18 }));
+    const VY = ETAT.voyants;
+    if (VY) {
+      corps.push(sous("Voyants par famille"));
+      corps.push(tableau(["Famille", "Voyant", "Constat"], VY.familles.map((f) => [f.nom, f.couleur, f.phrase]), [], [24, 10, 66]));
+      if (VY.alertes.length) { corps.push(sous("Alertes graduées (" + nf.format(VY.alertes.length) + " types)"));
+        corps.push(tableau(["N°", "Alerte", "Niveau", "Nombre"], VY.alertes.slice().sort((a, b) => ({ eleve: 0, moyen: 1, faible: 2 })[a.niveau] - ({ eleve: 0, moyen: 1, faible: 2 })[b.niveau] || a.n - b.n)
+          .map((x) => [String(x.n), x.lib, { eleve: "élevé", moyen: "moyen", faible: "faible" }[x.niveau], nf.format(x.nb)]), [0, 3], [7, 65, 14, 14]));
+        corps.push(p("Seules les alertes de niveau élevé passent sur la note client, en points à vérifier.", { size: 17, italics: true, color: GRIS, before: 60 })); }
+      corps.push(sous("Détail des alertes"));
+    }
     if (fam.length) {
       corps.push(tableau(["Famille", "Nombre"], fam.map(([f, n]) => [f, nf.format(n)]), [1], [82, 18]));
       fam.forEach(([f, n, rendu], i) => { corps.push(sous("3." + (i + 1) + " " + f + " (" + nf.format(n) + ")")); rendu(); });
@@ -632,6 +653,80 @@
       sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }] });
   }
   racine.VITIS_NOTE_INTERNE = construireNote;
+  /* ---------- envoi 54 (04/12/2026, arbitrages JFD du 03/12) : NOTE EXPRESS — NOTE CLIENT (PDF) ----------
+     En-tête de l'étude, présentée comme un courrier ; références du notaire, SANS SIGNATURE (document « flash », qui ne doit
+     pas se lire comme une garantie d'exhaustivité) ; SEULS les risques ÉLEVÉS, en « points à vérifier » formulés
+     prudemment ; JAMAIS de fourchette de valeur ; pied de page validé par JFD. Construite avec jsPDF dans le navigateur.
+     extra = {points: [phrases], notaire: {prenom, nom, courriel, telephone, fonction}, collaborateur: {...}, client: {...}} */
+  const VOYANT_RVB = { canard: [14, 110, 107], jaune: [201, 154, 0], orange: [200, 101, 27], carmin: [155, 27, 48] };
+  function construireNoteClient(ETAT, jsPDF, extra) {
+    extra = extra || {};
+    const propre = (t) => String(t == null ? "" : t).replace(/[  ]/g, " ").replace(/[ ]/g, " ");
+    const doc = new jsPDF({ unit: "mm", format: "a4" });
+    const L = 210, G = 22, D = 22, larg = L - G - D, BAS = 270;
+    const soc = ETAT.societe || {}, parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
+    const lignes = [...(ETAT.resultats || new Map()).values()];
+    let totVigne = 0, campagne = null; const aoc = new Map();
+    lignes.forEach((r) => { if (r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2; if (r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
+      ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || { s: 0 }; e.s += a.surface_m2; aoc.set(a.appellation, e); }); });
+    const P = ETAT.parcelles || [], cont = P.reduce((n, x) => n + (x.contenance_m2 || 0), 0), vig = P.filter((x) => x.vigne), contV = vig.reduce((n, x) => n + (x.contenance_m2 || 0), 0);
+    const nomC = (c) => c ? [c.prenom, c.nom].filter(Boolean).join(" ") : "";
+    let y = 18;
+    const R = BORDEAUX.match(/../g).map((h) => parseInt(h, 16));
+    /* en-tête de l'étude */
+    try { doc.addImage("data:image/png;base64," + LOGO_FIDAL, "PNG", G, y, 40, 20); } catch (e) { doc.setFont("helvetica", "bold"); doc.setFontSize(14); doc.text("FIDAL Notaires", G, y + 8); }
+    doc.setFont("helvetica", "normal"); doc.setFontSize(9); doc.setTextColor(90, 90, 90);
+    ["FIDAL Notaires", "3, place de la Madeleine", "75008 Paris"].forEach((t, i) => doc.text(t, L - D, y + 4 + i * 4.2, { align: "right" }));
+    y += 32;
+    /* destinataire */
+    doc.setTextColor(0, 0, 0); doc.setFontSize(10.5);
+    const dest = [nomC(extra.client) || "À l’attention de la direction", soc.denomination || "", soc.siege || ""].filter(Boolean);
+    dest.forEach((t, i) => doc.text(propre(t), 112, y + i * 5)); y += dest.length * 5 + 8;
+    doc.text(propre("Paris, le " + new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })), 112, y); y += 10;
+    /* références */
+    doc.setFontSize(9); doc.setTextColor(90, 90, 90);
+    const n = extra.notaire || {}, c = extra.collaborateur || {};
+    const refs = ["Affaire suivie par " + (nomC(n) ? "Maître " + nomC(n) + ", " + (n.fonction || "notaire") : "l’étude") + (n.courriel ? " — " + n.courriel : "") + (n.telephone ? " — " + n.telephone : "")];
+    if (nomC(c)) refs.push("Collaborateur : " + nomC(c) + (c.courriel ? " — " + c.courriel : "") + (c.telephone ? " — " + c.telephone : ""));
+    refs.forEach((t) => { doc.splitTextToSize(propre(t), larg).forEach((l) => { doc.text(l, G, y); y += 4.2; }); }); y += 4;
+    doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
+    doc.splitTextToSize(propre("Objet : note d’information sur le patrimoine viticole de la société " + (soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "")), larg).forEach((l) => { doc.text(l, G, y); y += 5; });
+    y += 4;
+    const para = (t, o = {}) => {
+      doc.setFont("helvetica", o.gras ? "bold" : "normal"); doc.setFontSize(o.taille || 10.5); doc.setTextColor(...(o.couleur || [0, 0, 0]));
+      const ls = doc.splitTextToSize(propre(t), larg - (o.retrait || 0));
+      ls.forEach((l, i) => { if (y > BAS) { doc.addPage(); y = 22; } if (i === 0 && o.puce) doc.text(o.puce, G, y); doc.text(l, G + (o.retrait || 0), y); y += (o.interligne || 5.2); });
+      y += o.apres == null ? 2.5 : o.apres;
+    };
+    para("Madame, Monsieur,", { apres: 3 });
+    para("Vous trouverez ci-après une première note d’information sur le patrimoine viticole de la société, établie à partir des données publiques consultées le " + new Date().toLocaleDateString("fr-FR") + ". Elle ne remplace pas l’examen des titres et des pièces, qui seul permettra de confirmer les éléments ci-dessous.");
+    para("1. Le patrimoine relevé", { gras: true, couleur: R, apres: 1.5 });
+    const ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const aocs = [...aoc].sort((a, b) => b[1].s - a[1].s).slice(0, 5).map(([k]) => k);
+    [P.length + " parcelle(s) au nom de la société au fichier des propriétaires, pour " + ha(cont) + " ha, dont " + vig.length + " en nature de vigne (" + ha(contV) + " ha).",
+      "Vigne déclarée au registre parcellaire graphique" + (campagne ? " (campagne " + campagne + ")" : "") + " : " + ha(totVigne) + " ha sur les parcelles analysées.",
+      aocs.length ? "Appellations rencontrées : " + aocs.join(", ") + (aoc.size > 5 ? ", entre autres" : "") + "." : "Aucune appellation relevée sur les parcelles analysées."]
+      .forEach((t) => para(t, { puce: "•", retrait: 5, apres: 1 }));
+    y += 2;
+    para("2. Points à vérifier", { gras: true, couleur: R, apres: 1.5 });
+    const pts = extra.points || [];
+    if (pts.length) pts.forEach((t, i) => para(t, { puce: (i + 1) + ".", retrait: 6, apres: 1.5 }));
+    else para("Les données publiques consultées ne font pas apparaître de point de vigilance majeur, sous réserve de leur confirmation sur pièces.");
+    y += 2;
+    para("Ces points ne préjugent pas de la situation juridique des biens : ils signalent les vérifications à conduire en priorité. Nous restons à votre disposition pour tout complément et pour la suite de l’étude du dossier.");
+    para("Nous vous prions d’agréer, Madame, Monsieur, l’expression de nos salutations distinguées.");
+    /* pied de page validé par JFD, sur chaque page */
+    const nb = doc.getNumberOfPages();
+    for (let i = 1; i <= nb; i++) {
+      doc.setPage(i); doc.setDrawColor(...R); doc.setLineWidth(0.3); doc.line(G, 282, L - D, 282);
+      doc.setFont("helvetica", "italic"); doc.setFontSize(8.5); doc.setTextColor(90, 90, 90);
+      doc.text(propre("Note d’information tirée des données publiques, non exhaustive, à confirmer sur pièces."), G, 287);
+      doc.text(i + " / " + nb, L - D, 287, { align: "right" });
+    }
+    return doc;
+  }
+  racine.VITIS_NOTE_CLIENT = construireNoteClient;
+  racine.VITIS_LOGO = LOGO_FIDAL;
   racine.VITIS_RAPPORT = construire;
   racine.VITIS_PLAN_COMMUNE = dessinerCommune;
 })(typeof window !== "undefined" ? window : globalThis);
