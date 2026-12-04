@@ -316,8 +316,7 @@
     <div class="accueil">
     <aside class="hist">
       <div class="hist-t">Historique des dossiers</div>
-      <label class="hist-moi">Vous : <select id="moi-liste" hidden aria-label="Vous (notaire)"></select><input type="text" id="moi" placeholder="Prénom Nom" autocomplete="off"></label>
-      <p class="aide" id="moi-aide" hidden></p>
+      <p class="aide" id="listes-aide" hidden></p>
       <div id="historique"></div>
     </aside>
     <div class="centre">
@@ -334,6 +333,11 @@
       <fieldset class="contact"><legend>Notaire responsable du dossier</legend>
         <select id="nv-notaire" class="nv-choix" hidden aria-label="Notaire responsable du dossier"></select>
         <input type="text" id="nv-prenom" placeholder="Prénom"><input type="text" id="nv-nom" placeholder="Nom"><input type="email" id="nv-courriel" placeholder="Adresse électronique">
+      </fieldset>
+      <fieldset class="contact"><legend>Collaborateur du dossier</legend>
+        <select id="nv-collab" class="nv-choix" hidden aria-label="Collaborateur du dossier"></select>
+        <input type="text" id="nv-c-prenom" placeholder="Prénom"><input type="text" id="nv-c-nom" placeholder="Nom"><input type="email" id="nv-c-courriel" placeholder="Adresse électronique">
+        <label class="petit" id="nv-c-sans-l"><input type="checkbox" id="nv-c-sans"> Sans collaborateur (les courriels prévus pour le collaborateur iront au notaire)</label>
       </fieldset>
       <div class="nv-modes">
         <label class="nv-mode"><input type="radio" name="nv-mode" value="express"><span><b>Note express</b><small>Toutes les sources de l’audit, restitution courte : note interne (Word) et note client (PDF).</small></span></label>
@@ -1586,9 +1590,14 @@ function transformerEnAudit(){
 function remplirContacts(){
   const C = ETAT.dossier.contacts || {};
   $("dem-contacts").innerHTML = CONTACTS.map((c) => { const v = C[c.k] || {};
-    const liste = c.k === "notaire" && NOTAIRES.liste;
-    return '<fieldset class="contact"><legend>' + c.nom + (liste ? ' <span class="aide">(liste CARNET)</span>' : c.aide ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
+    const liste = c.k === "notaire" && NOTAIRES.liste, listeC = c.k === "collaborateur" && NOTAIRES.collabs;
+    if(c.k === "collaborateur" && v.sans) return '<fieldset class="contact"><legend>Collaborateur</legend>'
+      + (listeC ? '<select class="nv-choix" data-choix-collab="1" aria-label="Collaborateur du dossier">' + optionsC("sans") + "</select>" : '<label class="petit"><input type="checkbox" data-sans-collab checked> Sans collaborateur</label>')
+      + '<p class="aide">Sans collaborateur : les courriels prévus pour le collaborateur partent au notaire du dossier.</p></fieldset>';
+    return '<fieldset class="contact"><legend>' + c.nom + (liste || listeC ? ' <span class="aide">(liste CARNET' + (c.k === "collaborateur" ? ", obligatoire" : "") + ")</span>" : c.k === "collaborateur" ? ' <span class="aide">(obligatoire)</span>' : c.aide && c.k !== "notaire" ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
       + (liste ? '<select class="nv-choix" data-choix-notaire="1" aria-label="Notaire du dossier">' + optionsN(nomContact(v), "Choisir le notaire…") + "</select>" : "")
+      + (listeC ? '<select class="nv-choix" data-choix-collab="1" aria-label="Collaborateur du dossier">' + optionsC(nomContact(v)) + "</select>" : "")
+      + (c.k === "collaborateur" && !listeC ? '<label class="petit"><input type="checkbox" data-sans-collab> Sans collaborateur</label>' : "")
       + ["prenom", "nom", "courriel"].concat(c.k === "notaire" || c.k === "collaborateur" ? ["fonction", "telephone"] : []).map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
         + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("") + "</fieldset>"; }).join("");
   $("dem-contacts").querySelectorAll("input").forEach((i) => i.addEventListener("input", () => {
@@ -1599,6 +1608,14 @@ function remplirContacts(){
     const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {};
     C2.notaire = Object.assign({}, C2.notaire || {}, {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone});
     sauverDossier(); remplirContacts(); majPaniers(); });
+  const sc = $("dem-contacts").querySelector("[data-choix-collab]");
+  if(sc) sc.addEventListener("change", () => { const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {};
+    if(sc.value === "sans") C2.collaborateur = {sans: true};
+    else { const n = NOTAIRES.collabs[+sc.value]; if(!n) return; C2.collaborateur = {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone}; }
+    sauverDossier(); remplirContacts(); majPaniers(); });
+  const cs = $("dem-contacts").querySelector("[data-sans-collab]");
+  if(cs) cs.addEventListener("change", () => { const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {};
+    C2.collaborateur = cs.checked ? {sans: true} : {}; sauverDossier(); remplirContacts(); majPaniers(); });
 }
 /* liste affichée : les pièces de l'analyse, plus les pièces demandées encore en attente que l'analyse ne produit plus */
 function piecesDuDossier(){
@@ -1608,7 +1625,11 @@ function piecesDuDossier(){
   Object.entries(P).forEach(([k, e]) => { if(!vues.has(k) && e.statut === "demandee") liste.push(Object.assign({cle: k}, e)); });
   return liste;
 }
-function contact(k){ return (ETAT.dossier.contacts || {})[k] || {}; }
+function contact(k){
+  const C = ETAT.dossier.contacts || {};
+  if(k === "collaborateur" && (C.collaborateur || {}).sans) return Object.assign({}, C.notaire || {}, {sans: true});   /* envoi 65 */
+  return C[k] || {};
+}
 const nomContact = (c) => [c.prenom, c.nom].filter(Boolean).join(" ");
 function majDemandes(){
   if(!$("dem-liste")) return;
@@ -1652,6 +1673,7 @@ function majDemandes(){
 const ADMIN_GENERAL = ["jean francois dumetz"];
 const nomNormal = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
 function peutRelancer(){
+  return true;   /* envoi 65 : plus de « Vous », la relance n'est plus réservée */
   const v = nomNormal(moi()); if(!v) return false;
   if(ADMIN_GENERAL.includes(v)) return true;
   const n = nomNormal(nomContact(contact("notaire")));
@@ -1693,7 +1715,7 @@ function entrer(dest){
 function courriel(dest, items, relance){
   const soc = ETAT.societe || {}, c = contact(dest), notaire = contact("notaire"), collab = contact("collaborateur");
   const deuxieme = relance && items.some((x) => (x.relances || 0) >= 1);
-  const cc = deuxieme ? [collab.courriel, notaire.courriel].filter((a) => a && a !== c.courriel) : [];
+  const cc = deuxieme ? [...new Set([collab.courriel, notaire.courriel])].filter((a) => a && a !== c.courriel) : [];
   const objet = (relance ? "Relance — " : "") + "Société " + (soc.denomination || "") + " — pièces à nous transmettre";
   const corps = "Bonjour" + (c.prenom ? " " + c.prenom : "") + ",\n\n"
     + (relance ? "Sauf erreur de notre part, nous n’avons pas encore reçu les pièces suivantes, demandées dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + " :\n\n"
@@ -1782,7 +1804,7 @@ function brouillon(dest, relance){
     html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) + " (deuxième relance ou suivante)" : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
       + '<textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
       + '<div class="ligne">' + (m.a ? '<button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button>' : "") + '<button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div>'
-      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (!moi() ? " Renseignez « Vous » en haut de l’écran : le courriel est signé à votre nom." : signataire().reconnu ? "" : " Votre nom ne figure ni comme notaire ni comme collaborateur du dossier : complétez votre fonction, votre téléphone et votre courriel dans la signature avant l’envoi.") + "</p>";
+      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (signataire().reconnu ? " Signé par " + signataire().nom + (signataire().courriel ? "" : " : complétez son adresse électronique dans la signature avant l’envoi") + "." : " Ni collaborateur ni notaire identifié : complétez la signature avant l’envoi.") + "</p>";
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
   cadre.innerHTML = html; cadre.hidden = false;
@@ -1814,35 +1836,34 @@ function brouillon(dest, relance){
    Nouveau dossier : notaire responsable (toujours le notaire, choisi à l'ouverture) et choix note express / audit complet.
    « Vous » : nom saisi une fois sur ce poste, en attendant CARNET, pour reconnaître vos dossiers (choix de Claude). */
 const HIST = {liste: [], charge: false, erreur: null};
-const moi = () => { try{ return (localStorage.getItem("vitis-moi") || "").trim(); }catch(e){ return ""; } };
+/* envoi 65 (04/12/2026, arbitrage de JFD, 21 h 17) : la case « VOUS » DISPARAÎT. Le dossier porte deux personnes, choisies dans
+   CARNET : le NOTAIRE et le COLLABORATEUR (obligatoire, avec le choix « Sans collaborateur »). Les courriels et les notes sont
+   signés par le collaborateur du dossier, ou par le notaire s'il n'y a pas de collaborateur ; « Sans collaborateur » : les
+   courriels prévus pour le collaborateur partent au notaire. Conséquences acceptées : plus de « vos dossiers » dans
+   l'historique, plus de relance réservée (tout le monde peut relancer). moi() rend désormais le signataire du dossier. */
+const moi = () => signataire().nom;
 const sansAcc = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 function estMoi(x, m){
   const n = sansAcc([x.prenom, x.nom].filter(Boolean).join(" ")), n2 = sansAcc([x.nom, x.prenom].filter(Boolean).join(" "));
   return !!(m && n && (n === m || n2 === m || (x.nom && m.includes(sansAcc(x.nom)) && (!x.prenom || m.includes(sansAcc(x.prenom))))));
 }
-function estAMoi(d){
-  const m = sansAcc(moi()); if(!m) return false;
-  const c = d.contacts || {};
-  return ["notaire", "collaborateur"].some((k) => estMoi(c[k] || {}, m));
-}
+function estAMoi(){ return false; }
 /* envoi 59 (04/12/2026, choix de JFD) : le courriel de demande de pièces est signé par la PERSONNE CONNECTÉE (champ « Vous »),
    et non plus par le notaire du dossier. Si « Vous » correspond au notaire ou au collaborateur du dossier, sa fonction, son
    téléphone et son courriel sont repris ; sinon le nom seul, à compléter dans Outlook. « Vous » vide : signature à compléter. */
 /* envoi 59 (04/12/2026, choix de JFD) : « Vous » OBLIGATOIRE pour le brouillon de courriel, la note interne et la note client ;
    l'analyse reste possible sans. Rempli d'office quand CARNET donnera la personne connectée. */
+function collabRenseigne(c){ return !!(c && (c.sans || c.nom)); }
 function exigerMoi(){
-  if(moi()) return true;
-  alert("Indiquez d’abord votre nom dans le champ « Vous », en haut de l’historique : il signe les courriels et marque l’auteur des notes.");
-  const c = NOTAIRES.liste ? $("moi-liste") : $("moi"); if(c){ c.focus(); c.classList.add("a-remplir"); }
+  const c = (ETAT.dossier || {}).contacts || {};
+  if((c.notaire || {}).nom && collabRenseigne(c.collaborateur)) return true;
+  alert("Choisissez d’abord le notaire et le collaborateur du dossier (onglet « Demande de pièces », en haut ; « Sans collaborateur » est possible) : ils signent les courriels et les notes.");
   return false;
 }
 function signataire(){
-  const m = sansAcc(moi()), c = (ETAT.dossier || {}).contacts || {};
-  for(const k of ["notaire", "collaborateur"]){
-    const x = c[k] || {};
-    if(estMoi(x, m)) return {nom: nomContact(x), fonction: x.fonction || (k === "notaire" ? "Notaire" : ""), telephone: x.telephone || "", courriel: x.courriel || "", reconnu: true};
-  }
-  return {nom: moi(), fonction: "", telephone: "", courriel: "", reconnu: false};
+  const c = (ETAT.dossier || {}).contacts || {}, col = c.collaborateur || {};
+  const k = !col.sans && col.nom ? "collaborateur" : "notaire", x = c[k] || {};
+  return {nom: nomContact(x), fonction: x.fonction || (k === "notaire" && x.nom ? "Notaire" : ""), telephone: x.telephone || "", courriel: x.courriel || "", reconnu: !!x.nom};
 }
 async function chargerHistorique(){
   try{
@@ -1862,7 +1883,7 @@ function afficherHistorique(){
   const z = $("historique"); if(!z) return;
   if(!HIST.charge){ z.innerHTML = '<p class="aide">Lecture des dossiers…</p>'; return; }
   if(HIST.erreur){ z.innerHTML = '<p class="etat erreur">Historique indisponible : ' + echap(HIST.erreur) + "</p>"; return; }
-  const m = moi(), mien = m ? HIST.liste.filter(estAMoi) : HIST.liste, autres = m ? HIST.liste.filter((d) => !estAMoi(d)) : [];
+  const m = "", mien = HIST.liste, autres = [];
   z.innerHTML = (HIST.liste.length ? "" : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
     + (mien.length ? '<div class="hist-t">' + (m ? "Vos dossiers" : "Dossiers") + "</div><ul class=\"hist-l\">" + mien.map(ligneDossier).join("") + "</ul>" : (m && HIST.liste.length ? '<p class="aide">Aucun dossier à votre nom.</p>' : ""))
     + (autres.length ? '<details class="hist-equipe"><summary>Dossiers de l’équipe (' + autres.length + ")</summary><ul class=\"hist-l\">" + autres.map(ligneDossier).join("") + "</ul></details>" : "");
@@ -1918,9 +1939,17 @@ function ouvrirNouveau(){
   const notaire = {prenom: $("nv-prenom").value.trim(), nom: $("nv-nom").value.trim(), courriel: $("nv-courriel").value.trim()};
   if(!notaire.nom){ etat("etat-nouveau", "Indiquez le notaire responsable du dossier.", true); (NOTAIRES.liste ? $("nv-notaire") : $("nv-nom")).focus(); return; }
   if(NOTAIRES.liste){ const n = NOTAIRES.liste[+$("nv-notaire").value]; if(n){ notaire.fonction = n.fonction; notaire.telephone = n.telephone; } }
+  /* envoi 65 : collaborateur obligatoire, « Sans collaborateur » possible */
+  let collaborateur = null;
+  if(NOTAIRES.collabs){ const v = $("nv-collab").value;
+    if(v === "sans") collaborateur = {sans: true};
+    else { const n = NOTAIRES.collabs[+v]; if(v !== "" && n) collaborateur = {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone}; } }
+  else if($("nv-c-sans").checked) collaborateur = {sans: true};
+  else if($("nv-c-nom").value.trim()) collaborateur = {prenom: $("nv-c-prenom").value.trim(), nom: $("nv-c-nom").value.trim(), courriel: $("nv-c-courriel").value.trim()};
+  if(!collaborateur){ etat("etat-nouveau", "Indiquez le collaborateur du dossier, ou « Sans collaborateur ».", true); (NOTAIRES.collabs ? $("nv-collab") : $("nv-c-nom")).focus(); return; }
   const mode = (document.querySelector('input[name="nv-mode"]:checked') || {}).value || "audit";
   $("nouveau").hidden = true; ETAT.nouvelle = null;
-  choisir(soc, {contacts: {notaire}, mode});
+  choisir(soc, {contacts: {notaire, collaborateur}, mode});
 }
 
 /* ---------- envoi 49 (04/12/2026, arbitrages de JFD du 03/12) : VERSIONS DU DOSSIER ----------
@@ -2067,15 +2096,15 @@ async function voirVersion(id, ancienne){
 document.addEventListener("click", (e) => { if(e.target && e.target.id === "voir-version-fermer"){ $("voir-version").hidden = true; document.body.classList.remove("sans-defile"); } });
 
 $("q").addEventListener("input", proposerDossiers);
-$("moi").value = moi();
-$("moi").addEventListener("change", () => { $("moi").classList.remove("a-remplir"); try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); if(ETAT.dossier && $("dem-paniers")) majPaniers(); });
 $("nv-ouvrir").addEventListener("click", ouvrirNouveau);
 /* ---------- envoi 60 (04/12/2026, arbitrage de JFD, 19 h 23) : NOTAIRES EN LISTE DÉROULANTE, LUE DANS CARNET ----------
    « On branche CARNET, on ne met que les notaires, pas les collaborateurs. » La liste (associés et personnes dont la fonction
    contient « notaire ») alimente trois champs : « Vous », le notaire responsable à l'ouverture d'un dossier, et le notaire
    dans les destinataires de la demande de pièces (qui reprend alors fonction, téléphone et courriel pour la signature).
    CARNET muet : les champs redeviennent des saisies libres, avec un mot d'explication. */
-const NOTAIRES = {liste: null};
+const NOTAIRES = {liste: null, collabs: null};
+const optionsC = (choix) => '<option value="">Choisir le collaborateur…</option><option value="sans"' + (choix === "sans" ? " selected" : "") + ">Sans collaborateur</option>"
+  + NOTAIRES.collabs.map((n, i) => '<option value="' + i + '"' + (choix && choix !== "sans" && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
 const nomN = (n) => [n.prenom, n.nom].filter(Boolean).join(" ");
 const optionsN = (choix, vide) => '<option value="">' + vide + "</option>" + NOTAIRES.liste.map((n, i) => '<option value="' + i + '"' + (choix && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
 function trouverN(nom){ const m = sansAcc(nom); return m ? NOTAIRES.liste.findIndex((n) => sansAcc(nomN(n)) === m || sansAcc(n.nom + " " + n.prenom) === m) : -1; }
@@ -2084,16 +2113,16 @@ async function chargerNotaires(){
     const r = await fetch("/api/entreprises?notaires=1"); const d = await r.json().catch(() => ({}));
     if(!r.ok || !Array.isArray(d.notaires) || !d.notaires.length) throw new Error(d.erreur || "liste vide");
     NOTAIRES.liste = d.notaires;
+    NOTAIRES.collabs = Array.isArray(d.collaborateurs) && d.collaborateurs.length ? d.collaborateurs : null;
   }catch(e){
-    NOTAIRES.liste = null; const a = $("moi-aide");
-    a.textContent = "Liste des notaires indisponible (CARNET : " + (e.message || e) + ") : saisie libre."; a.hidden = false; return;
+    NOTAIRES.liste = NOTAIRES.collabs = null; const a = $("listes-aide");
+    a.textContent = "Listes du notaire et du collaborateur indisponibles (CARNET : " + (e.message || e) + ") : saisie libre."; a.hidden = false; return;
   }
-  /* « Vous » */
-  const sel = $("moi-liste"), m = moi(), i = trouverN(m);
-  sel.innerHTML = optionsN(i >= 0 ? nomN(NOTAIRES.liste[i]) : "", "Choisir votre nom…"); sel.hidden = false; $("moi").hidden = true;
-  if(m && i < 0){ $("moi-aide").textContent = "« " + m + " » ne figure pas parmi les notaires de CARNET : choisissez votre nom."; $("moi-aide").hidden = false; }
-  if(i >= 0 && nomN(NOTAIRES.liste[i]) !== m){ $("moi").value = nomN(NOTAIRES.liste[i]); $("moi").dispatchEvent(new Event("change")); }
-  sel.addEventListener("change", () => { const n = NOTAIRES.liste[+sel.value]; $("moi").value = n ? nomN(n) : ""; sel.classList.remove("a-remplir"); $("moi-aide").hidden = true; $("moi").dispatchEvent(new Event("change")); });
+  /* collaborateur à l'ouverture (envoi 65) */
+  if(NOTAIRES.collabs){
+    const nc = $("nv-collab"); nc.innerHTML = optionsC(""); nc.hidden = false;
+    ["nv-c-prenom", "nv-c-nom", "nv-c-courriel", "nv-c-sans-l"].forEach((k) => { $(k).hidden = true; });
+  }
   /* notaire responsable à l'ouverture */
   const nv = $("nv-notaire"); nv.innerHTML = optionsN("", "Choisir le notaire responsable…"); nv.hidden = false;
   ["nv-prenom", "nv-nom", "nv-courriel"].forEach((k) => { $(k).hidden = true; });
