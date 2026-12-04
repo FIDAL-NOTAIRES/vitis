@@ -1415,6 +1415,22 @@ function majDemandes(){
     const e = D.pieces[b.dataset.annuler]; if(e){ e.statut = e.demandee_le ? "demandee" : null; delete e.recue_le; } sauverDossier(); majDemandes(); }));
   majPaniers(); majEtatDossier();
 }
+/* ---------- envoi 52 (04/12/2026, arbitrage JFD du 03/12) : RELANCE réservée au RESPONSABLE DU DOSSIER (toujours le
+   notaire choisi à l'ouverture) et à l'ADMINISTRATEUR GÉNÉRAL ; la consultation du dossier reste libre. En attendant CARNET,
+   la personne est reconnue au nom saisi dans « Vous » (déclaratif, même limite que « vos dossiers »). Administrateur
+   général : Jean-François Dumetz (seul administrateur des paramètres de la suite). */
+const ADMIN_GENERAL = ["jean francois dumetz"];
+const nomNormal = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z]+/g, " ").trim();
+function peutRelancer(){
+  const v = nomNormal(moi()); if(!v) return false;
+  if(ADMIN_GENERAL.includes(v)) return true;
+  const n = nomNormal(nomContact(contact("notaire")));
+  return !!n && n === v;
+}
+function motifRelance(){
+  const n = nomContact(contact("notaire"));
+  return "Relance réservée au notaire responsable du dossier" + (n ? " (" + n + ")" : "") + " et à l’administrateur général" + (moi() ? "." : " : renseignez « Vous » sur l’écran d’accueil.");
+}
 function majPaniers(){
   const D = ETAT.dossier || dossierVide(), toutes = piecesDuDossier(), parCle = new Map(toutes.map((x) => [x.cle, x]));
   $("dem-paniers").innerHTML = DESTS.map((d) => {
@@ -1426,7 +1442,8 @@ function majPaniers(){
       + '<button type="button" class="b second petit-b" data-entrer="' + d.k + '"' + (SEL.size ? "" : " disabled") + ">→ Ajouter la sélection</button>"
       + '<ul class="panier-l">' + (items.length ? items.map((x) => '<li data-sortir="' + echap(x.cle) + '" title="Ressortir du panier">← ' + echap(x.libelle.length > 110 ? x.libelle.slice(0, 108) + "…" : x.libelle) + "</li>").join("") : '<li class="vide">vide</li>') + "</ul>"
       + (items.length ? '<button type="button" class="b petit-b" data-brouillon="' + d.k + '">' + (d.k === "auto" ? "Préparer les demandes" : "Générer le brouillon de courriel") + "</button>" : "")
-      + (aRelancer.length && d.k !== "auto" ? '<button type="button" class="b petit-b relance" data-relance="' + d.k + '">Préparer la relance (' + aRelancer.length + ")</button>" : "")
+      + (aRelancer.length && d.k !== "auto" ? (peutRelancer() ? '<button type="button" class="b petit-b relance" data-relance="' + d.k + '">Préparer la relance (' + aRelancer.length + ")</button>"
+        : '<button type="button" class="b petit-b relance" disabled title="' + echap(motifRelance()) + '">Relance réservée (' + aRelancer.length + ')</button><div class="aide">' + echap(motifRelance()) + "</div>") : "")
       + '<div class="brouillon" id="br-' + d.k + '" hidden></div></div>'; }).join("");
   $("dem-paniers").querySelectorAll("[data-entrer]").forEach((b) => b.addEventListener("click", () => entrer(b.dataset.entrer)));
   $("dem-paniers").querySelectorAll("[data-sortir]").forEach((li) => li.addEventListener("click", () => {
@@ -1488,6 +1505,7 @@ function telechargerEml(m, dest){
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function brouillon(dest, relance){
+  if(relance && !peutRelancer()){ alert(motifRelance()); return; }
   const D = ETAT.dossier, toutes = piecesDuDossier(), cadre = $("br-" + dest);
   const items = relance ? toutes.filter((x) => x.statut === "demandee" && x.dest === dest && jours(x.derniere_relance || x.demandee_le) >= RAPPEL_RELANCE)
     : (D.paniers[dest] || []).map((k) => toutes.find((x) => x.cle === k)).filter(Boolean);
@@ -1715,7 +1733,7 @@ document.addEventListener("click", (e) => { if(e.target && e.target.id === "voir
 
 $("q").addEventListener("input", proposerDossiers);
 $("moi").value = moi();
-$("moi").addEventListener("change", () => { try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); });
+$("moi").addEventListener("change", () => { try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); if(ETAT.dossier && $("dem-paniers")) majPaniers(); });
 $("nv-ouvrir").addEventListener("click", ouvrirNouveau);
 $("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; });
 chargerHistorique();
