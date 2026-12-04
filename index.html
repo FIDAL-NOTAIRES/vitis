@@ -408,7 +408,7 @@
     </div>
 
     <div data-panneau="valeur" hidden>
-      <div class="explication">Fourchette indicative, parcelle par parcelle, tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste). Pour chaque parcelle : l’appellation du barème la mieux valorisée parmi celles qui la couvrent, appliquée à la vigne déclarée au registre, dans la limite de la surface comprise dans cette appellation. Minimum et maximum du barème seulement, sans valeur moyenne. Élément d’appréciation, non une estimation : l’âge des vignes, l’encépagement et l’état du vignoble (casier viticole) pèsent sur la valeur réelle.</div>
+      <div class="explication">Fourchette indicative, parcelle par parcelle, tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste). Pour chaque parcelle : l’appellation du barème la mieux valorisée parmi celles qui la couvrent, appliquée à la surface en vigne (relevé du casier viticole s’il est déposé, sinon contenance des parcelles en nature de vigne au cadastre ; le registre parcellaire, limité aux exploitants qui demandent les aides de la PAC, n’est pas retenu), dans la limite de la surface comprise dans cette appellation. Minimum et maximum du barème seulement, sans valeur moyenne. Élément d’appréciation, non une estimation : l’âge des vignes, l’encépagement et l’état du vignoble (casier viticole) pèsent sur la valeur réelle.</div>
       <div class="etat" id="etat-valeur" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-valeur" style="margin:10px 0"></div>
       <h3>Par appellation retenue</h3>
@@ -417,7 +417,7 @@
       <div class="defile"><table id="t-valeur"><thead><tr><th>Parcelle</th><th>Commune</th><th>Appellation retenue</th><th class="n">Vigne évaluée (m²)</th><th class="n">Barème (k€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-valeur"></p>
       <h3>Barème des terres : parcelles non évaluées en vigne et supposées louées</h3>
-      <div class="explication">Barème indicatif 2025 des terres labourables et prairies naturelles (même décision du 10 août 2026, tableaux 1 et 2), appliqué à la contenance cadastrale : aux parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, notamment sans vigne déclarée au registre, comptées comme terre nue), au tableau 1 des terres libres ; aux parcelles supposées louées, au tableau 2 des terres louées quand le département y figure, sinon au tableau 1, signalé. Les parcelles supposées louées ne sont pas détenues : leur valeur est donnée à titre d’information et n’entre pas dans le total de la société. Le barème est découpé par région agricole : choisissez ci-dessous la région agricole de chaque commune. Tant qu’aucune n’est choisie, la fourchette est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles).</div>
+      <div class="explication">Barème indicatif 2025 des terres labourables et prairies naturelles (même décision du 10 août 2026, tableaux 1 et 2), appliqué à la contenance cadastrale : aux parcelles détenues que le barème des vignes n’évalue pas (terres, prés, vignes non évaluées au barème des vignes, notamment absentes du relevé du casier, comptées comme terre nue), au tableau 1 des terres libres ; aux parcelles supposées louées, au tableau 2 des terres louées quand le département y figure, sinon au tableau 1, signalé. Les parcelles supposées louées ne sont pas détenues : leur valeur est donnée à titre d’information et n’entre pas dans le total de la société. Le barème est découpé par région agricole : choisissez ci-dessous la région agricole de chaque commune. Tant qu’aucune n’est choisie, la fourchette est celle du département entier (plus bas minimum et plus haut maximum de ses régions agricoles).</div>
       <div id="choix-regions" style="margin:10px 0;display:grid;gap:6px"></div>
       <div class="chiffres" id="chiffres-terres" style="margin:10px 0"></div>
       <div class="defile"><table id="t-terres"><thead><tr><th>Parcelle</th><th>Commune</th><th>Catégorie</th><th class="n">Contenance (m²)</th><th class="n">Barème (€/ha)</th><th class="n">Bas (€)</th><th class="n">Haut (€)</th></tr></thead><tbody></tbody></table></div>
@@ -437,7 +437,7 @@
     </div>
 
     <div data-panneau="ecarts" hidden>
-      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % et de 100 m² entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne absente du registre, surface déclarée différente de plus de 10 % et de 500 m², ou vigne hors appellation ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
+      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % et de 100 m² entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne déclarée au registre d’une surface différente de plus de 10 % et de 500 m², ou vigne hors appellation (l’absence au registre n’est pas retenue : il ne recense que les exploitants qui demandent les aides de la PAC) ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
       <div class="chiffres" id="motifs-ecarts" style="margin:10px 0"></div>
       <p class="aide" id="filtre-ecarts" hidden></p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
@@ -1056,6 +1056,17 @@ const DROITS = {P: "propriétaire", U: "usufruitier", N: "nu-propriétaire", B: 
    et non « P » seul ; le code est la lettre de tête, quel que soit le libellé qui la suit. */
 const codeDroit = (d) => { const m = String(d == null ? "" : d).trim().match(/^([A-Za-z])(?=$|[\s\-–—:.(])/); return m ? m[1].toUpperCase() : /^plein[es]? propri|^propri[ée]taire/i.test(String(d).trim()) ? "P" : String(d).trim(); };
 const droitsAutres = (p) => [...new Set((p.droits || []).map(codeDroit))].filter((d) => d && d !== "P" && d !== "X");
+/* ---------- envoi 67 (04/12/2026, JFD « ok ») : SURFACE EN VIGNE DE RÉFÉRENCE ----------
+   Essai Lascombes : 0,33 ha au registre pour une centaine d'hectares plantés. Le registre parcellaire graphique ne recense que
+   les parcelles des exploitants qui demandent les aides de la PAC ; beaucoup de domaines (grands crus notamment) n'y figurent
+   pas. Surface en vigne retenue pour la synthèse, les parcelles à regarder et le barème des vignes : le relevé du casier
+   viticole s'il est déposé ; à défaut, la contenance des parcelles en nature de vigne au cadastre. Le registre reste une
+   information complémentaire (supposées louées, contrôle des surfaces) ; son silence n'est plus une anomalie. */
+function vigneRef(r, p){
+  if(ETAT.cviParParcelle) return {m2: ETAT.cviParParcelle.get(r.ref) || 0, source: "casier"};
+  return {m2: p && p.vigne ? (p.contenance_m2 || 0) : 0, source: "cadastre"};
+}
+const libVigneRef = () => ETAT.cviParParcelle ? "relevé du casier viticole" : "nature de vigne au cadastre";
 function motifs(r, p){
   const m = [], cad = p.contenance_m2 || 0, autres = droitsAutres(p);
   if(autres.length) m.push("droit de la société autre que la pleine propriété : " + autres.map((d) => DROITS[d] || "code « " + d + " »").join(", "));
@@ -1066,10 +1077,9 @@ function motifs(r, p){
      pour les autres (bois, sols, bâtiments), seule une vigne déclarée sur une parcelle non classée en vigne est à regarder */
   const vg = r.rpg && r.rpg.vigne_m2;
   if(p.vigne){
-    if(r.rpg && r.rpg.indisponible_ref) m.push("registre indisponible pour la campagne " + r.rpg.campagne + (r.rpg.historique ? " (" + histRpg(r.rpg) + ")" : ""));
-    else if(r.rpg && r.rpg.non_declaree) m.push("aucune déclaration au registre en " + r.rpg.campagne + (r.rpg.historique ? " (" + histRpg(r.rpg) + ")" : " ni sur les cinq campagnes précédentes"));
-    else if(vg === 0) m.push("aucune vigne déclarée au registre");
-    else if(vg != null && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE)) m.push("vigne déclarée différente du cadastre");
+    /* envoi 67 : l'absence au registre n'est plus un motif (domaines qui ne demandent pas les aides de la PAC) ;
+       seule une vigne DÉCLARÉE d'une surface différente reste à regarder */
+    if(vg > 0 && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE)) m.push("vigne déclarée différente du cadastre");
   } else if(vg > Math.max(100, 0.15 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
   if(a.erreur) m.push("appellations indisponibles");
@@ -1354,15 +1364,17 @@ function afficher(){
   $("filtre-ecarts").hidden = true;
   controleSurfaces();
   /* onglet Synthèse */
-  const aoc = new Map(); let totCad = 0, totVigne = 0;
+  const aoc = new Map(); let totCad = 0, totVigne = 0, totRpg = 0;
   lignes.forEach((r) => {
     const p = parRef.get(r.ref) || {}; totCad += p.contenance_m2 || 0;
-    if(r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2;
+    totVigne += vigneRef(r, p).m2; if(r.rpg && r.rpg.vigne_m2) totRpg += r.rpg.vigne_m2;
     ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || {n: 0, s: 0}; e.n++; e.s += a.surface_m2; aoc.set(a.appellation, e); });
   });
+  const garde = ["chiffre-louees", "chiffre-valeur", "chiffre-terres"].map((k) => $(k)).filter(Boolean);   /* envoi 67 : réaffichage après dépôt du casier */
   $("chiffres-synthese").innerHTML = chiffre(nf.format(lignes.length), "parcelles analysées") + chiffre(ha(totCad) + " ha", "surface cadastrale analysée")
-    + chiffre(ha(totVigne) + " ha", "vigne déclarée au registre" + (campagne ? " (" + campagne + ")" : "")) + chiffre(nf.format(aoc.size), "appellations rencontrées")
+    + chiffre(ha(totVigne) + " ha", "surface en vigne (" + libVigneRef() + ") ; registre PAC" + (campagne ? " " + campagne : "") + " : " + ha(totRpg) + " ha") + chiffre(nf.format(aoc.size), "appellations rencontrées")
     + chiffre(nf.format(aRegarder.length), "parcelles à regarder");
+  garde.forEach((e) => $("chiffres-synthese").appendChild(e));
   /* 01/12/2026 (demande de JFD) : anneau de répartition, chaque m² compté une seule fois, dans l'appellation la plus
      précise qui le couvre. La plus précise = celle qui couvre le moins de parcelles du portefeuille (Margaux avant
      Haut-Médoc, avant Médoc, avant Bordeaux) ; à égalité, la plus petite surface. */
@@ -2042,7 +2054,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=33");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=34");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -2065,7 +2077,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=33");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=34");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -2152,7 +2164,7 @@ function filtrerEcarts(motif){
 /* ---------- envoi 5 (30/11/2026) : valorisation indicative par le barème des vignes 2025 (tableau 4) ----------
    Arbitrage JFD : fourchette basse / haute parcelle par parcelle, sans moyenne, sans casier ; barèmes ministère et SAFER
    (le tableau 4 est commun : sources Groupe Safer et Agreste). Choix de Claude, à confirmer : appellation la mieux valorisée
-   parmi celles de la parcelle ; base = vigne déclarée au registre, plafonnée à la surface comprise dans cette appellation. */
+   parmi celles de la parcelle ; base = surface en vigne (casier, sinon nature de vigne au cadastre — envoi 67), plafonnée à la surface comprise dans cette appellation. */
 const sansAccent = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’']/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 /* rapprochements nommés (affichés comme tels) : appellation de l'INAO → lignes du barème */
 const RAPPROCHEMENTS = {
@@ -2199,7 +2211,7 @@ async function valoriser(){
     }
     if(!liste.length || (r.erreur && source === "Géoplateforme")) return;
     const p = parRef.get(r.ref) || {}, dep = r.ref.slice(0, 2);
-    const vigne = r.rpg && r.rpg.vigne_m2 ? r.rpg.vigne_m2 : 0;
+    const vigne = vigneRef(r, p).m2;   /* envoi 67 : casier, sinon nature de vigne au cadastre */
     let meilleur = null;
     liste.forEach((a) => {
       const m = lignesPour(dep, a.appellation);
@@ -2229,7 +2241,7 @@ async function valoriser(){
   $("t-valeur").tBodies[0].innerHTML = evaluees.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.libelle) + (x.rapprochement ? ' <span class="aide">rapprochement</span>' : "") + (x.source && x.source !== "Géoplateforme" ? ' <span class="aoc">attestation INAO</span>' : "") + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune parcelle évaluée.</td></tr>';
   const notes = [];
-  if(sansVigne.length) notes.push(sansVigne.length + " parcelle" + (sansVigne.length > 1 ? "s" : "") + " en nature de vigne et en aire d’appellation sans vigne déclarée au registre : non évaluée" + (sansVigne.length > 1 ? "s" : "") + " (" + sansVigne.slice(0, 12).map((x) => x.ref.slice(-6)).join(", ") + (sansVigne.length > 12 ? "…" : "") + ").");
+  if(sansVigne.length) notes.push(sansVigne.length + " parcelle" + (sansVigne.length > 1 ? "s" : "") + " en nature de vigne au cadastre et en aire d’appellation, absente" + (sansVigne.length > 1 ? "s" : "") + " du relevé du casier : non évaluée" + (sansVigne.length > 1 ? "s" : "") + " (" + sansVigne.slice(0, 12).map((x) => x.ref.slice(-6)).join(", ") + (sansVigne.length > 12 ? "…" : "") + ").");
   if(nonDiffuse.length) notes.push(nonDiffuse.length + " parcelle" + (nonDiffuse.length > 1 ? "s" : "") + " dont la ligne du barème n’est pas diffusée (ND) : non évaluée" + (nonDiffuse.length > 1 ? "s" : "") + ".");
   if(ETAT.inao) notes.push("Attestation de délimitation de l’INAO" + (numInao ? " n° " + numInao : "") + " déposée : elle prime sur la délimitation numérisée pour les parcelles qu’elle couvre. " + recalees + " parcelle" + (recalees > 1 ? "s" : "") + " évaluée" + (recalees > 1 ? "s" : "") + " sur ses appellations"
     + (partielsInao.length ? ", dont " + partielsInao.length + " partiellement en AOC (surface comprise selon la Géoplateforme, limite à lire sur le plan joint)" : "") + (horsInao.length ? " ; " + horsInao.length + " hors AOC selon l’attestation, évaluée" + (horsInao.length > 1 ? "s" : "") + " au barème des terres" : "") + ". Les autres parcelles restent évaluées d’après la Géoplateforme.");
@@ -2736,6 +2748,8 @@ async function lirePieces(fichiers){
     if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
     $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + ((r.prix || []).length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
+    /* envoi 67 : le relevé du casier devient la surface en vigne de référence : synthèse, écarts et valeur recalculés */
+    if(lus.some((r) => r.type === "cvi") && ETAT.resultats && ETAT.resultats.size){ afficher(); if(ETAT.bareme){ await valoriser(); await valoriserTerres(); } }
     if(ETAT.resultats && ETAT.resultats.size) voyants();   /* envoi 54 */
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
 }
@@ -3280,7 +3294,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=33");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=34");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
