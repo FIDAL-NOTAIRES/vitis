@@ -4,6 +4,7 @@
 //   GET  ?dossier=liste  historique de l'écran d'accueil (04/12/2026, envoi 47)
 //   GET  ?versions=SIREN / ?version=ID ; POST {action:"version"}  versions du dossier (envoi 49)
 //   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
+//   POST {action:"matrice", societe, siren, dossier, communes, auteur}  routage MATRICE en SIMULATION (envoi 56)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
@@ -143,7 +144,41 @@ async function interroger(url) {
   throw derniere;
 }
 
+// ---------- envoi 56 (04/12/2026) : PANIER AUTOMATIQUE — routage des extraits de matrice par MATRICE ----------
+// Même raccord que MARTEAU (api/matrice.js) : on APPELLE MATRICE par sa porte machine /api/import-marteau, avec le
+// jeton qui n'ouvre qu'elle (variable MATRICE_JETON, même valeur que MATRICE_JETON_MARTEAU sur le projet matrice).
+// SIMULATION FORCÉE par MATRICE (arbitrage du 09/09/2026) : VITIS obtient le service compétent commune par commune,
+// rien n'est écrit dans MATRICE ni envoyé ; engager la demande reste un geste humain dans MATRICE, sous Entra.
+const MATRICE = process.env.MATRICE_BASE || 'https://matrice-black.vercel.app';
+async function matrice(c, res) {
+  const initiales = String(c.auteur || '').trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+  const communes = Array.isArray(c.communes) ? c.communes : [];
+  if (!c.societe || !communes.length) return res.status(400).json({ erreur: 'société et communes requises' });
+  if (initiales.length < 2) return res.status(400).json({ erreur: 'initiales du demandeur requises : renseignez « Vous » sur l’écran d’accueil' });
+  const charge = {
+    dossier: c.dossier || `VITIS-${String(c.siren || '').replace(/\D/g, '')}-${new Date().toISOString().slice(0, 10)}`,
+    societe: String(c.societe), siren: c.siren || null, simulation: true,
+    communes: communes.map((x) => ({ code_insee: String(x.code_insee), nom_commune: x.nom_commune || null, nb_lots: Number(x.nb_lots) || 0 })),
+  };
+  const jeton = process.env.MATRICE_JETON;
+  if (!jeton) return res.status(503).json({ erreur: 'jeton machine MATRICE non posé sur le projet vitis (variable MATRICE_JETON, même valeur que MATRICE_JETON_MARTEAU du projet matrice)', charge_prete: charge });
+  try {
+    const r = await fetch(new URL('/api/import-marteau', MATRICE), {
+      method: 'POST', signal: AbortSignal.timeout(25000),
+      headers: { 'Content-Type': 'application/json', 'x-matrice-jeton': jeton, 'x-matrice-auteur': initiales },
+      body: JSON.stringify(charge),
+    });
+    const corps = await r.json().catch(() => ({ erreur: `réponse illisible (HTTP ${r.status})` }));
+    if (!r.ok) return res.status(r.status).json({ ...corps, erreur: corps.erreur || `MATRICE a refusé (HTTP ${r.status})`, charge_prete: charge });
+    return res.status(200).json({ ...corps, charge_prete: charge });
+  } catch (e) {
+    return res.status(502).json({ erreur: 'MATRICE indisponible', motif: String((e && e.message) || e), charge_prete: charge });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
+    if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
     || req.query?.notes != null || req.query?.note != null) return dossiers(req, res);
   const q = String(req.query?.q ?? '').trim();
