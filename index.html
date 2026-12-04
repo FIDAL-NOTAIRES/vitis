@@ -76,6 +76,7 @@
   .hist{border-right:1px solid var(--trait);padding-right:14px;max-height:72vh;overflow:auto}
   .hist-t{font:600 14.5px Georgia,serif;color:var(--accent-texte);margin:4px 0 6px}
   .hist-moi{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--gris);margin-bottom:8px}
+  .hist-moi input.a-remplir{border-color:#B3261E;box-shadow:0 0 0 2px rgba(179,38,30,.18)}
   .hist-moi input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--trait);border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px}
   .hist-l{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
   .hist-d{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
@@ -1073,27 +1074,27 @@ function motifs(r, p){
    risques élevés, en « points à vérifier ». */
 const FAMILLES_RISQUE = [
   {k: "propriete", nom: "Propriété et périmètre",
-    canard: "Les parcelles relevées au fichier des propriétaires sont détenues en pleine propriété par la société ; aucune société liée au BODACC ne conserve de parcelles à son nom et aucune procédure collective n’est publiée.",
+    canard: "Les parcelles relevées figurent au nom de la société en pleine propriété au fichier des propriétaires ; aucune société liée au BODACC ne conserve de parcelles à son nom et aucune procédure collective n’est publiée.",
     jaune: "La propriété et le périmètre n’appellent que des vérifications de second rang — [précision].",
     orange: "Une société liée conserve des parcelles à son nom ou un point de périmètre reste à qualifier — [précision].",
     carmin: "La propriété ou le périmètre présente une discordance à lever sur titres avant toute opération — [précision]."},
   {k: "surfaces", nom: "Surfaces et registre parcellaire",
-    canard: "Le cadastre, la parcelle dessinée et le registre parcellaire concordent pour les parcelles analysées.",
+    canard: "Le cadastre, la parcelle dessinée, le casier viticole et la déclaration de vigne concordent pour les parcelles analysées.",
     jaune: "Des écarts de surface mineurs sont relevés entre cadastre, dessin et registre ; ils appellent une explication sans mettre en cause la consistance du domaine — [précision].",
     orange: "Des écarts significatifs sont relevés entre les surfaces : la consistance du vignoble est à confirmer sur le relevé du casier et les documents d’arpentage — [précision].",
-    carmin: "La consistance du vignoble est discordante — [précision]."},
+    carmin: "Les surfaces relevées sont discordantes au point de mettre en cause la consistance du vignoble — [précision]."},
   {k: "appellations", nom: "Appellations et cahier des charges",
-    canard: "Les parcelles en vigne sont comprises dans une aire d’appellation et, au vu des pièces déposées, conformes au cahier des charges.",
+    canard: "Les parcelles en vigne sont comprises dans une aire d’appellation et, au vu des pièces déposées, conformes au cahier des charges pour les cépages et les densités contrôlés.",
     jaune: "Des situations transitoires ou à confirmer sont relevées au regard des appellations — [précision].",
-    orange: "Une partie du vignoble est en partie hors appellation ou sa situation reste à confirmer par l’attestation de l’INAO ou le relevé du casier — [précision].",
+    orange: "Une partie du vignoble paraît hors appellation ou sa situation reste à confirmer par l’attestation de l’INAO ou le relevé du casier — [précision].",
     carmin: "Des parcelles en vigne paraissent hors appellation ou non conformes au cahier des charges, avec une incidence directe sur la valeur — [précision]."},
   {k: "exploitation", nom: "Exploitation, baux et engagements",
-    canard: "Le mode de faire-valoir relevé est cohérent : parcelles exploitées en propriété, ou baux déposés concordants avec le casier, sans engagement relevé.",
+    canard: "Le mode de faire-valoir relevé est cohérent : parcelles en faire-valoir direct, ou baux déposés concordants avec le casier, sans engagement relevé.",
     jaune: "Le mode de faire-valoir n’appelle que des vérifications de second rang — [précision].",
     orange: "Des parcelles sont exploitées sans titre produit, ou les baux et engagements relevés appellent des vérifications — [précision].",
-    carmin: "Le mode de faire-valoir présente une discordance — [précision]."},
+    carmin: "Le mode de faire-valoir relevé est discordant avec les titres ou le casier : le droit d’exploiter les parcelles est à établir avant toute opération — [précision]."},
   {k: "urbanisme", nom: "Urbanisme, accès et bâtiments",
-    canard: "Les parcelles relevées sont en zone agricole, sans servitude autre que la protection du vignoble, et les constructions relevées sont couvertes par des autorisations.",
+    canard: "Les parcelles relevées sont classées en zone agricole ou viticole, sans servitude d’utilité publique relevée, et des autorisations d’urbanisme sont recensées pour les constructions relevées.",
     jaune: "Des servitudes ou constats d’urbanisme de second rang sont relevés — [précision].",
     orange: "Des constats d’urbanisme, d’accès ou de bâti appellent des pièces ou une analyse — [précision].",
     carmin: "Une servitude d’urbanisme est susceptible d’affecter l’usage ou la consistance des parcelles — [précision]."},
@@ -1103,10 +1104,10 @@ const FAMILLES_RISQUE = [
     orange: "Des protections patrimoniales ou des rubriques de l’état des risques concernent les parcelles ; leurs prescriptions restent à analyser — [précision].",
     carmin: "Une protection ou un risque majeur affecte les parcelles — [précision]."},
   {k: "societe", nom: "Société, marques et marché",
-    canard: "Les dépôts au registre national des entreprises sont à jour, les marques relevées sont au nom de la société et aucune mutation récente n’est publiée.",
+    canard: "Les dépôts au registre national des entreprises sont à jour, les marques relevées sont au nom de la société et aucune mutation récente des parcelles n’apparaît dans les données de valeurs foncières.",
     jaune: "Des points de second rang sont relevés sur la société, ses marques ou les mutations publiées — [précision].",
     orange: "Des points relatifs à la société, à ses marques ou au cadre de l’opération appellent une vérification — [précision].",
-    carmin: "Un point relatif à la société affecte l’opération — [précision]."},
+    carmin: "Un point relatif à la société, à ses marques ou au cadre de l’opération est susceptible d’en affecter la réalisation — [précision]."},
 ];
 /* type d'alerte → famille, niveau ; client = phrase prudente de la note client (niveau élevé seulement) */
 const NIVEAUX_RISQUE = [
@@ -1140,7 +1141,7 @@ const NIVEAUX_RISQUE = [
   [28, "exploitation", "Aides et engagements attachés aux vignes", "moyen"],
   [29, "urbanisme", "Vigne en zone non agricole", "moyen"],
   [30, "urbanisme", "Vigne en partie hors zone agricole", "faible"],
-  [31, "urbanisme", "Emplacement réservé ou zone d’aménagement concerté", "eleve", (n) => n + " parcelle(s) sont concernées par un emplacement réservé ou une zone d’aménagement concerté au document d’urbanisme : la portée de ces dispositions est à vérifier."],
+  [31, "urbanisme", "Emplacement réservé ou zone d’aménagement concerté", "eleve", (n) => n + " parcelle(s) sont concernées par un emplacement réservé ou une zone d’aménagement concerté au document d’urbanisme ou à ses annexes : la portée de ces dispositions est à vérifier."],
   [32, "urbanisme", "Espace boisé classé ou plan de prévention des risques", "moyen"],
   [33, "urbanisme", "Autre servitude ou prescription", "faible"],
   [34, "urbanisme", "Îlot sans accès apparent", "moyen"],
@@ -1155,6 +1156,7 @@ const NIVEAUX_RISQUE = [
   [43, "societe", "Marque dont le déposant n’est pas la société", "moyen"],
   [44, "societe", "Mutation récente d’une parcelle de la société (DVF)", "faible"],
   [45, "societe", "SAFER et contrôle des structures (éléments d’appréciation)", "moyen"],
+  [46, "societe", "Marque de la société expirant dans les 12 mois", "faible"],   /* envoi 59 (04/12/2026, choix de JFD) */
 ].map(([n, famille, lib, niveau, client]) => ({n, famille, lib, niveau, client}));
 const LIB_NIVEAU = {faible: "faible", moyen: "moyen", eleve: "élevé"}, COULEUR_NIVEAU = {eleve: "carmin", moyen: "orange", faible: "jaune"};
 const RANG_NIVEAU = {faible: 1, moyen: 2, eleve: 3};
@@ -1208,7 +1210,13 @@ function alertesDossier(){
   const RQ = ETAT.risques; if(RQ && RQ.resume) ajoute(41, compte(RQ.resume, (b) => b.rubriques.length));
   const R6 = ETAT.rne; if(R6 && R6.lignes) ajoute(42, compte(R6.lignes, (x) => !x.erreur && (!x.statuts || !x.compte)));
   const M6 = ETAT.marques, soc = nomNormal((ETAT.societe || {}).denomination);
-  if(M6 && M6.vigueur) ajoute(43, compte(M6.vigueur, (x) => soc && !nomNormal(x.deposant).includes(soc)));
+  /* envoi 59 (04/12/2026, choix de JFD) : pas d'alerte 43 pour les marques des sociétés liées du groupe (montage souvent voulu ;
+     elles restent dans les pièces à demander) ; alerte jaune 46 pour une marque de la société expirant dans les 12 mois. */
+  const propres = M6 && M6.vigueur ? M6.vigueur.filter((x) => x.role === "société auditée") : [];
+  ajoute(43, compte(propres, (x) => soc && !nomNormal(x.deposant).includes(soc)));
+  const dans12 = (x) => { const t = String(x.expire_le || "").split("/"); if(t.length !== 3) return false;
+    const fin = new Date(+t[2], +t[1] - 1, +t[0]), lim = new Date(); lim.setFullYear(lim.getFullYear() + 1); return !isNaN(fin) && fin >= new Date() && fin <= lim; };
+  ajoute(46, compte(propres, dans12));
   const DV = ETAT.dvf; if(DV && DV.historique) ajoute(44, DV.historique.length);
   if(ETAT.appreciation && (ETAT.appreciation.regles || []).length) ajoute(45, 1);
   return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null}));
@@ -1227,7 +1235,7 @@ function voyants(){
   z.hidden = false;
   z.innerHTML = '<h3 style="margin-top:0">Voyants par famille</h3><div class="voyants">' + ETAT.voyants.familles.map((f) => '<div class="voyant v-' + f.couleur + '"><div class="v-t"><span class="v-rond"></span>' + echap(f.nom) + "</div><p>" + echap(f.phrase) + "</p>"
     + (f.alertes.length ? '<ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul>" : "") + "</div>").join("") + "</div>"
-    + '<p class="aide">Niveaux fixés par une liste préconfigurée (45 types d’alerte), modifiable par l’administrateur général seulement. Seuls les risques élevés passent sur la note client, en points à vérifier' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
+    + '<p class="aide">Niveaux fixés par une liste préconfigurée (46 types d’alerte), modifiable par l’administrateur général seulement. Seuls les risques élevés passent sur la note client, en points à vérifier' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
 }
 
 /* ---------- envoi 51 (04/12/2026, arbitrage JFD du 03/12) : CONTRÔLE DES SURFACES par parcelle ----------
@@ -1677,7 +1685,7 @@ function courriel(dest, items, relance){
       : "Dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "") + ", nous vous remercions de bien vouloir nous transmettre les pièces suivantes :\n\n")
     + items.map((x, i) => (i + 1) + ". " + x.libelle + (relance ? " (demandée le " + dateCourte(x.demandee_le) + ")" : "")).join("\n")
     + "\n\nNous restons à votre disposition pour toute précision.";
-  const sig = {nom: nomContact(notaire), fonction: notaire.fonction || "Notaire", telephone: notaire.telephone || "", courriel: notaire.courriel || ""};
+  const sig = signataire();
   return {a: c.courriel || "", cc, objet, message: corps, sig,
     corps: corps + "\n\nBien cordialement,\n\n" + [sig.nom, sig.fonction, "FIDAL Notaires", "3 place de la Madeleine – 75008 Paris", sig.telephone, sig.courriel].filter(Boolean).join("\n")};
 }
@@ -1715,7 +1723,9 @@ function telechargerEml(m, dest){
 const initiales = (nom) => String(nom || "").split(/[\s\-]+/).filter(Boolean).map((m) => m.normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase()).join("").replace(/[^A-Z]/g, "").slice(0, 4);
 async function routageMatrice(b, z){
   const soc = ETAT.societe || {}, parCommune = new Map();
-  (ETAT.parcelles || []).forEach((p) => { const k = p.ref.slice(0, 5), e = parCommune.get(k) || {code_insee: k, nom_commune: p.commune || null, nb_lots: 0}; e.nb_lots++; parCommune.set(k, e); });
+  /* envoi 59 (04/12/2026, choix de JFD après vérification du code de MATRICE) : 1 lot par commune — une demande d'extrait par
+     commune couvre toutes les parcelles de la société ; dans MATRICE, un lot = un site, et nb_lots ne sert ni au routage ni aux frais. */
+  (ETAT.parcelles || []).forEach((p) => { const k = p.ref.slice(0, 5); if(!parCommune.has(k)) parCommune.set(k, {code_insee: k, nom_commune: p.commune || null, nb_lots: 1}); });
   if(!parCommune.size){ z.innerHTML = '<p class="etat erreur">Aucune parcelle : lancez d’abord le relevé des parcelles.</p>'; return; }
   b.disabled = true; z.innerHTML = '<p class="aide">Routage par MATRICE…</p>';
   let d, ok = false;
@@ -1737,6 +1747,7 @@ async function routageMatrice(b, z){
     + ((d.nonResolues || []).length ? '<p class="ecart">Communes non identifiées par MATRICE : ' + echap(d.nonResolues.map((x) => x.nom || x.code || JSON.stringify(x)).join(", ")) + "</p>" : "");
 }
 function brouillon(dest, relance){
+  if(!exigerMoi()) return;
   if(relance && !peutRelancer()){ alert(motifRelance()); return; }
   const D = ETAT.dossier, toutes = piecesDuDossier(), cadre = $("br-" + dest);
   const items = relance ? toutes.filter((x) => x.statut === "demandee" && x.dest === dest && jours(x.derniere_relance || x.demandee_le) >= RAPPEL_RELANCE)
@@ -1756,7 +1767,7 @@ function brouillon(dest, relance){
     html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) + " (deuxième relance ou suivante)" : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
       + '<textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
       + '<div class="ligne">' + (m.a ? '<button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button>' : "") + '<button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div>'
-      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (nomContact(contact("notaire")) ? "" : " Renseignez le notaire du dossier pour compléter la signature.") + "</p>";
+      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (!moi() ? " Renseignez « Vous » en haut de l’écran : le courriel est signé à votre nom." : signataire().reconnu ? "" : " Votre nom ne figure ni comme notaire ni comme collaborateur du dossier : complétez votre fonction, votre téléphone et votre courriel dans la signature avant l’envoi.") + "</p>";
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
   cadre.innerHTML = html; cadre.hidden = false;
@@ -1790,11 +1801,33 @@ function brouillon(dest, relance){
 const HIST = {liste: [], charge: false, erreur: null};
 const moi = () => { try{ return (localStorage.getItem("vitis-moi") || "").trim(); }catch(e){ return ""; } };
 const sansAcc = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function estMoi(x, m){
+  const n = sansAcc([x.prenom, x.nom].filter(Boolean).join(" ")), n2 = sansAcc([x.nom, x.prenom].filter(Boolean).join(" "));
+  return !!(m && n && (n === m || n2 === m || (x.nom && m.includes(sansAcc(x.nom)) && (!x.prenom || m.includes(sansAcc(x.prenom))))));
+}
 function estAMoi(d){
   const m = sansAcc(moi()); if(!m) return false;
   const c = d.contacts || {};
-  return ["notaire", "collaborateur"].some((k) => { const x = c[k] || {}; const n = sansAcc([x.prenom, x.nom].filter(Boolean).join(" ")), n2 = sansAcc([x.nom, x.prenom].filter(Boolean).join(" "));
-    return n && (n === m || n2 === m || (x.nom && m.includes(sansAcc(x.nom)) && (!x.prenom || m.includes(sansAcc(x.prenom))))); });
+  return ["notaire", "collaborateur"].some((k) => estMoi(c[k] || {}, m));
+}
+/* envoi 59 (04/12/2026, choix de JFD) : le courriel de demande de pièces est signé par la PERSONNE CONNECTÉE (champ « Vous »),
+   et non plus par le notaire du dossier. Si « Vous » correspond au notaire ou au collaborateur du dossier, sa fonction, son
+   téléphone et son courriel sont repris ; sinon le nom seul, à compléter dans Outlook. « Vous » vide : signature à compléter. */
+/* envoi 59 (04/12/2026, choix de JFD) : « Vous » OBLIGATOIRE pour le brouillon de courriel, la note interne et la note client ;
+   l'analyse reste possible sans. Rempli d'office quand CARNET donnera la personne connectée. */
+function exigerMoi(){
+  if(moi()) return true;
+  alert("Indiquez d’abord votre nom dans le champ « Vous », en haut de l’historique : il signe les courriels et marque l’auteur des notes.");
+  const c = $("moi"); if(c){ c.focus(); c.classList.add("a-remplir"); }
+  return false;
+}
+function signataire(){
+  const m = sansAcc(moi()), c = (ETAT.dossier || {}).contacts || {};
+  for(const k of ["notaire", "collaborateur"]){
+    const x = c[k] || {};
+    if(estMoi(x, m)) return {nom: nomContact(x), fonction: x.fonction || (k === "notaire" ? "Notaire" : ""), telephone: x.telephone || "", courriel: x.courriel || "", reconnu: true};
+  }
+  return {nom: moi(), fonction: "", telephone: "", courriel: "", reconnu: false};
 }
 async function chargerHistorique(){
   try{
@@ -1938,6 +1971,7 @@ async function telechargerNote(id){
 }
 /* envoi 54 : note client (PDF), jsPDF chargé au premier clic ; seuls les risques élevés, sans valeur ; conservée et inscrite */
 $("b-client").addEventListener("click", async () => {
+  if(!exigerMoi()) return;
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
@@ -1960,6 +1994,7 @@ $("b-client").addEventListener("click", async () => {
 });
 const enBase64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
 $("b-note").addEventListener("click", async () => {
+  if(!exigerMoi()) return;
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
@@ -1995,7 +2030,7 @@ document.addEventListener("click", (e) => { if(e.target && e.target.id === "voir
 
 $("q").addEventListener("input", proposerDossiers);
 $("moi").value = moi();
-$("moi").addEventListener("change", () => { try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); if(ETAT.dossier && $("dem-paniers")) majPaniers(); });
+$("moi").addEventListener("change", () => { $("moi").classList.remove("a-remplir"); try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); if(ETAT.dossier && $("dem-paniers")) majPaniers(); });
 $("nv-ouvrir").addEventListener("click", ouvrirNouveau);
 $("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; });
 chargerHistorique();
