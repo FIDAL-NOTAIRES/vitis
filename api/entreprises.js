@@ -1,6 +1,7 @@
 // VITIS — /api/entreprises : annuaire des entreprises ET dossiers conservés (03/12/2026, envoi 46)
 //   GET  ?q=…            recherche dans l'annuaire (repris de MARTEAU le 30/11/2026)
 //   GET  ?dossier=SIREN  lit le dossier conservé de la société (demande de pièces, destinataires)
+//   GET  ?dossier=liste  historique de l'écran d'accueil (04/12/2026, envoi 47)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
@@ -40,6 +41,13 @@ async function table(sql) {
 async function dossiers(req, res) {
   try {
     const sql = base(); await table(sql);
+    if (req.method === 'GET' && req.query.dossier === 'liste') {
+      // 04/12/2026 (envoi 47) : historique de l'écran d'accueil — tous les dossiers de l'équipe, les plus récemment ouverts en tête
+      const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'compte' AS compte,
+          donnees->>'dernier_acces' AS dernier_acces, donnees->>'siege' AS siege
+        FROM vitis_dossiers ORDER BY COALESCE((donnees->>'dernier_acces')::timestamptz, maj_le) DESC LIMIT 500`;
+      return res.status(200).json({ dossiers: r });
+    }
     if (req.method === 'GET') {
       const siren = String(req.query.dossier || '').replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
