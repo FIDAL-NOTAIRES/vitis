@@ -1547,7 +1547,20 @@ function majEtatDossier(){
   e.className = "etat" + (ETAT.dossierSource === "navigateur" ? " erreur" : "");
   e.textContent = ETAT.dossierSource === "navigateur"
     ? "Dossier rangé dans ce navigateur seulement (" + (ETAT.dossierMotif || "base indisponible") + ") : les demandes ne seront pas visibles depuis un autre poste."
-    : ETAT.dossierSource === "base" ? "Dossier conservé dans la base de l’étude" + (ETAT.dossier.ouvert_le ? ", ouvert le " + dateCourte(ETAT.dossier.ouvert_le) : "") + (ETAT.dossier.mode === "express" ? " — note express." : " — audit complet.") : "";
+    : ETAT.dossierSource === "base" ? "Dossier conservé dans la base de l’étude" + (ETAT.dossier.ouvert_le ? ", ouvert le " + dateCourte(ETAT.dossier.ouvert_le) : "") + (ETAT.dossier.mode === "express" ? " — note express." : " — audit complet" + (ETAT.dossier.passe_audit_le ? " (note express transformée le " + dateCourte(ETAT.dossier.passe_audit_le) + (ETAT.dossier.passe_audit_par ? " par " + ETAT.dossier.passe_audit_par : "") + ")" : "") + ".") : "";
+  /* envoi 55 (04/12/2026, arbitrage JFD du 03/12) : note express TRANSFORMABLE en audit complet SANS RELANCER l'analyse —
+     même dossier, mêmes sources déjà interrogées, versions conservées ; le passage est daté et nommé dans le dossier */
+  if(ETAT.dossier.mode === "express"){
+    const b = document.createElement("button"); b.type = "button"; b.className = "lien"; b.textContent = "Transformer en audit complet";
+    b.title = "Le dossier devient un audit complet sans relancer l’analyse : les sources déjà interrogées, les pièces et les versions sont conservées.";
+    b.addEventListener("click", transformerEnAudit); e.appendChild(document.createTextNode(" ")); e.appendChild(b);
+  }
+}
+function transformerEnAudit(){
+  const D = ETAT.dossier; if(!D || D.mode !== "express") return;
+  if(!confirm("Transformer la note express en audit complet ? L’analyse n’est pas relancée : tout ce qui a été interrogé est conservé.")) return;
+  D.mode = "audit"; D.passe_audit_le = new Date().toISOString(); D.passe_audit_par = moi() || "";
+  sauverDossier(); majEtatDossier();
 }
 function remplirContacts(){
   const C = ETAT.dossier.contacts || {};
