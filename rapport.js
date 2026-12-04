@@ -231,9 +231,9 @@
     const SF = ETAT.surfaces;
     if (SF) {
       corps.push(sous("Contrôle des surfaces : cadastre, dessin, casier viticole"));
-      corps.push(p("Pour chaque parcelle, la contenance du cadastre, la surface de la parcelle dessinée et la surface plantée au relevé du casier viticole. Une surface plantée inférieure à la contenance est normale ; quand deux sources concordent, celle qui s’écarte est désignée." + (SF.cvi ? "" : " Relevé du casier non déposé : seuls cadastre et dessin sont comparés."), { size: 18 }));
-      if (SF.lignes.length) corps.push(tableau(["Parcelle", "Commune", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "S’écarte", "Constat"],
-        SF.lignes.map((x) => [x.ref, x.commune, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.source, x.constat]), [2, 3, 4], [14, 12, 9, 9, 9, 11, 36]));
+      corps.push(p("Pour chaque parcelle, la contenance du cadastre, la surface de la parcelle dessinée, la surface plantée au relevé du casier viticole et la vigne déclarée au registre parcellaire, qui départage quand le casier ne porte pas la parcelle. Une surface plantée inférieure à la contenance est normale ; quand deux sources concordent, celle qui s’écarte est désignée." + (SF.cvi ? "" : " Relevé du casier non déposé."), { size: 18 }));
+      if (SF.lignes.length) corps.push(tableau(["Parcelle", "Commune", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "Registre (m²)", "S’écarte", "Constat"],
+        SF.lignes.map((x) => [x.ref, x.commune, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.rpg == null ? "—" : nf.format(x.rpg), x.source, x.constat]), [2, 3, 4, 5], [13, 11, 9, 9, 9, 9, 11, 29]));
       else corps.push(p("Les surfaces concordent."));
     }
 
@@ -561,8 +561,8 @@
       if (L6.procedure_collective && L6.procedure_collective.en_cours) corps.push(p("Procédure collective en cours : " + L6.procedure_collective.nature + " (" + new Date(L6.procedure_collective.date).toLocaleDateString("fr-FR") + ").", { bold: true })); }]);
     const SF = ETAT.surfaces;
     if (SF && SF.lignes.length) fam.push(["Contrôle des surfaces (cadastre, dessin, casier viticole)", SF.lignes.length, () => {
-      corps.push(tableau(["Parcelle", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "S’écarte", "Constat"],
-        SF.lignes.map((x) => [x.ref, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.source, x.constat]), [1, 2, 3], [15, 10, 10, 10, 13, 42])); }]);
+      corps.push(tableau(["Parcelle", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "Registre (m²)", "S’écarte", "Constat"],
+        SF.lignes.map((x) => [x.ref, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.rpg == null ? "—" : nf.format(x.rpg), x.source, x.constat]), [1, 2, 3, 4], [14, 9, 9, 9, 9, 12, 38])); }]);
     if (louees.length) fam.push(["Parcelles supposées louées (baux à réclamer)", louees.length, () => {
       corps.push(tableau(["Parcelle non détenue", "Commune", "Vigne déclarée (m²)", "D’un seul tenant avec"],
         louees.map((x) => [x.ref, x.commune || "", nf.format(x.recouvre_m2 || 0), (x.avec || []).join(", ")]), [2], [20, 18, 15, 47])); }]);
