@@ -202,7 +202,10 @@ async function notaires(res) {
     const tri = (a, b) => (a.nom + ' ' + a.prenom).localeCompare(b.nom + ' ' + b.prenom, 'fr');
     const actifs = (d.personnes || []).filter((p) => p && p.actif !== false);
     const liste = actifs.filter(estNotaire).map((p) => fiche(p, 'Notaire')).sort(tri);
-    const collaborateurs = actifs.filter((p) => !estNotaire(p)).map((p) => fiche(p, '')).sort(tri);
+    // envoi 69 (04/12/2026, JFD) : hors liste, les adresses partagées (comptabilité, formalités) et la négociation
+    const partagee = (p) => /^(comptabilite|comptabilite\.client|formalites)@/i.test(String(p.courriel || p.email || '').trim());
+    const nego = (p) => /n[ée]go/i.test(String(p.fonction || ''));
+    const collaborateurs = actifs.filter((p) => !estNotaire(p) && !partagee(p) && !nego(p)).map((p) => fiche(p, '')).sort(tri);
     return res.status(200).json({ notaires: liste, collaborateurs });
   } catch (e) {
     return res.status(502).json({ erreur: 'CARNET ne répond pas', motif: String((e && e.message) || e) });
