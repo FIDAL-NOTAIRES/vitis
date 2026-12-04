@@ -437,7 +437,7 @@
     </div>
 
     <div data-panneau="ecarts" hidden>
-      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % et de 100 m² entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne déclarée au registre d’une surface différente de plus de 10 % et de 500 m², ou vigne hors appellation (l’absence au registre n’est pas retenue : il ne recense que les exploitants qui demandent les aides de la PAC) ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
+      <p class="aide" style="margin-top:0">Seules les parcelles à regarder : écart de plus de 5 % et de 100 m² entre le cadastre et la parcelle dessinée ; pour les parcelles en nature de vigne, vigne déclarée au registre (100 m² au moins) d’une surface différente de plus de 10 % et de 500 m², ou vigne hors appellation (l’absence au registre n’est pas retenue : il ne recense que les exploitants qui demandent les aides de la PAC) ; pour les autres, vigne déclarée au registre ; et les parcelles sans réponse.</p>
       <div class="chiffres" id="motifs-ecarts" style="margin:10px 0"></div>
       <p class="aide" id="filtre-ecarts" hidden></p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
@@ -1067,6 +1067,7 @@ function vigneRef(r, p){
   return {m2: p && p.vigne ? (p.contenance_m2 || 0) : 0, source: "cadastre"};
 }
 const libVigneRef = () => ETAT.cviParParcelle ? "relevé du casier viticole" : "nature de vigne au cadastre";
+const VIGNE_DECLAREE_MIN = 100;   /* m² — envoi 68 */
 function motifs(r, p){
   const m = [], cad = p.contenance_m2 || 0, autres = droitsAutres(p);
   if(autres.length) m.push("droit de la société autre que la pleine propriété : " + autres.map((d) => DROITS[d] || "code « " + d + " »").join(", "));
@@ -1079,7 +1080,9 @@ function motifs(r, p){
   if(p.vigne){
     /* envoi 67 : l'absence au registre n'est plus un motif (domaines qui ne demandent pas les aides de la PAC) ;
        seule une vigne DÉCLARÉE d'une surface différente reste à regarder */
-    if(vg > 0 && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE)) m.push("vigne déclarée différente du cadastre");
+    /* envoi 68 (04/12/2026, JFD « on va retenir 100 m² pour l'instant ») : une vigne déclarée de moins de 100 m² sur la
+       parcelle est un débord de dessin d'une vigne voisine, non un écart */
+    if(vg >= VIGNE_DECLAREE_MIN && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE)) m.push("vigne déclarée différente du cadastre");
   } else if(vg > Math.max(100, 0.15 * cad)) m.push("vigne déclarée sur une parcelle qui n’est pas en nature de vigne au cadastre");
   const a = r.appellations || {};
   if(a.erreur) m.push("appellations indisponibles");
