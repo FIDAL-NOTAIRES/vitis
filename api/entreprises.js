@@ -2,6 +2,7 @@
 //   GET  ?q=…            recherche dans l'annuaire (repris de MARTEAU le 30/11/2026)
 //   GET  ?dossier=SIREN  lit le dossier conservé de la société (demande de pièces, destinataires)
 //   GET  ?dossier=liste  historique de l'écran d'accueil (04/12/2026, envoi 47)
+//   GET  ?versions=SIREN / ?version=ID ; POST {action:"version"}  versions du dossier (envoi 49)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
@@ -36,11 +37,29 @@ async function table(sql) {
   await sql`CREATE TABLE IF NOT EXISTS vitis_dossiers (
     siren text PRIMARY KEY, denomination text, ouvert_le timestamptz NOT NULL DEFAULT now(),
     maj_le timestamptz NOT NULL DEFAULT now(), donnees jsonb NOT NULL DEFAULT '{}'::jsonb)`;
+  // 04/12/2026 (envoi 49) : chaque analyse terminée est conservée comme VERSION du dossier (arbitrage du 03/12) ;
+  // contenu = écran figé (synthèse, écarts, valorisation, pièces), consultable à l'écran seulement
+  await sql`CREATE TABLE IF NOT EXISTS vitis_versions (
+    id bigserial PRIMARY KEY, siren text NOT NULL, n integer NOT NULL, cree_le timestamptz NOT NULL DEFAULT now(),
+    auteur text, mode text, resume jsonb NOT NULL DEFAULT '{}'::jsonb, contenu text NOT NULL DEFAULT '')`;
+  await sql`CREATE INDEX IF NOT EXISTS vitis_versions_siren ON vitis_versions (siren, n)`;
   _table = true;
 }
 async function dossiers(req, res) {
   try {
     const sql = base(); await table(sql);
+    if (req.method === 'GET' && req.query.versions != null) {
+      const siren = String(req.query.versions).replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const r = await sql`SELECT id, n, cree_le, auteur, mode, resume FROM vitis_versions WHERE siren = ${siren} ORDER BY n DESC`;
+      return res.status(200).json({ versions: r });
+    }
+    if (req.method === 'GET' && req.query.version != null) {
+      const id = String(req.query.version);
+      if (!/^\d+$/.test(id)) return res.status(400).json({ erreur: 'version illisible' });
+      const r = await sql`SELECT id, siren, n, cree_le, auteur, mode, resume, contenu FROM vitis_versions WHERE id = ${id}::bigint`;
+      return r[0] ? res.status(200).json({ version: r[0] }) : res.status(404).json({ erreur: 'version introuvable' });
+    }
     if (req.method === 'GET' && req.query.dossier === 'liste') {
       // 04/12/2026 (envoi 47) : historique de l'écran d'accueil — tous les dossiers de l'équipe, les plus récemment ouverts en tête
       const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'compte' AS compte,
@@ -55,6 +74,17 @@ async function dossiers(req, res) {
       return res.status(200).json({ dossier: r[0] || null });
     }
     let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
+    if (c && c.action === 'version') {
+      const siren = String(c.siren || '').replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const contenu = String(c.contenu || '');
+      if (contenu.length > 3000000) return res.status(413).json({ erreur: 'version trop volumineuse' });
+      const r = await sql`INSERT INTO vitis_versions (siren, n, auteur, mode, resume, contenu)
+        VALUES (${siren}, (SELECT COALESCE(MAX(n), 0) + 1 FROM vitis_versions WHERE siren = ${siren}), ${String(c.auteur || '')}, ${String(c.mode || '')},
+          ${JSON.stringify(c.resume && typeof c.resume === 'object' ? c.resume : {})}::jsonb, ${contenu})
+        RETURNING id, n, cree_le`;
+      return res.status(200).json({ version: r[0] });
+    }
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
     const donnees = c.donnees && typeof c.donnees === 'object' ? c.donnees : {};
@@ -83,7 +113,7 @@ async function interroger(url) {
 }
 
 export default async function handler(req, res) {
-  if (req.method === 'POST' || req.query?.dossier != null) return dossiers(req, res);
+  if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null) return dossiers(req, res);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
