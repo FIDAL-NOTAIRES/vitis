@@ -1302,8 +1302,8 @@ function remplirContacts(){
   const C = ETAT.dossier.contacts || {};
   $("dem-contacts").innerHTML = CONTACTS.map((c) => { const v = C[c.k] || {};
     return '<fieldset class="contact"><legend>' + c.nom + (c.aide ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
-      + ["prenom", "nom", "courriel"].map((f) => '<input type="' + (f === "courriel" ? "email" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
-        + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique"}[f] + '" value="' + echap(v[f] || "") + '">').join("") + "</fieldset>"; }).join("");
+      + ["prenom", "nom", "courriel"].concat(c.k === "notaire" || c.k === "collaborateur" ? ["fonction", "telephone"] : []).map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
+        + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("") + "</fieldset>"; }).join("");
   $("dem-contacts").querySelectorAll("input").forEach((i) => i.addEventListener("input", () => {
     const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {}; C2[i.dataset.contact] = C2[i.dataset.contact] || {};
     C2[i.dataset.contact][i.dataset.champ] = i.value.trim(); sauverDossier(); majPaniers(); }));
@@ -1390,8 +1390,40 @@ function courriel(dest, items, relance){
     + (relance ? "Sauf erreur de notre part, nous n’avons pas encore reçu les pièces suivantes, demandées dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + " :\n\n"
       : "Dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "") + ", nous vous remercions de bien vouloir nous transmettre les pièces suivantes :\n\n")
     + items.map((x, i) => (i + 1) + ". " + x.libelle + (relance ? " (demandée le " + dateCourte(x.demandee_le) + ")" : "")).join("\n")
-    + "\n\nNous restons à votre disposition pour toute précision.\n\nBien cordialement,\n\n" + (nomContact(notaire) ? nomContact(notaire) + "\nNotaire\n" : "") + "FIDAL Notaires";
-  return {a: c.courriel || "", cc, objet, corps};
+    + "\n\nNous restons à votre disposition pour toute précision.";
+  const sig = {nom: nomContact(notaire), fonction: notaire.fonction || "Notaire", telephone: notaire.telephone || "", courriel: notaire.courriel || ""};
+  return {a: c.courriel || "", cc, objet, message: corps, sig,
+    corps: corps + "\n\nBien cordialement,\n\n" + [sig.nom, sig.fonction, "FIDAL Notaires", "3 place de la Madeleine – 75008 Paris", sig.telephone, sig.courriel].filter(Boolean).join("\n")};
+}
+/* envoi 48 (04/12/2026, accord de JFD) : le brouillon porte la SIGNATURE COMMUNE de l'étude, celle du module de signature
+   (connexion-omega.vercel.app/signature/signature-modele.html, reprise à l'identique de la signature Outlook, logos hébergés
+   en ligne parce qu'Outlook bloque les images incorporées), remplie avec le notaire du dossier. Le lien « mailto » ne passe que
+   du texte brut : le brouillon est donc remis en fichier .eml (marqué « non envoyé », Outlook l'ouvre prêt à partir). */
+const SIG_MODELE = '<p style="margin:0;font-size:10pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">{{FORMULE}}</p>\n<p style="margin:0">&nbsp;</p>\n<table border="0" cellspacing="0" cellpadding="0" width="715" style="width:715px;border-collapse:collapse">\n  <tr>\n    <td width="176" valign="top" style="width:176px;border-right:1px solid #000;padding:0 7px">\n      <p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p><p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p><p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n      <p style="margin:0"><img src="https://connexion-omega.vercel.app/signature/logo-fidal-notaires.png" width="145" height="72" alt="FIDAL Notaires" style="display:block;width:145px;height:72px;border:0"></p>\n    </td>\n    <td width="325" valign="top" style="width:325px;border-right:1px solid #000;padding:0 7px">\n      <p style="margin:0;font-size:8pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n      <p style="margin:0 0 4px 15px;font-size:16pt;font-family:Georgia,serif;color:#33838B">{{NOM}}</p>\n      <p style="margin:0 0 0 15px;font-size:10pt;line-height:115%;font-family:\'Segoe UI\',sans-serif;color:#0F2238">{{FONCTION}}</p>\n      <p style="margin:0 0 0 15px;font-size:10pt;line-height:115%;font-family:\'Segoe UI\',sans-serif;color:#0F2238">{{SERVICE}}</p>\n      <p style="margin:0 0 0 15px;font-size:9pt;line-height:115%;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n      <p style="margin:0 0 0 15px;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">{{TELEPHONE}}</p>\n      <p style="margin:0 0 0 15px;font-size:9pt;font-family:\'Segoe UI\',sans-serif"><a href="mailto:{{COURRIEL}}" style="color:#0563C1;text-decoration:underline">{{COURRIEL}}</a></p>\n      <p style="margin:0 0 0 15px;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">3 Place de la Madeleine –&nbsp;75008 Paris</p>\n      <p style="margin:0;font-size:8pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n    </td>\n    <td width="213" valign="top" style="width:213px;padding:0 7px">\n      <p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p><p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p><p style="margin:0;font-size:9pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n      <p style="margin:0"><img src="https://connexion-omega.vercel.app/signature/logo-notaires-de-france.png" width="78" height="74" alt="Notaires de France" style="display:block;width:78px;height:74px;border:0"></p>\n    </td>\n  </tr>\n</table>\n<p style="margin:0;font-size:7pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p><p style="margin:0;font-size:7pt;font-family:\'Segoe UI\',sans-serif;color:#0F2238">&nbsp;</p>\n<p style="margin:0;text-align:justify;font-size:8pt;font-family:\'Segoe UI\',sans-serif;color:#000"><b>Confidentiel&nbsp;: </b>Cet e-mail et ses pièces jointes contiennent des informations confidentielles protégées par le secret professionnel. S\'il ne vous est pas destiné, nous vous remercions de le détruire immédiatement, sans le copier ni révéler ou transmettre son contenu à quiconque.</p>';
+function signatureHtml(sig){
+  const t = (x) => echap(x || "");
+  return SIG_MODELE.replace(/\{\{FORMULE\}\}/g, "Bien cordialement,").replace(/\{\{NOM\}\}/g, t(sig.nom)).replace(/\{\{FONCTION\}\}/g, t(sig.fonction))
+    .replace(/\{\{SERVICE\}\}/g, "").replace(/\{\{TELEPHONE\}\}/g, t(sig.telephone)).replace(/\{\{COURRIEL\}\}/g, t(sig.courriel));
+}
+function courrielHtml(m){
+  const st = "margin:0 0 10px;font-size:10pt;font-family:'Segoe UI',sans-serif;color:#0F2238";
+  const corps = m.message.split(/\n\n/).map((bloc) => '<p style="' + st + '">' + echap(bloc).replace(/\n/g, "<br>") + "</p>").join("");
+  return '<html><head><meta charset="utf-8"></head><body>' + corps + signatureHtml(m.sig) + "</body></html>";
+}
+function b64utf8(t){ const o = new TextEncoder().encode(t); let s = ""; for(let i = 0; i < o.length; i += 0x8000) s += String.fromCharCode.apply(null, o.subarray(i, i + 0x8000)); return btoa(s).replace(/.{76}/g, "$&\r\n"); }
+function emlDe(m){
+  const ent = (t) => /^[\x20-\x7E]*$/.test(t) ? t : "=?UTF-8?B?" + b64utf8(t).replace(/\r\n/g, "") + "?=";
+  const B = "----vitis-" + Date.now().toString(36);
+  return ["X-Unsent: 1", m.a ? "To: " + m.a : null, m.cc.length ? "Cc: " + m.cc.join(", ") : null, "Subject: " + ent(m.objet), "MIME-Version: 1.0",
+    'Content-Type: multipart/alternative; boundary="' + B + '"', "",
+    "--" + B, 'Content-Type: text/plain; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64utf8(m.corps),
+    "--" + B, 'Content-Type: text/html; charset="UTF-8"', "Content-Transfer-Encoding: base64", "", b64utf8(courrielHtml(m)),
+    "--" + B + "--", ""].filter((x) => x !== null).join("\r\n");
+}
+function telechargerEml(m, dest){
+  const soc = (ETAT.societe || {}).denomination || "societe", nom = ("VITIS - " + soc + " - demande de pieces - " + dest).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ._-]+/g, " ").replace(/\s+/g, " ").trim();
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([emlDe(m)], {type: "message/rfc822"})); a.download = nom + ".eml";
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function brouillon(dest, relance){
   const D = ETAT.dossier, toutes = piecesDuDossier(), cadre = $("br-" + dest);
@@ -1405,14 +1437,18 @@ function brouillon(dest, relance){
   } else {
     const m = courriel(dest, items, relance), c = contact(dest);
     if(!m.a) html = '<p class="etat erreur">Renseignez d’abord l’adresse électronique du destinataire (' + DESTS.find((d) => d.k === dest).nom.toLowerCase() + ") en haut de l’écran.</p>";
-    const lien = "mailto:" + encodeURIComponent(m.a) + "?subject=" + encodeURIComponent(m.objet) + (m.cc.length ? "&cc=" + encodeURIComponent(m.cc.join(",")) : "") + "&body=" + encodeURIComponent(m.corps);
     html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) + " (deuxième relance ou suivante)" : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
       + '<textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
-      + '<div class="ligne">' + (m.a ? '<a class="b petit-b" href="' + echap(lien) + '">Ouvrir dans la messagerie</a>' : "") + '<button type="button" class="b second petit-b" data-copier>Copier le texte</button></div>'
-      + (lien.length > 1900 ? '<p class="aide">Courriel long : si la messagerie le tronque, utilisez « Copier le texte ».</p>' : "");
+      + '<div class="ligne">' + (m.a ? '<button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button>' : "") + '<button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div>'
+      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (nomContact(contact("notaire")) ? "" : " Renseignez le notaire du dossier pour compléter la signature.") + "</p>";
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
   cadre.innerHTML = html; cadre.hidden = false;
+  const be = cadre.querySelector("[data-eml]"); if(be) be.addEventListener("click", () => telechargerEml(courriel(dest, items, relance), DESTS.find((d) => d.k === dest).nom.toLowerCase()));
+  const cs = cadre.querySelector("[data-copier-sig]"); if(cs) cs.addEventListener("click", async () => {
+    const m = courriel(dest, items, relance);
+    try{ await navigator.clipboard.write([new ClipboardItem({"text/html": new Blob([courrielHtml(m)], {type: "text/html"}), "text/plain": new Blob([m.corps], {type: "text/plain"})})]); cs.textContent = "Copié (à coller dans le courriel)"; }
+    catch(e){ cs.textContent = "Copie refusée"; } });
   const cp = cadre.querySelector("[data-copier]"); if(cp) cp.addEventListener("click", async () => {
     const m = courriel(dest, items, relance); try{ await navigator.clipboard.writeText("Objet : " + m.objet + "\n\n" + m.corps); cp.textContent = "Copié"; }catch(e){ cp.textContent = "Copie refusée"; } });
   cadre.querySelector("[data-non]").addEventListener("click", () => { cadre.hidden = true; });
