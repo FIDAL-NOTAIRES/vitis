@@ -123,6 +123,17 @@
   .panier-l li:hover{background:var(--bordeaux-clair)}.panier-l li.vide{cursor:default;color:var(--gris);border-style:dotted}
   .petit-b{padding:7px 11px;font-size:13px;text-decoration:none;display:inline-block}
   .panier .relance{background:#B25F00;border-color:#B25F00}
+  /* envoi 54 : voyants par famille (canard, jaune, orange, carmin, comme MARTEAU) */
+  .voyants{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:8px 0}
+  .voyant{border:1px solid #E5DADD;border-left:6px solid var(--vc);border-radius:8px;padding:10px 12px;background:#fff}
+  .voyant .v-t{font-weight:700;display:flex;align-items:center;gap:8px}
+  .voyant .v-rond{width:14px;height:14px;border-radius:50%;background:var(--vc);flex:none}
+  .voyant p{margin:6px 0;font-size:13px;line-height:1.4}
+  .voyant .v-l{margin:4px 0 0;padding-left:0;list-style:none;font-size:12.5px}
+  .voyant .v-l li{margin:2px 0}
+  .v-canard{--vc:#0E6E6B}.v-jaune{--vc:#C99A00}.v-orange{--vc:#C8651B}.v-carmin{--vc:#9B1B30}
+  .niv{display:inline-block;min-width:44px;text-align:center;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;color:#fff}
+  .niv-faible{background:#C99A00}.niv-moyen{background:#C8651B}.niv-eleve{background:#9B1B30}
   .brouillon{border-top:1px solid var(--trait);padding-top:8px;display:grid;gap:7px}
   .brouillon .corps{width:100%;font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:transparent;color:inherit;border:1px solid var(--trait);border-radius:8px;padding:8px}
   .confirmer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-weight:600;font-size:13.5px}
@@ -287,6 +298,7 @@
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
+      <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
     <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 23)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
@@ -357,6 +369,7 @@
 
     <div data-panneau="synthese">
       <div class="chiffres" id="chiffres-synthese"></div>
+      <div id="voyants" hidden></div>
       <div class="anneau" id="anneau-aoc" hidden></div>
       <h3>Répartition par appellation</h3>
       <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
@@ -740,7 +753,7 @@ async function analyser(){
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
-  $("b-rapport").hidden = $("b-note").hidden = true;
+  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
@@ -760,7 +773,7 @@ async function analyser(){
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
-  $("b-rapport").hidden = $("b-note").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
+  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
 /* ---------- 01/12/2026 (demande de JFD) : enchaînement visible des étapes après l'analyse ----------
@@ -852,6 +865,7 @@ async function suiteAnalyse(){
   ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
   PROG.actif = false; majJauges();
   niveauVin(2); $("encours").classList.add("fini"); document.title = PROG.titre;
+  voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
   enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
   texte.textContent = "✓ Analyse terminée en " + Math.max(1, Math.round((Date.now() - PROG.debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
 }
@@ -1049,6 +1063,171 @@ function motifs(r, p){
   else if(p.vigne && a.liste && !a.liste.length) m.push("vigne hors de toute appellation");
   else if(p.vigne && a.hors_appellation_m2 > Math.max(10, 0.05 * (r.surface_calculee_m2 || 0))) m.push("vigne en partie hors appellation");
   return m;
+}
+
+/* ---------- envoi 54 (04/12/2026) : NIVEAUX DE RISQUE, VOYANTS PAR FAMILLE et PHRASES PRÉ-ÉCRITES ----------
+   Arbitrages JFD : alertes graduées faible / moyen / élevé par une LISTE PRÉCONFIGURÉE (type d'alerte → niveau), modifiable
+   par l'administrateur général seul (ici, dans le code) — liste proposée par Claude et validée par JFD (« ok ») le 04/12 ;
+   pas de niveau élevé sur la SAFER et le contrôle des structures ; voyants colorés par famille avec phrases pré-écrites,
+   comme MARTEAU (canard : rien relevé ; jaune : faible ; orange : moyen ; carmin : élevé) ; sur la NOTE CLIENT, seuls les
+   risques élevés, en « points à vérifier ». */
+const FAMILLES_RISQUE = [
+  {k: "propriete", nom: "Propriété et périmètre",
+    canard: "Les parcelles relevées au fichier des propriétaires sont détenues en pleine propriété par la société ; aucune société liée au BODACC ne conserve de parcelles à son nom et aucune procédure collective n’est publiée.",
+    jaune: "La propriété et le périmètre n’appellent que des vérifications de second rang — [précision].",
+    orange: "Une société liée conserve des parcelles à son nom ou un point de périmètre reste à qualifier — [précision].",
+    carmin: "La propriété ou le périmètre présente une discordance à lever sur titres avant toute opération — [précision]."},
+  {k: "surfaces", nom: "Surfaces et registre parcellaire",
+    canard: "Le cadastre, la parcelle dessinée et le registre parcellaire concordent pour les parcelles analysées.",
+    jaune: "Des écarts de surface mineurs sont relevés entre cadastre, dessin et registre ; ils appellent une explication sans mettre en cause la consistance du domaine — [précision].",
+    orange: "Des écarts significatifs sont relevés entre les surfaces : la consistance du vignoble est à confirmer sur le relevé du casier et les documents d’arpentage — [précision].",
+    carmin: "La consistance du vignoble est discordante — [précision]."},
+  {k: "appellations", nom: "Appellations et cahier des charges",
+    canard: "Les parcelles en vigne sont comprises dans une aire d’appellation et, au vu des pièces déposées, conformes au cahier des charges.",
+    jaune: "Des situations transitoires ou à confirmer sont relevées au regard des appellations — [précision].",
+    orange: "Une partie du vignoble est en partie hors appellation ou sa situation reste à confirmer par l’attestation de l’INAO ou le relevé du casier — [précision].",
+    carmin: "Des parcelles en vigne paraissent hors appellation ou non conformes au cahier des charges, avec une incidence directe sur la valeur — [précision]."},
+  {k: "exploitation", nom: "Exploitation, baux et engagements",
+    canard: "Le mode de faire-valoir relevé est cohérent : parcelles exploitées en propriété, ou baux déposés concordants avec le casier, sans engagement relevé.",
+    jaune: "Le mode de faire-valoir n’appelle que des vérifications de second rang — [précision].",
+    orange: "Des parcelles sont exploitées sans titre produit, ou les baux et engagements relevés appellent des vérifications — [précision].",
+    carmin: "Le mode de faire-valoir présente une discordance — [précision]."},
+  {k: "urbanisme", nom: "Urbanisme, accès et bâtiments",
+    canard: "Les parcelles relevées sont en zone agricole, sans servitude autre que la protection du vignoble, et les constructions relevées sont couvertes par des autorisations.",
+    jaune: "Des servitudes ou constats d’urbanisme de second rang sont relevés — [précision].",
+    orange: "Des constats d’urbanisme, d’accès ou de bâti appellent des pièces ou une analyse — [précision].",
+    carmin: "Une servitude d’urbanisme est susceptible d’affecter l’usage ou la consistance des parcelles — [précision]."},
+  {k: "environnement", nom: "Environnement et risques",
+    canard: "Aucune protection patrimoniale ou environnementale ni rubrique de l’état des risques ne concerne les parcelles analysées, au vu des bases interrogées.",
+    jaune: "Des protections environnementales d’inventaire sont relevées, sans prescription propre à l’exploitation — [précision].",
+    orange: "Des protections patrimoniales ou des rubriques de l’état des risques concernent les parcelles ; leurs prescriptions restent à analyser — [précision].",
+    carmin: "Une protection ou un risque majeur affecte les parcelles — [précision]."},
+  {k: "societe", nom: "Société, marques et marché",
+    canard: "Les dépôts au registre national des entreprises sont à jour, les marques relevées sont au nom de la société et aucune mutation récente n’est publiée.",
+    jaune: "Des points de second rang sont relevés sur la société, ses marques ou les mutations publiées — [précision].",
+    orange: "Des points relatifs à la société, à ses marques ou au cadre de l’opération appellent une vérification — [précision].",
+    carmin: "Un point relatif à la société affecte l’opération — [précision]."},
+];
+/* type d'alerte → famille, niveau ; client = phrase prudente de la note client (niveau élevé seulement) */
+const NIVEAUX_RISQUE = [
+  [1, "propriete", "Droit de la société autre que la pleine propriété", "eleve", (n) => "Pour " + n + " parcelle(s), le fichier des propriétaires mentionne un droit de la société autre que la pleine propriété : la nature des droits détenus est à vérifier sur titres."],
+  [2, "propriete", "Parcelle en propriété au casier viticole, absente du fichier des propriétaires", "eleve", (n) => n + " parcelle(s) déclarée(s) en propriété au casier viticole n’apparaissent pas au nom de la société au fichier des propriétaires : leur propriété est à vérifier."],
+  [3, "propriete", "Société absorbée au BODACC avec des parcelles à son nom", "eleve", (n, d) => "Des parcelles semblent encore inscrites au nom d’une société absorbée (" + d + ") : la publication du transfert de propriété est à vérifier."],
+  [4, "propriete", "Société absorbante ou lien à qualifier, avec des parcelles à son nom", "moyen"],
+  [5, "propriete", "Procédure collective en cours", "eleve", (n, d) => "Les annonces légales font état d’une procédure collective (" + d + ") : son incidence sur l’opération est à vérifier."],
+  [6, "surfaces", "Surface dessinée différente du cadastre", "faible"],
+  [7, "surfaces", "Parcelle en vigne non déclarée au registre, ou sans vigne déclarée", "moyen"],
+  [8, "surfaces", "Vigne déclarée différente du cadastre", "faible"],
+  [9, "surfaces", "Vigne déclarée sur une parcelle qui n’est pas en vigne au cadastre", "faible"],
+  [10, "surfaces", "Contrôle des surfaces : le cadastre s’écarte", "moyen"],
+  [11, "surfaces", "Contrôle des surfaces : le dessin s’écarte", "faible"],
+  [12, "surfaces", "Contrôle des surfaces : le casier viticole s’écarte", "moyen"],
+  [13, "surfaces", "Contrôle des surfaces : à départager", "faible"],
+  [14, "surfaces", "Source sans réponse (registre, appellations)", "faible"],
+  [15, "appellations", "Vigne hors de toute appellation", "eleve", (n) => n + " parcelle(s) en vigne paraissent situées hors de toute aire d’appellation selon la délimitation numérisée : leur situation est à vérifier au regard de l’attestation de délimitation de l’INAO."],
+  [16, "appellations", "Vigne en partie hors appellation", "moyen"],
+  [17, "appellations", "Attestation de l’INAO : parcelle hors AOC", "eleve", (n) => "L’attestation de délimitation de l’INAO place " + n + " parcelle(s) hors de l’aire d’appellation : leur classement est à vérifier."],
+  [18, "appellations", "Attestation de l’INAO : parcelle partiellement en AOC ou absente", "moyen"],
+  [19, "appellations", "Cahier des charges : sous-parcelle non conforme", "eleve", (n) => n + " sous-parcelle(s) paraissent ne pas respecter le cahier des charges de l’appellation (cépage ou densité de plantation) : leur conformité est à vérifier."],
+  [20, "appellations", "Cahier des charges : à vérifier", "moyen"],
+  [21, "appellations", "Cahier des charges : régime transitoire", "faible"],
+  [22, "exploitation", "Parcelles supposées louées, sans bail produit", "moyen"],
+  [23, "exploitation", "Fermage au casier viticole, bail rural à obtenir", "moyen"],
+  [24, "exploitation", "Fermage au casier viticole alors que la société est propriétaire", "moyen"],
+  [25, "exploitation", "Vigne au cadastre absente du casier, ou arrachée selon le casier", "moyen"],
+  [26, "exploitation", "Bail déposé : terme, fermage ou preneur à vérifier", "moyen"],
+  [27, "exploitation", "Fusion ou apport envisagé : agrément du bailleur requis", "moyen"],
+  [28, "exploitation", "Aides et engagements attachés aux vignes", "moyen"],
+  [29, "urbanisme", "Vigne en zone non agricole", "moyen"],
+  [30, "urbanisme", "Vigne en partie hors zone agricole", "faible"],
+  [31, "urbanisme", "Emplacement réservé ou zone d’aménagement concerté", "eleve", (n) => n + " parcelle(s) sont concernées par un emplacement réservé ou une zone d’aménagement concerté au document d’urbanisme : la portée de ces dispositions est à vérifier."],
+  [32, "urbanisme", "Espace boisé classé ou plan de prévention des risques", "moyen"],
+  [33, "urbanisme", "Autre servitude ou prescription", "faible"],
+  [34, "urbanisme", "Îlot sans accès apparent", "moyen"],
+  [35, "urbanisme", "Accès à vérifier", "faible"],
+  [36, "urbanisme", "Permis sans achèvement ni conformité justifiés", "moyen"],
+  [37, "urbanisme", "Bâti sans autorisation relevée depuis 2013", "moyen"],
+  [38, "urbanisme", "Bâti IGN au-delà de l’emprise cadastrale", "faible"],
+  [39, "environnement", "Natura 2000, ZNIEFF, parc, réserve", "faible"],
+  [40, "environnement", "Monument historique et abords, site inscrit ou classé", "moyen"],
+  [41, "environnement", "État des risques : rubrique concernant le bien", "moyen"],
+  [42, "societe", "Statuts ou comptes non déposés au registre national des entreprises", "faible"],
+  [43, "societe", "Marque dont le déposant n’est pas la société", "moyen"],
+  [44, "societe", "Mutation récente d’une parcelle de la société (DVF)", "faible"],
+  [45, "societe", "SAFER et contrôle des structures (éléments d’appréciation)", "moyen"],
+].map(([n, famille, lib, niveau, client]) => ({n, famille, lib, niveau, client}));
+const LIB_NIVEAU = {faible: "faible", moyen: "moyen", eleve: "élevé"}, COULEUR_NIVEAU = {eleve: "carmin", moyen: "orange", faible: "jaune"};
+const RANG_NIVEAU = {faible: 1, moyen: 2, eleve: 3};
+function alertesDossier(){
+  const nb = new Map(), det = new Map();
+  const ajoute = (n, k, d) => { if(!k) return; nb.set(n, (nb.get(n) || 0) + k); if(d) det.set(n, d); };
+  const compte = (liste, test) => (liste || []).filter(test).length;
+  const AR = ETAT.aRegarder || [], m = (re) => compte(AR, (x) => x.m.some((t) => re.test(t)));
+  ajoute(1, m(/^droit de la société autre/));
+  ajoute(6, m(/^surface dessinée différente/));
+  ajoute(7, m(/^aucune déclaration au registre|^aucune vigne déclarée/));
+  ajoute(8, m(/^vigne déclarée différente/));
+  ajoute(9, m(/^vigne déclarée sur une parcelle qui/));
+  ajoute(14, m(/^sans réponse|^registre indisponible|^appellations indisponibles/));
+  ajoute(15, m(/^vigne hors de toute appellation/));
+  ajoute(16, m(/^vigne en partie hors appellation/));
+  const SF = (ETAT.surfaces || {}).lignes || [];
+  ajoute(10, compte(SF, (x) => x.source === "cadastre")); ajoute(11, compte(SF, (x) => x.source === "dessin"));
+  ajoute(12, compte(SF, (x) => x.source === "casier viticole")); ajoute(13, compte(SF, (x) => x.source === "à départager"));
+  const L = ETAT.liens;
+  if(L){ const abs = L.societes_liees.filter((l) => l.parcelles && l.roles.includes("absorbée")), aut = L.societes_liees.filter((l) => l.parcelles && !l.roles.includes("absorbée"));
+    ajoute(3, abs.length, abs.map((l) => l.denomination || l.siren).join(", ")); ajoute(4, aut.length);
+    if(L.procedure_collective && L.procedure_collective.en_cours) ajoute(5, 1, L.procedure_collective.nature); }
+  const R = ETAT.cviRapprochement, rm = (re) => R ? compte(R.lignes, (x) => x.m.some((t) => re.test(t))) : 0;
+  ajoute(2, rm(/^déclarée en propriété au CVI, absente/));
+  ajoute(23, rm(/^exploitée en fermage : bail rural à obtenir/));
+  ajoute(24, rm(/^déclarée en fermage au CVI alors que/));
+  ajoute(25, rm(/^arrachée selon le CVI|^en nature de vigne au cadastre, absente du relevé/));
+  const Q = ETAT.inaoRapprochement, qm = (re) => Q ? compte(Q.lignes, (x) => x.m.some((t) => re.test(t))) : 0;
+  ajoute(17, qm(/^hors AOC selon l’attestation/)); ajoute(18, qm(/^partiellement en AOC|^en vigne, absente de l’attestation/));
+  const K = ETAT.conformite;
+  if(K && K.lignes){ ajoute(19, compte(K.lignes, (x) => x.niveau === "non")); ajoute(20, compte(K.lignes, (x) => x.niveau === "verifier")); ajoute(21, compte(K.lignes, (x) => x.niveau === "transitoire")); }
+  if(!R && (ETAT.louees || []).length) ajoute(22, ETAT.louees.length);
+  const X = ETAT.bauxRapprochement;
+  if(X){ ajoute(26, compte(X.baux, (b) => (b.m || []).length)); if(X.fusion) ajoute(27, 1); }
+  const AI = ETAT.aides; if(AI && AI.regles && AI.regles.length && ((AI.arrachees || []).length || AI.nonPlantees)) ajoute(28, 1);
+  const U = ETAT.urba;
+  if(U){ const um = (re) => compte(U.lignes, (x) => x.m.some((t) => re.test(t))), us = (re) => compte(U.lignes, (x) => re.test(x.sp || ""));
+    ajoute(29, um(/^parcelle en vigne hors zone agricole/)); ajoute(30, um(/^parcelle en vigne en partie hors zone agricole/));
+    ajoute(31, compte(U.lignes, (x) => x.m.includes("zone d’aménagement concerté") || /emplacement r[ée]serv/i.test(x.sp || "")));
+    ajoute(32, us(/espace bois[ée] class|\bEBC\b|PM1|pr[ée]vention des risques/i));
+    ajoute(33, compte(U.lignes, (x) => x.m.some((t) => /servitude|^prescription/.test(t)) && !/espace bois[ée] class|\bEBC\b|PM1|pr[ée]vention des risques|emplacement r[ée]serv/i.test(x.sp || ""))); }
+  const AC = ETAT.acces;
+  if(AC){ ajoute(34, compte(AC.lignes, (x) => /^sans accès apparent/.test(x.constat))); ajoute(35, compte(AC.lignes, (x) => /^à vérifier/.test(x.constat))); }
+  const B = ETAT.batiments && ETAT.batiments.lignes;
+  if(B){ const bm = (re) => compte(B, (x) => (x.constats || []).some((t) => re.test(t)));
+    ajoute(36, bm(/^achèvement et conformité/)); ajoute(37, bm(/^bâti sans autorisation/)); ajoute(38, bm(/^bâti IGN supérieur/)); }
+  const P = ETAT.protections;
+  if(P){ const fam = new Map(); P.forEach((l) => l.forEach((x) => { const k = /monument|site|abords|AC1|AC2/i.test(x.famille + " " + x.nom) ? 40 : 39; fam.set(k + "|" + x.famille + "|" + x.nom, k); }));
+    [...fam.values()].forEach((k) => ajoute(k, 1)); }
+  const RQ = ETAT.risques; if(RQ && RQ.resume) ajoute(41, compte(RQ.resume, (b) => b.rubriques.length));
+  const R6 = ETAT.rne; if(R6 && R6.lignes) ajoute(42, compte(R6.lignes, (x) => !x.erreur && (!x.statuts || !x.compte)));
+  const M6 = ETAT.marques, soc = nomNormal((ETAT.societe || {}).denomination);
+  if(M6 && M6.vigueur) ajoute(43, compte(M6.vigueur, (x) => soc && !nomNormal(x.deposant).includes(soc)));
+  const DV = ETAT.dvf; if(DV && DV.historique) ajoute(44, DV.historique.length);
+  if(ETAT.appreciation && (ETAT.appreciation.regles || []).length) ajoute(45, 1);
+  return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null}));
+}
+function voyants(){
+  if(!ETAT.resultats || !ETAT.resultats.size){ ETAT.voyants = null; return; }
+  const alertes = alertesDossier();
+  const familles = FAMILLES_RISQUE.map((f) => {
+    const a = alertes.filter((x) => x.famille === f.k), haut = a.reduce((r, x) => Math.max(r, RANG_NIVEAU[x.niveau]), 0);
+    const couleur = ["canard", "jaune", "orange", "carmin"][haut];
+    const precision = a.filter((x) => RANG_NIVEAU[x.niveau] === haut).map((x) => (/^[A-ZÉ][a-zéèêàç’]/.test(x.lib) && !/^(Natura|ZNIEFF|SAFER|BODACC|DVF)/.test(x.lib) ? x.lib.charAt(0).toLowerCase() + x.lib.slice(1) : x.lib) + " (" + x.nb + ")").join(" ; ");
+    return {k: f.k, nom: f.nom, couleur, phrase: f[couleur].replace("[précision]", precision), alertes: a};
+  });
+  ETAT.voyants = {alertes, familles, eleves: alertes.filter((x) => x.niveau === "eleve")};
+  const z = $("voyants"); if(!z) return;
+  z.hidden = false;
+  z.innerHTML = '<h3 style="margin-top:0">Voyants par famille</h3><div class="voyants">' + ETAT.voyants.familles.map((f) => '<div class="voyant v-' + f.couleur + '"><div class="v-t"><span class="v-rond"></span>' + echap(f.nom) + "</div><p>" + echap(f.phrase) + "</p>"
+    + (f.alertes.length ? '<ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul>" : "") + "</div>").join("") + "</div>"
+    + '<p class="aide">Niveaux fixés par une liste préconfigurée (45 types d’alerte), modifiable par l’administrateur général seulement. Seuls les risques élevés passent sur la note client, en points à vérifier' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
 }
 
 /* ---------- envoi 51 (04/12/2026, arbitrage JFD du 03/12) : CONTRÔLE DES SURFACES par parcelle ----------
@@ -1706,12 +1885,34 @@ async function telechargerNote(id){
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([o], {type})); a.download = d.note.nom; a.click();
   }catch(x){ const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = "Note illisible : " + (x.message || x); } }
 }
+/* envoi 54 : note client (PDF), jsPDF chargé au premier clic ; seuls les risques élevés, sans valeur ; conservée et inscrite */
+$("b-client").addEventListener("click", async () => {
+  const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
+  try{
+    if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=31");
+    if(!ETAT.voyants) voyants();
+    const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
+    const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
+    const doc = window.VITIS_NOTE_CLIENT(ETAT, window.jspdf.jsPDF, {points, notaire: C.notaire, collaborateur: C.collaborateur, client: C.client});
+    const blob = doc.output("blob"), nom = nomNote("client", "pdf");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
+    const soc = ETAT.societe, version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
+    if(soc && ETAT.dossierSource === "base"){
+      const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action: "note", siren: soc.siren, nature: "client", version_n: version, auteur: moi(), nom, contenu: await enBase64(blob)})});
+      const d = await r.json(); if(!r.ok) throw new Error("note téléchargée mais non conservée dans le dossier : " + (d.erreur || "erreur " + r.status));
+      await chargerVersions(soc);
+    } else throw new Error("note téléchargée mais non conservée : dossier rangé dans ce navigateur seulement");
+  }catch(x){ const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = x.message || String(x); } else alert(x.message || x); }
+  b.disabled = false; b.textContent = avant;
+});
 const enBase64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
 $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=30");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=31");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -2351,6 +2552,7 @@ async function lirePieces(fichiers){
     if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
     $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + ((r.prix || []).length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
+    if(ETAT.resultats && ETAT.resultats.size) voyants();   /* envoi 54 */
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
 }
 $("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if(f.length) lirePieces(f); });
@@ -2393,7 +2595,7 @@ function afficherCVI(){
     const louees = ETAT.louees || [], confirmees = louees.filter((l) => parParcelle.has(l.ref) && parParcelle.get(l.ref).fv.has("Fermier")).length;
     const motifs = new Map(); lignes.forEach((x) => x.m.forEach((t) => { const k = t.split(" (")[0].split(" : ")[0]; motifs.set(k, (motifs.get(k) || 0) + 1); }));
     ETAT.cviRapprochement = {lignes, cep, tot, fermier, ageMoy, denMoy, jeunes, confirmees, nbLouees: louees.length, motifs};
-    if(ETAT.resultats && ETAT.resultats.size) controleSurfaces();
+    if(ETAT.resultats && ETAT.resultats.size){ controleSurfaces(); voyants(); }
     $("chiffres-cepages").innerHTML = chiffre(ha(tot) + " ha", "plantés au CVI" + (C.total_releve_m2 != null ? (C.total_releve_m2 === tot ? " (total du relevé ✓)" : " (relevé : " + ha(C.total_releve_m2) + " ha)") : ""))
       + chiffre(ha(tot - fermier) + " ha", "en propriété") + chiffre(ha(fermier) + " ha", "en fermage") + chiffre(Math.round(ageMoy) + " ans", "âge moyen des vignes")
       + chiffre(nf.format(Math.round(denMoy)), "pieds/ha en moyenne") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de 4 ans)");
@@ -2894,7 +3096,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=30");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=31");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
