@@ -216,6 +216,15 @@
       corps.push(tableau(["Parcelle", "Commune", "Ce qui est à regarder", "Cadastre (m²)", "Registre (m²)"],
         aRegarder.map(({ r, p: x, m }) => [r.ref, x.commune || "", m.join(" ; "), nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—"]), [3, 4], [18, 16, 40, 13, 13]));
     } else corps.push(p("Aucun écart relevé."));
+    /* envoi 51 : contrôle des surfaces (cadastre, dessin, casier viticole) */
+    const SF = ETAT.surfaces;
+    if (SF) {
+      corps.push(sous("Contrôle des surfaces : cadastre, dessin, casier viticole"));
+      corps.push(p("Pour chaque parcelle, la contenance du cadastre, la surface de la parcelle dessinée et la surface plantée au relevé du casier viticole. Une surface plantée inférieure à la contenance est normale ; quand deux sources concordent, celle qui s’écarte est désignée." + (SF.cvi ? "" : " Relevé du casier non déposé : seuls cadastre et dessin sont comparés."), { size: 18 }));
+      if (SF.lignes.length) corps.push(tableau(["Parcelle", "Commune", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "S’écarte", "Constat"],
+        SF.lignes.map((x) => [x.ref, x.commune, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.source, x.constat]), [2, 3, 4], [14, 12, 9, 9, 9, 11, 36]));
+      else corps.push(p("Les surfaces concordent."));
+    }
 
     /* 3. supposées louées */
     corps.push(titre("4. Parcelles supposées louées"));
@@ -523,6 +532,10 @@
       corps.push(p("", { after: 60 }));
       corps.push(tableau(["Parcelle", "Commune", "Ce qui est à regarder", "Cadastre (m²)", "Registre (m²)"],
         aRegarder.map(({ r, p: x, m }) => [r.ref, x.commune || "", m.join(" ; "), nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—"]), [3, 4], [18, 15, 41, 13, 13])); }]);
+    const SF = ETAT.surfaces;
+    if (SF && SF.lignes.length) fam.push(["Contrôle des surfaces (cadastre, dessin, casier viticole)", SF.lignes.length, () => {
+      corps.push(tableau(["Parcelle", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "S’écarte", "Constat"],
+        SF.lignes.map((x) => [x.ref, nf.format(x.cad), nf.format(x.des), x.cvi == null ? "—" : nf.format(x.cvi), x.source, x.constat]), [1, 2, 3], [15, 10, 10, 10, 13, 42])); }]);
     if (louees.length) fam.push(["Parcelles supposées louées (baux à réclamer)", louees.length, () => {
       corps.push(tableau(["Parcelle non détenue", "Commune", "Vigne déclarée (m²)", "D’un seul tenant avec"],
         louees.map((x) => [x.ref, x.commune || "", nf.format(x.recouvre_m2 || 0), (x.avec || []).join(", ")]), [2], [20, 18, 15, 47])); }]);
