@@ -6,8 +6,9 @@
 //   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
 //   POST {action:"matrice", societe, siren, dossier, communes, auteur}  routage MATRICE en SIMULATION (envoi 56)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
-//   GET  ?notaires=1     liste des notaires lue dans CARNET (envoi 60, 04/12/2026) : associés et personnes dont la
-//                        fonction contient « notaire » ; variables CARNET_URL et CARNET_CLE (clé de lecture « vitis »)
+//   GET  ?notaires=1     listes lues dans CARNET (envoi 60, 04/12/2026 ; collaborateurs ajoutés par l'envoi 65) :
+//                        notaires = associés et personnes dont la fonction contient « notaire » ; collaborateurs = les
+//                        autres personnes actives ; variables CARNET_URL et CARNET_CLE (clé de lecture « vitis »)
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
 // Base : Neon partagée de la suite (variable DATABASE_URL), table vitis_dossiers, créée au premier appel.
@@ -194,11 +195,15 @@ async function notaires(res) {
     clearTimeout(t);
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return res.status(502).json({ erreur: 'CARNET a refusé la lecture — ' + (d.erreur || 'HTTP ' + r.status) });
-    const liste = (d.personnes || []).filter(estNotaire).map((p) => ({
+    const fiche = (p, defaut) => ({
       prenom: p.prenom || '', nom: p.nom || '', initiales: p.initiales || '', courriel: p.courriel || '',
-      fonction: p.fonction || 'Notaire', telephone: p.telephone || (p.site && p.site.telephone) || '',
-    })).sort((a, b) => (a.nom + ' ' + a.prenom).localeCompare(b.nom + ' ' + b.prenom, 'fr'));
-    return res.status(200).json({ notaires: liste });
+      fonction: p.fonction || defaut, telephone: p.telephone || (p.site && p.site.telephone) || '',
+    });
+    const tri = (a, b) => (a.nom + ' ' + a.prenom).localeCompare(b.nom + ' ' + b.prenom, 'fr');
+    const actifs = (d.personnes || []).filter((p) => p && p.actif !== false);
+    const liste = actifs.filter(estNotaire).map((p) => fiche(p, 'Notaire')).sort(tri);
+    const collaborateurs = actifs.filter((p) => !estNotaire(p)).map((p) => fiche(p, '')).sort(tri);
+    return res.status(200).json({ notaires: liste, collaborateurs });
   } catch (e) {
     return res.status(502).json({ erreur: 'CARNET ne répond pas', motif: String((e && e.message) || e) });
   }
