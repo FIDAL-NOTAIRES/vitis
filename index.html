@@ -130,7 +130,7 @@
   .panier .relance{background:#B25F00;border-color:#B25F00}
   /* envoi 54 : voyants par famille (canard, jaune, orange, carmin, comme MARTEAU) */
   .voyants{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin:8px 0}
-  .voyant{border:1px solid #E5DADD;border-left:6px solid var(--vc);border-radius:8px;padding:10px 12px;background:#fff}
+  .voyant{border:1px solid var(--trait);border-left:6px solid var(--vc);border-radius:8px;padding:10px 12px;background:var(--papier);color:var(--texte)}
   .voyant .v-t{font-weight:700;display:flex;align-items:center;gap:8px}
   .voyant .v-rond{width:14px;height:14px;border-radius:50%;background:var(--vc);flex:none}
   .voyant p{margin:6px 0;font-size:13px;line-height:1.4}
@@ -151,6 +151,8 @@
   .societe .siren{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
   .societe button{padding:6px 12px;font-size:13px}
   .societes .entete{font-size:12px;color:var(--gris);font-weight:600}
+  .societes .replie,.societes.replie{display:none}
+  .autres-soc{all:unset;cursor:pointer;display:inline-block;margin:8px 4px 0;font-size:13px;color:var(--accent-texte);text-decoration:underline}
   .societes .entete:hover{background:none}
   .petit{font-size:12.5px;color:var(--gris)}
   @media (max-width:760px){.societe{grid-template-columns:1fr auto}.societe .col-siege,.societe .col-dir,.societes .entete{display:none}}
@@ -718,7 +720,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
     if(!d.entreprises.length){ etat("etat-recherche", "Aucune société trouvée."); return; }
     etat("etat-recherche", d.total + " résultat" + (d.total > 1 ? "s" : "") + " : choisissez la bonne société.");
     $("cartes").innerHTML = '<div class="societe entete"><span>Société</span><span>SIREN</span><span>Siège</span><span>Dirigeants</span><span></span></div>'
-      + d.entreprises.map((x, i) => '<div class="societe"><div><div class="nom">' + echap(x.denomination) + (x.sigle ? " (" + echap(x.sigle) + ")" : "") + "</div>"
+      + d.entreprises.map((x, i) => '<div class="societe" data-siren="' + echap(x.siren) + '"><div><div class="nom">' + echap(x.denomination) + (x.sigle ? " (" + echap(x.sigle) + ")" : "") + "</div>"
       + (x.active ? "" : '<div class="petit grave">cessée</div>') + '</div><div class="siren">' + echap(x.siren) + "</div>"
       + '<div class="petit col-siege">' + echap(x.siege || "") + '</div><div class="petit col-dir">' + x.dirigeants.slice(0, 2).map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + (x.dirigeants.length > 2 ? "…" : "") + "</div>"
       + '<div><button type="button" class="b" data-i="' + i + '">Choisir</button></div></div>').join("");
@@ -1883,8 +1885,30 @@ function proposerDossiers(){
   z.querySelectorAll("[data-rouvrir]").forEach((b) => b.addEventListener("click", () => rouvrir(b.dataset.rouvrir)));
 }
 /* société choisie dans l'annuaire : dossier existant → rouvert ; sinon panneau d'ouverture (notaire responsable, type) */
+/* envoi 63 (04/12/2026, demandé par JFD) : la société retenue reste seule, les autres se replient (comme REDPAR) ;
+   un lien les réaffiche ; « Annuler » les réaffiche aussi. */
+function replierAutres(siren){
+  const z = $("cartes"); if(!z) return;
+  const lignes = [...z.querySelectorAll(".societe[data-siren]")], autres = lignes.filter((l) => l.dataset.siren !== String(siren));
+  autres.forEach((l) => l.classList.add("replie"));
+  const ent = z.querySelector(".entete"); if(ent) ent.classList.toggle("replie", !!siren);
+  $("cartes-dossiers").classList.toggle("replie", !!siren);
+  let b = z.querySelector(".autres-soc"); if(b) b.remove();
+  if(siren && autres.length){
+    b = document.createElement("button"); b.type = "button"; b.className = "autres-soc";
+    b.textContent = "Afficher les " + autres.length + " autre" + (autres.length > 1 ? "s" : "") + " société" + (autres.length > 1 ? "s" : "") + " trouvée" + (autres.length > 1 ? "s" : "");
+    b.addEventListener("click", deplierAutres); z.appendChild(b);
+  }
+}
+function deplierAutres(){
+  const z = $("cartes"); if(!z) return;
+  z.querySelectorAll(".replie").forEach((l) => l.classList.remove("replie"));
+  $("cartes-dossiers").classList.remove("replie");
+  const b = z.querySelector(".autres-soc"); if(b) b.remove();
+}
 function choisirSociete(soc){
   if(HIST.liste.some((d) => d.siren === soc.siren)) return choisir(soc);
+  replierAutres(soc.siren);
   const z = $("nouveau"); z.hidden = false; ETAT.nouvelle = soc;
   $("nouveau-titre").textContent = "Nouveau dossier : " + soc.denomination + " (SIREN " + soc.siren + ")";
   etat("etat-nouveau", ""); z.scrollIntoView({behavior: "smooth", block: "center"}); (NOTAIRES.liste ? $("nv-notaire") : $("nv-prenom")).focus();
@@ -2077,7 +2101,7 @@ async function chargerNotaires(){
   if(ETAT.dossier && $("dem-contacts")) remplirContacts();
 }
 chargerNotaires();
-$("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; });
+$("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; deplierAutres(); });
 chargerHistorique();
 
 /* tri par catégorie d'écart : ne garder que les parcelles du motif choisi (second clic : tout réafficher) */
