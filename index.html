@@ -485,6 +485,12 @@
       <h3>Dessins et modèles déposés (INPI)</h3>
       <div class="defile"><table id="t-modeles" style="min-width:680px"><thead><tr><th>Objet</th><th>Office</th><th>Dépôt</th><th>Modèle</th><th>Classe</th><th>Statut</th><th>Déposant</th><th>Société recherchée</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source : base marques et base dessins et modèles de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux). Pour un domaine viticole, les dessins et modèles portent surtout sur les bouteilles, capsules et étiquettes. Recherche par SIREN (titres français seulement) et par dénomination : une marque d’une société homonyme peut apparaître, une marque déposée sous une ancienne dénomination peut manquer. Les titres éteints (expirés, retirés, renoncés) sont grisés en bas de liste.</p>
+      <h3>Sociétés liées au BODACC et alerte de périmètre</h3>
+      <div class="explication">Repris de MARTEAU. Le BODACC (annonces civiles et commerciales) nomme, sur un avis de fusion, la société absorbante et l’absorbée avec leurs numéros ; toute société citée dans une annonce de la société auditée est un lien. Pour chacune, le fichier des propriétaires dit combien de parcelles restent inscrites à son nom : c’est l’alerte de périmètre (typiquement, la fusion dont la publicité foncière a été oubliée sur une parcelle). La machine détecte et propose : aucune parcelle n’entre dans l’audit sans décision. Les rôles d’absorbante et d’absorbée sont lus dans le texte de l’avis et sont à confirmer sur l’acte.</div>
+      <div class="etat" id="etat-liens" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-liens" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-liens" style="min-width:680px"><thead><tr><th>Société liée</th><th>SIREN</th><th>Rôle</th><th class="n">Parcelles à son nom</th><th>Alerte de périmètre</th><th>Annonces</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-liens"></p>
       <p class="aide" id="aide-groupe">Activité 01.21Z : culture de la vigne ; 11.02A : fabrication de vins effervescents ; 11.02B : vinification. Les sociétés viticoles du groupe sont à auditer à leur tour (marques, parcelles).</p>
     </div>
 
@@ -733,7 +739,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-note").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   let fait = 0, erreurs = 0;
@@ -769,6 +775,7 @@ const ETAPES_SUITE = [
   ["groupe et société mère", () => groupe(), []],   /* pastille Groupe libérée après les marques */
   ["actes et comptes au RNE", () => rne(), []],
   ["marques, dessins et modèles", () => marques(), []],
+  ["sociétés liées (BODACC)", () => liensBodacc(), []],
   ["urbanisme", () => urbanisme(), ["urbanisme"]],
   ["accès et enclavement", () => acces(), []],
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
@@ -778,10 +785,10 @@ const ETAPES_SUITE = [
 /* envoi 41 (03/12/2026) : poids de chaque étape dans le pourcentage et le temps restant = durée relevée sur Lascombes (277 parcelles,
    136 s : appellations 20 s, protections 88 s, urbanisme 16 s, le reste quelques secondes). Étape inconnue : poids 2. */
 const POIDS_ETAPE = {"appellations et surfaces": 20, "protections réglementaires": 88, "supposées louées": 3, "valorisation des vignes": 1, "valorisation des terres": 1,
-  "ventes enregistrées (DVF)": 4, "groupe et société mère": 2, "actes et comptes au RNE": 2, "marques, dessins et modèles": 2, "urbanisme": 16, "accès et enclavement": 4, "bâtiments et autorisations": 4};
+  "ventes enregistrées (DVF)": 4, "groupe et société mère": 2, "actes et comptes au RNE": 2, "marques, dessins et modèles": 2, "sociétés liées (BODACC)": 3, "urbanisme": 16, "accès et enclavement": 4, "bâtiments et autorisations": 4};
 const ONGLETS_ETAPE = {"protections réglementaires": ["protections"], "supposées louées": ["louees"], "valorisation des vignes": ["valeur"],
   "valorisation des terres": ["valeur"], "ventes enregistrées (DVF)": ["valeur"], "groupe et société mère": ["groupe"], "actes et comptes au RNE": ["groupe"],
-  "marques, dessins et modèles": ["groupe"], "urbanisme": ["urbanisme"], "accès et enclavement": ["urbanisme"], "bâtiments et autorisations": ["batiments"]};
+  "marques, dessins et modèles": ["groupe"], "sociétés liées (BODACC)": ["groupe"], "urbanisme": ["urbanisme"], "accès et enclavement": ["urbanisme"], "bâtiments et autorisations": ["batiments"]};
 /* niveau du vin en unités du dessin (attribut SVG : un « px » en style CSS est mis à l'échelle et faussait le niveau une fois le verre agrandi) */
 function niveauVin(y){ $("vin").setAttribute("transform", "translate(0 " + Number(y).toFixed(1) + ")"); }
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
@@ -840,7 +847,7 @@ async function suiteAnalyse(){
     progEtape(i + 1);
     try{ await f(); cases[i + 1].className = "faite"; }catch(e){ cases[i + 1].className = "erreur"; enErreur.push(nom + " (" + (e.message || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); }
     attente(cles, false);
-    if(nom === "marques, dessins et modèles") attente(["groupe"], false);
+    if(nom === "sociétés liées (BODACC)") attente(["groupe"], false);
   }
   ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
   PROG.actif = false; majJauges();
@@ -1276,6 +1283,9 @@ function piecesAReclamer(){
     if(A.arrachees.length || A.nonPlantees) pieces.push("Parcelles arrachées" + (A.arrachees.length ? " (" + A.arrachees.length + " parcelle" + (A.arrachees.length > 1 ? "s" : "") + " détenue" + (A.arrachees.length > 1 ? "s" : "") + " encore en nature de vigne au cadastre : " + A.arrachees.slice(0, 12).join(", ") + (A.arrachees.length > 12 ? "…" : "") + ")" : "") + (A.nonPlantees ? " ; " + A.nonPlantees + " sous-parcelle" + (A.nonPlantees > 1 ? "s" : "") + " non plantée" + (A.nonPlantees > 1 ? "s" : "") + " au relevé du casier" : "") + " : préciser si l’arrachage a été aidé et produire la décision d’octroi et les engagements souscrits (arrachage définitif sans autorisation de replantation" + (A.gironde ? " ; en Gironde, arrachage sanitaire avec maintien en zone naturelle ou en bois pendant vingt ans, opposable à l’acquéreur" : "") + ").");
     pieces.push("Investissements aidés par FranceAgriMer (chai, cuverie, matériel) : liste, date du paiement final et décision d’octroi ; l’aide n’est acquise que si l’investissement est conservé (trois ans pour une PME, cinq ans sinon, selon l’appel à projets 2026) et tout changement de propriétaire doit être signalé.");
     pieces.push("Engagements agro-environnementaux ou d’aide à l’agriculture biologique en cours (déclaration PAC) : mesures, parcelles, année de souscription ; leur transfert au repreneur se déclare sous Telepac, à défaut la résiliation peut entraîner des remboursements."); }
+  { const L = ETAT.liens, al = L ? L.societes_liees.filter((l) => l.parcelles) : [];   /* envoi 53 */
+    if(al.length) pieces.push("Périmètre : actes de fusion, d’apport ou de cession et justificatifs de publication au fichier immobilier pour les parcelles encore inscrites au nom de " + al.map((l) => (l.denomination || l.siren) + " (" + l.parcelles + " parcelle" + (l.parcelles > 1 ? "s" : "") + ")").join(", ") + " ; à défaut, confirmation qu’elles sont hors de l’opération.");
+    if(L && L.procedure_collective && L.procedure_collective.en_cours) pieces.push("Procédure collective (" + L.procedure_collective.nature + ") : jugement d’ouverture, plan arrêté et accord du mandataire ou de l’administrateur pour l’opération."); }
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
@@ -1701,7 +1711,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=29");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=30");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -1983,6 +1993,49 @@ async function rne(){
 /* ---------- envoi 15 (01/12/2026) : marques déposées, base marques de l'INPI ----------
    Société auditée, chaîne de contrôle, sociétés dirigées : 10 au plus, une à la fois (quota de la passerelle INPI).
    Doublons (même ukey trouvée pour deux sociétés) rattachés à la première société qui l'a fait remonter. */
+/* ---------- envoi 53 (04/12/2026, arbitrage JFD du 03/12) : SOCIÉTÉS LIÉES AU BODACC et ALERTE DE PÉRIMÈTRE ----------
+   Repris de MARTEAU (api/liens.js), servi par /api/groupe?liens=SIREN. Pour les sociétés liées qui ont des parcelles,
+   VITIS relève (10 au plus) combien sont en nature de vigne et combien sont sur les communes du portefeuille.
+   Rappel dans le même bloc : les parcelles déclarées en propriété au CVI et absentes du fichier des propriétaires. */
+async function liensBodacc(){
+  ETAT.liens = null;
+  etat("etat-liens", "Annonces du BODACC…");
+  let d;
+  try{ const r = await fetch("/api/groupe?liens=" + encodeURIComponent(ETAT.societe.siren)); d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); }
+  catch(x){ etat("etat-liens", "Sociétés liées indisponibles : " + (x.message || x), true); afficherLiens(); return; }
+  const communes = new Set((ETAT.parcelles || []).map((p) => p.ref.slice(0, 5)));
+  const aPeser = d.societes_liees.filter((l) => l.parcelles).slice(0, 10);
+  let fait = 0;
+  for(const l of aPeser){
+    etat("etat-liens", "Parcelles des sociétés liées : " + fait + " / " + aPeser.length + "…");
+    try{ const r = await fetch("/api/parcelles?siren=" + l.siren); const p = await r.json(); if(!r.ok) throw new Error(p.erreur || "erreur " + r.status);
+      l.vignes = p.vignes; l.vigne_m2 = p.contenance_vigne_m2; l.memes = p.parcelles.filter((x) => communes.has(x.ref.slice(0, 5))).length;
+      l.denomination = l.denomination || (p.societe || {}).denomination || null; }
+    catch(e){ l.erreurParcelles = e.message || String(e); }
+    fait++;
+  }
+  ETAT.liens = d; afficherLiens(); etat("etat-liens", "");
+  piecesAReclamer();
+}
+function afficherLiens(){
+  const d = ETAT.liens, R = ETAT.cviRapprochement;
+  const cvi = R ? R.lignes.filter((x) => x.m.some((t) => /d[ée]clar[ée]e en propri[ée]t[ée] au CVI, absente/.test(t))).length : 0;
+  if(!d){ $("t-liens").tBodies[0].innerHTML = '<tr><td colspan="6" class="aide">Non interrogé.</td></tr>'; return; }
+  const alertes = d.societes_liees.filter((l) => l.parcelles);
+  $("chiffres-liens").innerHTML = chiffre(nf.format(d.societes_liees.length), "société" + (d.societes_liees.length > 1 ? "s" : "") + " liée" + (d.societes_liees.length > 1 ? "s" : "") + " au BODACC")
+    + chiffre(nf.format(alertes.length), "alerte" + (alertes.length > 1 ? "s" : "") + " de périmètre (parcelles à leur nom)")
+    + (cvi ? chiffre(nf.format(cvi), "parcelle" + (cvi > 1 ? "s" : "") + " en propriété au CVI, absente" + (cvi > 1 ? "s" : "") + " du fichier des propriétaires") : "")
+    + (d.procedure_collective ? chiffre(d.procedure_collective.en_cours ? "en cours" : "close", "procédure collective : " + d.procedure_collective.nature) : "");
+  const roleLib = (l) => l.roles.length ? l.roles.join(", ") + " (à confirmer sur l’acte)" : "lien à qualifier";
+  $("t-liens").tBodies[0].innerHTML = d.societes_liees.map((l) => "<tr><td>" + echap(l.denomination || "—") + '</td><td><a class="ref" href="https://annuaire-entreprises.data.gouv.fr/entreprise/' + l.siren + '" target="_blank" rel="noopener">' + l.siren + "</a></td><td>" + echap(roleLib(l))
+    + '</td><td class="n">' + (l.parcelles == null ? "non interrogé" : nf.format(l.parcelles)) + (l.vignes != null ? '<br><span class="aide">dont ' + nf.format(l.vignes) + " en vigne, " + nf.format(l.memes) + " sur les communes du portefeuille</span>" : "")
+    + "</td><td" + (l.parcelles ? ' class="ecart"' : "") + ">" + echap(l.motif || "—") + "</td><td>" + l.annonces.map((a) => '<a href="' + a.url + '" target="_blank" rel="noopener">' + dateCourte(a.date) + "</a> " + echap(a.famille)).join("<br>") + "</td></tr>").join("")
+    || '<tr><td colspan="6" class="aide">Aucune autre société citée dans les ' + nf.format(d.annonces_lues) + " annonces du BODACC de la société.</td></tr>";
+  const noms = d.denominations.map((x) => x.denomination);
+  $("aide-liens").textContent = "Dénomination" + (noms.length > 1 ? "s" : "") + " sous laquelle" + (noms.length > 1 ? "s" : "") + " la société a publié : " + (noms.join(" ; ") || "—") + "." + (d.tronque ? " Annonces au-delà de 100 non lues (" + d.annonces_total + " au total)." : "")
+    + (d.non_pesees ? " " + d.non_pesees + " société(s) liée(s) au-delà de 40 non interrogée(s) au fichier des propriétaires." : "")
+    + (d.procedure_collective ? " Procédure collective : " + d.procedure_collective.nature + " (" + dateCourte(d.procedure_collective.date) + ", " + (d.procedure_collective.tribunal || "tribunal non indiqué") + ")." : "") + " Source : " + d.source + ".";
+}
 async function marques(){
   const G = ETAT.groupe, vus = new Set(), liste = [];
   const ajouter = (siren, denomination, role) => { if(siren && !vus.has(siren)){ vus.add(siren); liste.push({siren, denomination, role}); } };
@@ -2841,7 +2894,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=29");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=30");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
