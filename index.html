@@ -60,6 +60,32 @@
   button.b.second{background:transparent;color:var(--accent-texte);border-color:var(--accent-texte)}
   button.b:disabled{opacity:.55;cursor:default}
   label.coche{display:flex;gap:6px;align-items:center;font-size:13.5px}
+  /* envoi 47 : écran d'accueil — historique à gauche, barre de saisie et ouverture au centre */
+  .accueil{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:820px){.accueil{grid-template-columns:minmax(0,1fr)}.accueil .hist{order:2}}
+  .hist{border-right:1px solid var(--trait);padding-right:14px;max-height:72vh;overflow:auto}
+  .hist-t{font:600 14.5px Georgia,serif;color:var(--accent-texte);margin:4px 0 6px}
+  .hist-moi{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--gris);margin-bottom:8px}
+  .hist-moi input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--trait);border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px}
+  .hist-l{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
+  .hist-d{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+  .hist-d:hover,.hist-d:focus-visible{background:var(--bordeaux-clair);border-color:var(--trait)}
+  .hist-nom{font:600 13.5px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hist-info{grid-column:1;font-size:11.5px;color:var(--gris)}
+  .hist-pastilles{grid-column:2;grid-row:1 / span 2;display:flex;gap:3px;align-items:center}
+  .hist-pastilles i{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;color:#fff}
+  .hist-pastilles .p-orange{background:#B25F00}.hist-pastilles .p-jaune{background:#C9A000;color:#2b2000}
+  .hist-equipe summary{cursor:pointer;font-size:13px;color:var(--gris);margin:6px 0}
+  .societe.existant{background:var(--bordeaux-clair);border-left:4px solid var(--bordeaux)}
+  .accueil .societe{grid-template-columns:minmax(0,1.3fr) 88px minmax(0,1fr) minmax(0,1.1fr) auto;gap:6px 10px}
+  @media (max-width:640px){.accueil .societe{grid-template-columns:minmax(0,1fr) auto}}
+  .nouveau{border:1px solid var(--bordeaux);border-radius:10px;padding:12px;margin-top:12px;display:grid;gap:10px}
+  .nouveau fieldset{border:1px solid var(--trait);border-radius:10px;padding:8px 10px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px}
+  .nouveau fieldset input{padding:7px 9px;border:1px solid var(--trait);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px}
+  .nv-modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+  .nv-mode{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--trait);border-radius:10px;padding:10px;cursor:pointer}
+  .nv-mode:has(input:checked){border-color:var(--bordeaux);background:var(--bordeaux-clair)}
+  .nv-mode small{display:block;font-size:12.5px;color:var(--gris);margin-top:2px}
   /* envoi 46 : demande de pièces (orange = non demandée, jaune = demandée en attente, pas de vert) */
   .dem-titre{font:600 15px Georgia,serif;color:var(--accent-texte);margin:14px 0 6px}
   .dem-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
@@ -258,12 +284,34 @@
   <!-- ① Société -->
   <section id="v1">
     <h2>① Choisir la société</h2>
+    <div class="accueil">
+    <aside class="hist">
+      <div class="hist-t">Historique des dossiers</div>
+      <label class="hist-moi">Vous : <input type="text" id="moi" placeholder="Prénom Nom" autocomplete="off"></label>
+      <div id="historique"></div>
+    </aside>
+    <div class="centre">
     <form id="f-recherche" class="ligne">
-      <input type="text" id="q" placeholder="Nom de la société ou SIREN" aria-label="Nom de la société ou SIREN" autocomplete="off">
+      <input type="text" id="q" placeholder="Nom de la société ou SIREN (dossiers existants proposés d’abord)" aria-label="Nom de la société ou SIREN" autocomplete="off">
       <button type="submit" class="b">Chercher</button>
     </form>
+    <div class="societes" id="cartes-dossiers"></div>
     <div class="etat" id="etat-recherche" aria-live="polite"></div>
     <div class="societes" id="cartes"></div>
+    <div class="nouveau" id="nouveau" hidden>
+      <div class="dem-titre" id="nouveau-titre"></div>
+      <fieldset class="contact"><legend>Notaire responsable du dossier</legend>
+        <input type="text" id="nv-prenom" placeholder="Prénom"><input type="text" id="nv-nom" placeholder="Nom"><input type="email" id="nv-courriel" placeholder="Adresse électronique">
+      </fieldset>
+      <div class="nv-modes">
+        <label class="nv-mode"><input type="radio" name="nv-mode" value="express"><span><b>Note express</b><small>Toutes les sources de l’audit, restitution courte : note interne (Word) et note client (PDF).</small></span></label>
+        <label class="nv-mode"><input type="radio" name="nv-mode" value="audit" checked><span><b>Audit complet</b><small>Le parcours complet, rapport d’audit et demande de pièces.</small></span></label>
+      </div>
+      <div class="ligne"><button type="button" class="b" id="nv-ouvrir">Ouvrir le dossier</button><button type="button" class="b second" id="nv-annuler">Annuler</button></div>
+      <p class="etat" id="etat-nouveau"></p>
+    </div>
+    </div>
+    </div>
   </section>
 
   <!-- ② Parcelles -->
@@ -631,13 +679,14 @@ $("f-recherche").addEventListener("submit", async (e) => {
       + (x.active ? "" : '<div class="petit grave">cessée</div>') + '</div><div class="siren">' + echap(x.siren) + "</div>"
       + '<div class="petit col-siege">' + echap(x.siege || "") + '</div><div class="petit col-dir">' + x.dirigeants.slice(0, 2).map((p) => echap(p.nom) + (p.qualite ? " (" + echap(p.qualite) + ")" : "")).join(", ") + (x.dirigeants.length > 2 ? "…" : "") + "</div>"
       + '<div><button type="button" class="b" data-i="' + i + '">Choisir</button></div></div>').join("");
-    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => choisir(d.entreprises[Number(b.dataset.i)])));
+    $("cartes").querySelectorAll("[data-i]").forEach((b) => b.addEventListener("click", () => choisirSociete(d.entreprises[Number(b.dataset.i)])));
+    $("cartes").querySelectorAll("[data-i]").forEach((b) => { if(HIST.liste.some((x) => x.siren === d.entreprises[Number(b.dataset.i)].siren)){ b.textContent = "Rouvrir"; b.closest(".societe").classList.add("existant"); } });
   }catch(x){ etat("etat-recherche", "Annuaire indisponible : " + (x.message || x), true); }
 });
 
 /* ---------- ② les parcelles détenues ---------- */
-async function choisir(soc){
-  ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc);   /* envoi 46 : dossier conservé de la société */
+async function choisir(soc, init){
+  ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
   ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
@@ -1201,13 +1250,14 @@ const SEL = new Set();
 let minuterie = null;
 
 function dossierVide(){ return {ouvert_le: null, contacts: {}, pieces: {}, paniers: {collaborateur: [], client: [], avocat: [], auto: []}}; }
-async function chargerDossier(soc){
+async function chargerDossier(soc, init){
   ETAT.dossier = dossierVide(); ETAT.dossierSource = null; SEL.clear(); majDemandes();
   try{
     const r = await fetch("/api/entreprises?dossier=" + encodeURIComponent(soc.siren)); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     if(ETAT.societe !== soc) return;
     if(d.dossier){ ETAT.dossier = Object.assign(dossierVide(), d.dossier.donnees || {}); ETAT.dossier.ouvert_le = d.dossier.ouvert_le; }
+    else if(init){ ETAT.dossier.contacts = Object.assign({}, init.contacts || {}); ETAT.dossier.mode = init.mode || "audit"; }
     ETAT.dossierSource = "base";
   }catch(x){
     if(ETAT.societe !== soc) return;
@@ -1215,13 +1265,18 @@ async function chargerDossier(soc){
     ETAT.dossierSource = "navigateur"; ETAT.dossierMotif = x.message || String(x);
   }
   ["collaborateur", "client", "avocat", "auto"].forEach((k) => { ETAT.dossier.paniers[k] = ETAT.dossier.paniers[k] || []; });
-  remplirContacts(); majDemandes();
+  /* envoi 47 : chaque ouverture est datée (tri de l'historique) et le dossier est enregistré dès l'ouverture */
+  ETAT.dossier.dernier_acces = new Date().toISOString(); ETAT.dossier.denomination = soc.denomination; if(soc.siege) ETAT.dossier.siege = soc.siege;
+  if(!ETAT.dossier.mode) ETAT.dossier.mode = "audit";
+  remplirContacts(); majDemandes(); sauverDossier();
 }
 function sauverDossier(){
   clearTimeout(minuterie);
   minuterie = setTimeout(async () => {
     const soc = ETAT.societe; if(!soc) return;
     if(!ETAT.dossier.ouvert_le) ETAT.dossier.ouvert_le = new Date().toISOString();
+    { const t = piecesDuDossier().filter((x) => x.statut !== "recue"), j = t.filter((x) => x.statut === "demandee").length;
+      ETAT.dossier.compte = {orange: ETAT.piecesTexte ? t.length - j : ((ETAT.dossier.compte || {}).orange || 0), jaune: j}; }
     try{ localStorage.setItem("vitis-dossier-" + soc.siren, JSON.stringify(ETAT.dossier)); }catch(e){}
     if(ETAT.dossierSource === "navigateur") { majEtatDossier(); return; }
     try{
@@ -1230,6 +1285,8 @@ function sauverDossier(){
       const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
       if(d.dossier && d.dossier.ouvert_le && !ETAT.dossier.ouvertEnBase){ ETAT.dossier.ouvert_le = d.dossier.ouvert_le; ETAT.dossier.ouvertEnBase = true; }
       ETAT.dossierSource = "base"; ETAT.dossierMaj = new Date();
+      { const D = ETAT.dossier, e = {siren: soc.siren, denomination: soc.denomination, ouvert_le: D.ouvert_le, maj_le: new Date().toISOString(), contacts: D.contacts, compte: D.compte, dernier_acces: D.dernier_acces, siege: D.siege};
+        HIST.liste = [e].concat(HIST.liste.filter((x) => x.siren !== soc.siren)); afficherHistorique(); }
     }catch(x){ ETAT.dossierSource = "navigateur"; ETAT.dossierMotif = x.message || String(x); }
     majEtatDossier();
   }, 500);
@@ -1239,7 +1296,7 @@ function majEtatDossier(){
   e.className = "etat" + (ETAT.dossierSource === "navigateur" ? " erreur" : "");
   e.textContent = ETAT.dossierSource === "navigateur"
     ? "Dossier rangé dans ce navigateur seulement (" + (ETAT.dossierMotif || "base indisponible") + ") : les demandes ne seront pas visibles depuis un autre poste."
-    : ETAT.dossierSource === "base" ? "Dossier conservé dans la base de l’étude" + (ETAT.dossier.ouvert_le ? ", ouvert le " + dateCourte(ETAT.dossier.ouvert_le) : "") + "." : "";
+    : ETAT.dossierSource === "base" ? "Dossier conservé dans la base de l’étude" + (ETAT.dossier.ouvert_le ? ", ouvert le " + dateCourte(ETAT.dossier.ouvert_le) : "") + (ETAT.dossier.mode === "express" ? " — note express." : " — audit complet.") : "";
 }
 function remplirContacts(){
   const C = ETAT.dossier.contacts || {};
@@ -1367,6 +1424,84 @@ function brouillon(dest, relance){
     if(!relance) D.paniers[dest] = [];
     sauverDossier(); majDemandes(); });
 }
+
+/* ---------- envoi 47 (04/12/2026, arbitrages de JFD du 03/12, vocal 18 h 20) : ÉCRAN D'ACCUEIL ----------
+   À gauche, l'HISTORIQUE des dossiers de toute l'équipe, les plus récemment ouverts en tête ; vos dossiers dépliés, ceux
+   des autres repliés ; un clic rouvre le dossier. Pas de recherche séparée : la barre de saisie propose d'abord les
+   dossiers déjà ouverts qui correspondent (fond bordeaux clair, « dossier existant »), puis les sociétés de l'annuaire.
+   Nouveau dossier : notaire responsable (toujours le notaire, choisi à l'ouverture) et choix note express / audit complet.
+   « Vous » : nom saisi une fois sur ce poste, en attendant CARNET, pour reconnaître vos dossiers (choix de Claude). */
+const HIST = {liste: [], charge: false, erreur: null};
+const moi = () => { try{ return (localStorage.getItem("vitis-moi") || "").trim(); }catch(e){ return ""; } };
+const sansAcc = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+function estAMoi(d){
+  const m = sansAcc(moi()); if(!m) return false;
+  const c = d.contacts || {};
+  return ["notaire", "collaborateur"].some((k) => { const x = c[k] || {}; const n = sansAcc([x.prenom, x.nom].filter(Boolean).join(" ")), n2 = sansAcc([x.nom, x.prenom].filter(Boolean).join(" "));
+    return n && (n === m || n2 === m || (x.nom && m.includes(sansAcc(x.nom)) && (!x.prenom || m.includes(sansAcc(x.prenom))))); });
+}
+async function chargerHistorique(){
+  try{
+    const r = await fetch("/api/entreprises?dossier=liste"); const d = await r.json();
+    if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    HIST.liste = d.dossiers || []; HIST.erreur = null;
+  }catch(x){ HIST.erreur = x.message || String(x); }
+  HIST.charge = true; afficherHistorique(); proposerDossiers();
+}
+function ligneDossier(d){
+  const c = d.compte || {}, n = (d.contacts || {}).notaire || {}, quand = d.dernier_acces || d.maj_le;
+  return '<li><button type="button" class="hist-d" data-siren="' + echap(d.siren) + '"><span class="hist-nom">' + echap(d.denomination || d.siren) + "</span>"
+    + '<span class="hist-info">' + (quand ? "ouvert le " + new Date(quand).toLocaleDateString("fr-FR") : "") + ([n.prenom, n.nom].filter(Boolean).length ? " · " + echap([n.prenom, n.nom].filter(Boolean).join(" ")) : "") + "</span>"
+    + '<span class="hist-pastilles">' + (c.orange ? '<i class="p-orange" title="pièces non demandées">' + c.orange + "</i>" : "") + (c.jaune ? '<i class="p-jaune" title="pièces demandées en attente">' + c.jaune + "</i>" : "") + "</span></button></li>";
+}
+function afficherHistorique(){
+  const z = $("historique"); if(!z) return;
+  if(!HIST.charge){ z.innerHTML = '<p class="aide">Lecture des dossiers…</p>'; return; }
+  if(HIST.erreur){ z.innerHTML = '<p class="etat erreur">Historique indisponible : ' + echap(HIST.erreur) + "</p>"; return; }
+  const m = moi(), mien = m ? HIST.liste.filter(estAMoi) : HIST.liste, autres = m ? HIST.liste.filter((d) => !estAMoi(d)) : [];
+  z.innerHTML = (HIST.liste.length ? "" : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
+    + (mien.length ? '<div class="hist-t">' + (m ? "Vos dossiers" : "Dossiers") + "</div><ul class=\"hist-l\">" + mien.map(ligneDossier).join("") + "</ul>" : (m && HIST.liste.length ? '<p class="aide">Aucun dossier à votre nom.</p>' : ""))
+    + (autres.length ? '<details class="hist-equipe"><summary>Dossiers de l’équipe (' + autres.length + ")</summary><ul class=\"hist-l\">" + autres.map(ligneDossier).join("") + "</ul></details>" : "");
+  z.querySelectorAll("[data-siren]").forEach((b) => b.addEventListener("click", () => rouvrir(b.dataset.siren)));
+}
+function rouvrir(siren){
+  const d = HIST.liste.find((x) => x.siren === siren); if(!d) return;
+  choisir({siren: d.siren, denomination: d.denomination || d.siren, siege: d.siege || "", dirigeants: []});
+}
+/* la barre de saisie : les dossiers existants d'abord, pendant la frappe */
+function proposerDossiers(){
+  const z = $("cartes-dossiers"); if(!z) return;
+  const q = sansAcc($("q").value.trim());
+  if(q.length < 2 || !HIST.liste.length){ z.innerHTML = ""; return; }
+  const t = HIST.liste.filter((d) => sansAcc(d.denomination).includes(q) || String(d.siren).includes(q.replace(/\s/g, ""))).slice(0, 8);
+  z.innerHTML = t.length ? '<div class="societe entete"><span>Dossier existant</span><span>SIREN</span><span>Siège</span><span>Notaire</span><span></span></div>'
+    + t.map((d) => { const n = (d.contacts || {}).notaire || {};
+      return '<div class="societe existant"><div><div class="nom">' + echap(d.denomination || d.siren) + '</div><div class="petit">dossier existant</div></div><div class="siren">' + echap(d.siren) + '</div><div class="petit col-siege">'
+        + echap(d.siege || "") + '</div><div class="petit col-dir">' + echap([n.prenom, n.nom].filter(Boolean).join(" ")) + '</div><div><button type="button" class="b" data-rouvrir="' + echap(d.siren) + '">Rouvrir</button></div></div>'; }).join("") : "";
+  z.querySelectorAll("[data-rouvrir]").forEach((b) => b.addEventListener("click", () => rouvrir(b.dataset.rouvrir)));
+}
+/* société choisie dans l'annuaire : dossier existant → rouvert ; sinon panneau d'ouverture (notaire responsable, type) */
+function choisirSociete(soc){
+  if(HIST.liste.some((d) => d.siren === soc.siren)) return choisir(soc);
+  const z = $("nouveau"); z.hidden = false; ETAT.nouvelle = soc;
+  $("nouveau-titre").textContent = "Nouveau dossier : " + soc.denomination + " (SIREN " + soc.siren + ")";
+  etat("etat-nouveau", ""); z.scrollIntoView({behavior: "smooth", block: "center"}); $("nv-prenom").focus();
+}
+function ouvrirNouveau(){
+  const soc = ETAT.nouvelle; if(!soc) return;
+  const notaire = {prenom: $("nv-prenom").value.trim(), nom: $("nv-nom").value.trim(), courriel: $("nv-courriel").value.trim()};
+  if(!notaire.nom){ etat("etat-nouveau", "Indiquez le notaire responsable du dossier.", true); $("nv-nom").focus(); return; }
+  const mode = (document.querySelector('input[name="nv-mode"]:checked') || {}).value || "audit";
+  $("nouveau").hidden = true; ETAT.nouvelle = null;
+  choisir(soc, {contacts: {notaire}, mode});
+}
+
+$("q").addEventListener("input", proposerDossiers);
+$("moi").value = moi();
+$("moi").addEventListener("change", () => { try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); });
+$("nv-ouvrir").addEventListener("click", ouvrirNouveau);
+$("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; });
+chargerHistorique();
 
 /* tri par catégorie d'écart : ne garder que les parcelles du motif choisi (second clic : tout réafficher) */
 function filtrerEcarts(motif){
