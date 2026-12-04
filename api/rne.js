@@ -7,6 +7,8 @@
 //   GET /api/rne?siren=123456789  → actes et comptes annuels déposés (métadonnées)
 //   GET /api/rne?acte=ID          → PDF de l'acte
 //   GET /api/rne?bilan=ID         → PDF des comptes annuels
+//   GET /api/rne?essai_be=SIREN   → ESSAI (envoi 62, 04/12/2026) : le compte de l'étude reçoit-il les bénéficiaires
+//                                   effectifs ? Ne rend QUE des comptes et des noms de rubriques, aucune donnée personnelle.
 //
 // Source : documentation technique INPI « Accéder aux actes » v3.0 (mai 2024) et
 // « Accéder aux comptes annuels » v4 (mai 2024) : connexion POST /api/sso/login
@@ -70,6 +72,32 @@ export default async function handler(req, res) {
       res.setHeader('Content-Disposition', `attachment; filename="${nom}"`);
       res.setHeader('Cache-Control', 'private, no-store');
       return res.status(200).send(buf);
+    }
+
+    // 1 bis) ESSAI bénéficiaires effectifs (envoi 62) : on lit la fiche de la société (GET /api/companies/{siren}) et on
+    // cherche toute rubrique dont le nom évoque les bénéficiaires effectifs. Réponse réduite à des chemins et des comptes.
+    if (q.essai_be != null) {
+      const s = String(q.essai_be).replace(/\D/g, '');
+      if (s.length !== 9) return res.status(400).json({ erreur: 'essai_be : siren requis (9 chiffres)' });
+      const d = await (await appel(`/api/companies/${s}`)).json();
+      const trouves = [];
+      (function parcourir(x, chemin, prof) {
+        if (!x || typeof x !== 'object' || prof > 12 || trouves.length > 40) return;
+        for (const [k, v] of Object.entries(x)) {
+          const c = chemin ? chemin + '.' + k : k;
+          if (/benef/i.test(k)) trouves.push({ rubrique: c.replace(/\.\d+(?=\.|$)/g, '[]'), nature: Array.isArray(v) ? 'liste' : typeof v,
+            nombre: Array.isArray(v) ? v.length : (v && typeof v === 'object' ? Object.keys(v).length : (v == null || v === '' ? 0 : 1)) });
+          if (v && typeof v === 'object') parcourir(v, c, prof + 1);
+        }
+      })(d, '', 0);
+      const remplis = trouves.filter((t) => t.nombre > 0);
+      return res.status(200).json({
+        siren: s, fiche_lue: true, rubriques_beneficiaires: trouves,
+        verdict: remplis.length ? 'le compte reçoit des données de bénéficiaires effectifs'
+          : trouves.length ? 'rubriques présentes mais vides : accès aux bénéficiaires effectifs probablement non accordé'
+          : 'aucune rubrique de bénéficiaires effectifs dans la fiche : accès non accordé à ce compte',
+        interroge_le: new Date().toISOString(),
+      });
     }
 
     // 2) liste des actes et comptes d'une société
