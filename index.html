@@ -77,6 +77,10 @@
   .hist-t{font:600 14.5px Georgia,serif;color:var(--accent-texte);margin:4px 0 6px}
   .hist-moi{display:flex;gap:6px;align-items:center;font-size:12.5px;color:var(--gris);margin-bottom:8px}
   .hist-moi input.a-remplir{border-color:#B3261E;box-shadow:0 0 0 2px rgba(179,38,30,.18)}
+  .hist-moi select{flex:1;min-width:0;padding:5px 6px;border:1px solid var(--trait);border-radius:7px;background:var(--fond,transparent);color:inherit;font:inherit;font-size:13px}
+  .hist-moi select.a-remplir{border-color:#B3261E;box-shadow:0 0 0 2px rgba(179,38,30,.18)}
+  .nv-choix{grid-column:1 / -1;padding:7px 9px;border:1px solid var(--trait);border-radius:8px;background:var(--fond,transparent);color:inherit;font:inherit;font-size:14px}
+  .centre-t{font:600 14.5px Georgia,serif;color:var(--accent-texte);margin:4px 0 6px}
   .hist-moi input{flex:1;min-width:0;padding:5px 8px;border:1px solid var(--trait);border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:13px}
   .hist-l{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
   .hist-d{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
@@ -311,10 +315,12 @@
     <div class="accueil">
     <aside class="hist">
       <div class="hist-t">Historique des dossiers</div>
-      <label class="hist-moi">Vous : <input type="text" id="moi" placeholder="Prénom Nom" autocomplete="off"></label>
+      <label class="hist-moi">Vous : <select id="moi-liste" hidden aria-label="Vous (notaire)"></select><input type="text" id="moi" placeholder="Prénom Nom" autocomplete="off"></label>
+      <p class="aide" id="moi-aide" hidden></p>
       <div id="historique"></div>
     </aside>
     <div class="centre">
+    <div class="centre-t">Nouveau dossier</div>
     <form id="f-recherche" class="ligne">
       <input type="text" id="q" placeholder="Nom de la société ou SIREN (dossiers existants proposés d’abord)" aria-label="Nom de la société ou SIREN" autocomplete="off">
       <button type="submit" class="b">Chercher</button>
@@ -325,6 +331,7 @@
     <div class="nouveau" id="nouveau" hidden>
       <div class="dem-titre" id="nouveau-titre"></div>
       <fieldset class="contact"><legend>Notaire responsable du dossier</legend>
+        <select id="nv-notaire" class="nv-choix" hidden aria-label="Notaire responsable du dossier"></select>
         <input type="text" id="nv-prenom" placeholder="Prénom"><input type="text" id="nv-nom" placeholder="Nom"><input type="email" id="nv-courriel" placeholder="Adresse électronique">
       </fieldset>
       <div class="nv-modes">
@@ -1578,12 +1585,19 @@ function transformerEnAudit(){
 function remplirContacts(){
   const C = ETAT.dossier.contacts || {};
   $("dem-contacts").innerHTML = CONTACTS.map((c) => { const v = C[c.k] || {};
-    return '<fieldset class="contact"><legend>' + c.nom + (c.aide ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
+    const liste = c.k === "notaire" && NOTAIRES.liste;
+    return '<fieldset class="contact"><legend>' + c.nom + (liste ? ' <span class="aide">(liste CARNET)</span>' : c.aide ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
+      + (liste ? '<select class="nv-choix" data-choix-notaire="1" aria-label="Notaire du dossier">' + optionsN(nomContact(v), "Choisir le notaire…") + "</select>" : "")
       + ["prenom", "nom", "courriel"].concat(c.k === "notaire" || c.k === "collaborateur" ? ["fonction", "telephone"] : []).map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
         + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("") + "</fieldset>"; }).join("");
   $("dem-contacts").querySelectorAll("input").forEach((i) => i.addEventListener("input", () => {
     const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {}; C2[i.dataset.contact] = C2[i.dataset.contact] || {};
     C2[i.dataset.contact][i.dataset.champ] = i.value.trim(); sauverDossier(); majPaniers(); }));
+  const sn = $("dem-contacts").querySelector("[data-choix-notaire]");
+  if(sn) sn.addEventListener("change", () => { const n = NOTAIRES.liste[+sn.value]; if(!n) return;
+    const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {};
+    C2.notaire = Object.assign({}, C2.notaire || {}, {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone});
+    sauverDossier(); remplirContacts(); majPaniers(); });
 }
 /* liste affichée : les pièces de l'analyse, plus les pièces demandées encore en attente que l'analyse ne produit plus */
 function piecesDuDossier(){
@@ -1818,7 +1832,7 @@ function estAMoi(d){
 function exigerMoi(){
   if(moi()) return true;
   alert("Indiquez d’abord votre nom dans le champ « Vous », en haut de l’historique : il signe les courriels et marque l’auteur des notes.");
-  const c = $("moi"); if(c){ c.focus(); c.classList.add("a-remplir"); }
+  const c = NOTAIRES.liste ? $("moi-liste") : $("moi"); if(c){ c.focus(); c.classList.add("a-remplir"); }
   return false;
 }
 function signataire(){
@@ -1874,12 +1888,13 @@ function choisirSociete(soc){
   if(HIST.liste.some((d) => d.siren === soc.siren)) return choisir(soc);
   const z = $("nouveau"); z.hidden = false; ETAT.nouvelle = soc;
   $("nouveau-titre").textContent = "Nouveau dossier : " + soc.denomination + " (SIREN " + soc.siren + ")";
-  etat("etat-nouveau", ""); z.scrollIntoView({behavior: "smooth", block: "center"}); $("nv-prenom").focus();
+  etat("etat-nouveau", ""); z.scrollIntoView({behavior: "smooth", block: "center"}); (NOTAIRES.liste ? $("nv-notaire") : $("nv-prenom")).focus();
 }
 function ouvrirNouveau(){
   const soc = ETAT.nouvelle; if(!soc) return;
   const notaire = {prenom: $("nv-prenom").value.trim(), nom: $("nv-nom").value.trim(), courriel: $("nv-courriel").value.trim()};
-  if(!notaire.nom){ etat("etat-nouveau", "Indiquez le notaire responsable du dossier.", true); $("nv-nom").focus(); return; }
+  if(!notaire.nom){ etat("etat-nouveau", "Indiquez le notaire responsable du dossier.", true); (NOTAIRES.liste ? $("nv-notaire") : $("nv-nom")).focus(); return; }
+  if(NOTAIRES.liste){ const n = NOTAIRES.liste[+$("nv-notaire").value]; if(n){ notaire.fonction = n.fonction; notaire.telephone = n.telephone; } }
   const mode = (document.querySelector('input[name="nv-mode"]:checked') || {}).value || "audit";
   $("nouveau").hidden = true; ETAT.nouvelle = null;
   choisir(soc, {contacts: {notaire}, mode});
@@ -2032,6 +2047,37 @@ $("q").addEventListener("input", proposerDossiers);
 $("moi").value = moi();
 $("moi").addEventListener("change", () => { $("moi").classList.remove("a-remplir"); try{ localStorage.setItem("vitis-moi", $("moi").value.trim()); }catch(e){} afficherHistorique(); if(ETAT.dossier && $("dem-paniers")) majPaniers(); });
 $("nv-ouvrir").addEventListener("click", ouvrirNouveau);
+/* ---------- envoi 60 (04/12/2026, arbitrage de JFD, 19 h 23) : NOTAIRES EN LISTE DÉROULANTE, LUE DANS CARNET ----------
+   « On branche CARNET, on ne met que les notaires, pas les collaborateurs. » La liste (associés et personnes dont la fonction
+   contient « notaire ») alimente trois champs : « Vous », le notaire responsable à l'ouverture d'un dossier, et le notaire
+   dans les destinataires de la demande de pièces (qui reprend alors fonction, téléphone et courriel pour la signature).
+   CARNET muet : les champs redeviennent des saisies libres, avec un mot d'explication. */
+const NOTAIRES = {liste: null};
+const nomN = (n) => [n.prenom, n.nom].filter(Boolean).join(" ");
+const optionsN = (choix, vide) => '<option value="">' + vide + "</option>" + NOTAIRES.liste.map((n, i) => '<option value="' + i + '"' + (choix && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
+function trouverN(nom){ const m = sansAcc(nom); return m ? NOTAIRES.liste.findIndex((n) => sansAcc(nomN(n)) === m || sansAcc(n.nom + " " + n.prenom) === m) : -1; }
+async function chargerNotaires(){
+  try{
+    const r = await fetch("/api/entreprises?notaires=1"); const d = await r.json().catch(() => ({}));
+    if(!r.ok || !Array.isArray(d.notaires) || !d.notaires.length) throw new Error(d.erreur || "liste vide");
+    NOTAIRES.liste = d.notaires;
+  }catch(e){
+    NOTAIRES.liste = null; const a = $("moi-aide");
+    a.textContent = "Liste des notaires indisponible (CARNET : " + (e.message || e) + ") : saisie libre."; a.hidden = false; return;
+  }
+  /* « Vous » */
+  const sel = $("moi-liste"), m = moi(), i = trouverN(m);
+  sel.innerHTML = optionsN(i >= 0 ? nomN(NOTAIRES.liste[i]) : "", "Choisir votre nom…"); sel.hidden = false; $("moi").hidden = true;
+  if(m && i < 0){ $("moi-aide").textContent = "« " + m + " » ne figure pas parmi les notaires de CARNET : choisissez votre nom."; $("moi-aide").hidden = false; }
+  if(i >= 0 && nomN(NOTAIRES.liste[i]) !== m){ $("moi").value = nomN(NOTAIRES.liste[i]); $("moi").dispatchEvent(new Event("change")); }
+  sel.addEventListener("change", () => { const n = NOTAIRES.liste[+sel.value]; $("moi").value = n ? nomN(n) : ""; sel.classList.remove("a-remplir"); $("moi-aide").hidden = true; $("moi").dispatchEvent(new Event("change")); });
+  /* notaire responsable à l'ouverture */
+  const nv = $("nv-notaire"); nv.innerHTML = optionsN("", "Choisir le notaire responsable…"); nv.hidden = false;
+  ["nv-prenom", "nv-nom", "nv-courriel"].forEach((k) => { $(k).hidden = true; });
+  nv.addEventListener("change", () => { const n = NOTAIRES.liste[+nv.value] || {}; $("nv-prenom").value = n.prenom || ""; $("nv-nom").value = n.nom || ""; $("nv-courriel").value = n.courriel || ""; });
+  if(ETAT.dossier && $("dem-contacts")) remplirContacts();
+}
+chargerNotaires();
 $("nv-annuler").addEventListener("click", () => { $("nouveau").hidden = true; ETAT.nouvelle = null; });
 chargerHistorique();
 
