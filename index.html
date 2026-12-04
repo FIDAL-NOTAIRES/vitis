@@ -429,10 +429,10 @@
       <p class="aide" id="filtre-ecarts" hidden></p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
       <h3>Contrôle des surfaces : cadastre, dessin, casier viticole</h3>
-      <div class="explication">Trois sources pour chaque parcelle détenue : la contenance du cadastre (fichier des propriétaires), la surface de la parcelle dessinée au plan cadastral et la surface plantée au relevé du casier viticole (CVI). Une surface plantée inférieure à la contenance est normale (tournières, chemins, bâtiments) ; une surface plantée supérieure ne l’est pas. Quand deux sources concordent, celle qui s’écarte est désignée ; sans relevé du casier, l’écart entre cadastre et dessin reste à départager. Seuils : 5 % et 100 m² entre cadastre et dessin, 2 % et 100 m² au-delà de la contenance pour le casier.</div>
+      <div class="explication">Trois sources pour chaque parcelle détenue : la contenance du cadastre (fichier des propriétaires), la surface de la parcelle dessinée au plan cadastral et la surface plantée au relevé du casier viticole (CVI). Une surface plantée inférieure à la contenance est normale (tournières, chemins, bâtiments) ; une surface plantée supérieure ne l’est pas. Quand deux sources concordent, celle qui s’écarte est désignée ; sans relevé du casier, l’écart entre cadastre et dessin reste à départager. Quatrième source : la vigne déclarée au registre parcellaire, qui départage quand le casier n’est pas déposé ou ne porte pas la parcelle. Seuils : 5 % et 100 m² entre cadastre et dessin, 2 % et 100 m² au-delà de la contenance pour le casier ou le registre.</div>
       <div class="etat" id="etat-surfaces" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-surfaces" style="margin:10px 0"></div>
-      <div class="defile"><table id="t-surfaces" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Plantée au CVI (m²)</th><th>Source qui s’écarte</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
+      <div class="defile"><table id="t-surfaces" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Plantée au CVI (m²)</th><th class="n">Vigne au registre (m²)</th><th>Source qui s’écarte</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <div data-panneau="protections" hidden>
@@ -1121,7 +1121,7 @@ const NIVEAUX_RISQUE = [
   [9, "surfaces", "Vigne déclarée sur une parcelle qui n’est pas en vigne au cadastre", "faible"],
   [10, "surfaces", "Contrôle des surfaces : le cadastre s’écarte", "moyen"],
   [11, "surfaces", "Contrôle des surfaces : le dessin s’écarte", "faible"],
-  [12, "surfaces", "Contrôle des surfaces : le casier viticole s’écarte", "moyen"],
+  [12, "surfaces", "Contrôle des surfaces : le casier viticole ou le registre s’écarte", "moyen"],
   [13, "surfaces", "Contrôle des surfaces : à départager", "faible"],
   [14, "surfaces", "Source sans réponse (registre, appellations)", "faible"],
   [15, "appellations", "Vigne hors de toute appellation", "eleve", (n) => n + " parcelle(s) en vigne paraissent situées hors de toute aire d’appellation selon la délimitation numérisée : leur situation est à vérifier au regard de l’attestation de délimitation de l’INAO."],
@@ -1173,7 +1173,7 @@ function alertesDossier(){
   ajoute(16, m(/^vigne en partie hors appellation/));
   const SF = (ETAT.surfaces || {}).lignes || [];
   ajoute(10, compte(SF, (x) => x.source === "cadastre")); ajoute(11, compte(SF, (x) => x.source === "dessin"));
-  ajoute(12, compte(SF, (x) => x.source === "casier viticole")); ajoute(13, compte(SF, (x) => x.source === "à départager"));
+  ajoute(12, compte(SF, (x) => x.source === "casier viticole" || x.source === "registre parcellaire")); ajoute(13, compte(SF, (x) => x.source === "à départager"));
   const L = ETAT.liens;
   if(L){ const abs = L.societes_liees.filter((l) => l.parcelles && l.roles.includes("absorbée")), aut = L.societes_liees.filter((l) => l.parcelles && !l.roles.includes("absorbée"));
     ajoute(3, abs.length, abs.map((l) => l.denomination || l.siren).join(", ")); ajoute(4, aut.length);
@@ -1244,32 +1244,37 @@ function controleSurfaces(){
   const lignes = [];
   (ETAT.resultats ? [...ETAT.resultats.values()] : []).forEach((r) => {
     if(r.erreur) return;
-    const p = parRef.get(r.ref) || {}, cad = p.contenance_m2 || 0, des = Math.round(r.surface_calculee_m2 || 0), cvi = C ? (C.get(r.ref) || 0) : null;
+    const p = parRef.get(r.ref) || {}, cad = p.contenance_m2 || 0, des = Math.round(r.surface_calculee_m2 || 0), cviLu = C ? (C.get(r.ref) || 0) : null;
     if(!cad || !des) return;
+    /* envoi 57 (JFD « on ajoute ») : le registre parcellaire (vigne déclarée) est la quatrième source ; il départage quand le
+       relevé du casier n'est pas déposé ou ne porte pas la parcelle. Le casier, quand il la porte, reste la source de plantation. */
+    const rpg = r.rpg && !r.rpg.non_declaree && !r.rpg.indisponible_ref && r.rpg.vigne_m2 ? Math.round(r.rpg.vigne_m2) : null;
+    const parCasier = cviLu != null && cviLu > 0, cvi = parCasier ? cviLu : (rpg != null ? rpg : cviLu), plant = parCasier ? "casier viticole" : rpg != null ? "registre parcellaire" : "casier viticole";
     let source = null, constat = null;
     if(!diff(cad, des, ECART_SEUIL)){
-      if(cvi && au_dela(cvi, Math.max(cad, des))){ source = "casier viticole"; constat = "plantée au-delà de la contenance et du dessin, qui concordent : relevé du casier à corriger, ou plantation débordant sur une parcelle voisine"; }
-    } else if(cvi == null){ source = "à départager"; constat = "cadastre et dessin divergent ; relevé du casier viticole non déposé : extrait cadastral et documents d’arpentage à réclamer"; }
-    else if(!cvi){ source = "à départager"; constat = "cadastre et dessin divergent ; parcelle absente du relevé du casier : extrait cadastral et documents d’arpentage à réclamer"; }
+      if(cvi && au_dela(cvi, Math.max(cad, des))){ source = plant; constat = (parCasier ? "plantée" : "vigne déclarée") + " au-delà de la contenance et du dessin, qui concordent : " + (parCasier ? "relevé du casier" : "déclaration au registre") + " à corriger, ou plantation débordant sur une parcelle voisine"; }
+    } else if(cvi == null){ source = "à départager"; constat = "cadastre et dessin divergent ; ni relevé du casier ni vigne déclarée au registre : extrait cadastral et documents d’arpentage à réclamer"; }
+    else if(!cvi){ source = "à départager"; constat = "cadastre et dessin divergent ; parcelle absente du relevé du casier et sans vigne déclarée au registre : extrait cadastral et documents d’arpentage à réclamer"; }
     else if(des > cad){
-      if(au_dela(cvi, cad) && !au_dela(cvi, des)){ source = "cadastre"; constat = "contenance inférieure au dessin et à la surface plantée : contenance à vérifier (division non reportée, erreur de la matrice)"; }
-      else if(!au_dela(cvi, cad)){ source = "dessin"; constat = "la plantation tient dans la contenance : dessin du plan à suspecter"; }
-      else { source = "casier viticole"; constat = "plantée au-delà du dessin comme de la contenance"; }
+      if(au_dela(cvi, cad) && !au_dela(cvi, des)){ source = "cadastre"; constat = "contenance inférieure au dessin et à la surface " + (parCasier ? "plantée" : "déclarée au registre") + " : contenance à vérifier (division non reportée, erreur de la matrice)"; }
+      else if(!au_dela(cvi, cad)){ source = "dessin"; constat = (parCasier ? "la plantation" : "la vigne déclarée au registre") + " tient dans la contenance : dessin du plan à suspecter"; }
+      else { source = plant; constat = (parCasier ? "plantée" : "vigne déclarée") + " au-delà du dessin comme de la contenance"; }
     } else {
-      if(au_dela(cvi, des) && !au_dela(cvi, cad)){ source = "dessin"; constat = "plantée au-delà du dessin, dans la contenance : dessin du plan à suspecter"; }
-      else if(au_dela(cvi, cad)){ source = "casier viticole"; constat = "plantée au-delà de la contenance comme du dessin"; }
-      else { source = "à départager"; constat = "contenance supérieure au dessin ; la plantation tient dans les deux : extrait cadastral et documents d’arpentage à réclamer"; }
+      if(au_dela(cvi, des) && !au_dela(cvi, cad)){ source = "dessin"; constat = (parCasier ? "plantée" : "vigne déclarée") + " au-delà du dessin, dans la contenance : dessin du plan à suspecter"; }
+      else if(au_dela(cvi, cad)){ source = plant; constat = (parCasier ? "plantée" : "vigne déclarée") + " au-delà de la contenance comme du dessin"; }
+      else { source = "à départager"; constat = "contenance supérieure au dessin ; " + (parCasier ? "la plantation" : "la vigne déclarée au registre") + " tient dans les deux : extrait cadastral et documents d’arpentage à réclamer"; }
     }
-    if(source) lignes.push({ref: r.ref, commune: p.commune || "", cad, des, cvi, source, constat});
+    if(source) lignes.push({ref: r.ref, commune: p.commune || "", cad, des, cvi: cviLu, rpg, source, constat});
   });
   ETAT.surfaces = {lignes, cvi: !!C};
   if(!$("t-surfaces")) return;
   const parSource = new Map(); lignes.forEach((x) => parSource.set(x.source, (parSource.get(x.source) || 0) + 1));
-  $("chiffres-surfaces").innerHTML = ["cadastre", "dessin", "casier viticole", "à départager"].filter((k) => parSource.has(k)).map((k) => chiffre(nf.format(parSource.get(k)), k === "à départager" ? "à départager" : "le " + k + " s’écarte")).join("");
-  $("etat-surfaces").className = "etat"; $("etat-surfaces").textContent = C ? "" : "Relevé du casier viticole non déposé (onglet Encépagement) : seuls cadastre et dessin sont comparés.";
+  $("chiffres-surfaces").innerHTML = ["cadastre", "dessin", "casier viticole", "registre parcellaire", "à départager"].filter((k) => parSource.has(k)).map((k) => chiffre(nf.format(parSource.get(k)), k === "à départager" ? "à départager" : "le " + k + " s’écarte")).join("");
+  $("etat-surfaces").className = "etat"; $("etat-surfaces").textContent = C ? "" : "Relevé du casier viticole non déposé (onglet Encépagement) : la vigne déclarée au registre parcellaire sert à départager.";
   $("t-surfaces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n' + (x.source === "cadastre" ? " ecart" : "") + '">' + nf.format(x.cad)
     + '</td><td class="n' + (x.source === "dessin" ? " ecart" : "") + '">' + nf.format(x.des) + '</td><td class="n' + (x.source === "casier viticole" ? " ecart" : "") + '">' + (x.cvi == null ? "—" : nf.format(x.cvi))
-    + "</td><td>" + echap(x.source) + "</td><td>" + echap(x.constat) + "</td></tr>").join("") || '<tr><td colspan="7" class="aide">Les surfaces concordent.</td></tr>';
+    + '</td><td class="n' + (x.source === "registre parcellaire" ? " ecart" : "") + '">' + (x.rpg == null ? "—" : nf.format(x.rpg))
+    + "</td><td>" + echap(x.source) + "</td><td>" + echap(x.constat) + "</td></tr>").join("") || '<tr><td colspan="8" class="aide">Les surfaces concordent.</td></tr>';
 }
 
 /* ---------- envoi 45 (03/12/2026, arbitrage JFD) : UNE seule campagne du registre pour tout le dossier ----------
@@ -1936,7 +1941,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=31");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=32");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -1958,7 +1963,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=31");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=32");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -3142,7 +3147,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=31");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=32");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
