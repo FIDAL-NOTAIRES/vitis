@@ -1227,8 +1227,10 @@ function alertesDossier(){
   const AC = ETAT.acces;
   if(AC){ ajoute(34, compte(AC.lignes, (x) => /^sans accès apparent/.test(x.constat))); ajoute(35, compte(AC.lignes, (x) => /^à vérifier/.test(x.constat))); }
   const B = ETAT.batiments && ETAT.batiments.lignes;
-  if(B){ const bm = (re) => compte(B, (x) => (x.constats || []).some((t) => re.test(t)));
-    ajoute(36, bm(/^achèvement et conformité/)); ajoute(37, bm(/^bâti sans autorisation/)); ajoute(38, bm(/^bâti IGN supérieur/)); }
+  if(B){ /* envoi 72 : lignes regroupées par autorisation ; on compte les constats (préfixés de la parcelle dans un groupe) */
+    const bm = (re) => B.reduce((t, x) => t + (x.constats || []).filter((c) => re.test(c)).length, 0);
+    const nbAuts = B.reduce((t, x) => t + (x.autorisations || []).length, 0);
+    ajoute(36, nbAuts); ajoute(37, bm(/bâti sans autorisation/)); ajoute(38, bm(/bâti IGN supérieur/)); }
   const P = ETAT.protections;
   if(P){ const fam = new Map(); P.forEach((l) => l.forEach((x) => { const k = /monument|site|abords|AC1|AC2/i.test(x.famille + " " + x.nom) ? 40 : 39; fam.set(k + "|" + x.famille + "|" + x.nom, k); }));
     [...fam.values()].forEach((k) => ajoute(k, 1)); }
@@ -2656,37 +2658,52 @@ async function batiments(toutes){
   $("b-batiments-tout").hidden = !!toutes;
   piecesAReclamer();
 }
-/* envoi 71 (05/12/2026, JFD « j'ai des doublons sur les demandes à faire ») : un permis portant sur plusieurs parcelles
-   n'appelle la demande d'achèvement et de conformité qu'UNE fois, sur la première parcelle (ordre du tableau) ;
-   les autres renvoient à cette parcelle, sans couleur d'alerte. vus = Map numéro du permis → première parcelle. */
-const cleAut = (a) => a.numero || JSON.stringify(a);
-function constatsBatiment(x, vus, ref){
+function constatsBatiment(x){
   const m = [], e = x.emprises || {}, a = x.autorisations || [];
   if(x.statut === "erreur") m.push("relevé impossible : " + (x.raison || "erreur"));
-  const neufs = vus ? a.filter((y) => { const k = cleAut(y), d = vus.get(k); if(!d){ vus.set(k, ref); return true; } return d === ref; }) : a;
-  if(neufs.length) m.push("achèvement et conformité à réclamer pour " + neufs.length + " autorisation" + (neufs.length > 1 ? "s" : ""));
+  if(a.length) m.push("achèvement et conformité à réclamer pour " + a.length + " autorisation" + (a.length > 1 ? "s" : ""));
   if(e.bati && !a.length && x.statut === "ok") m.push("bâti sans autorisation relevée depuis 2013 : autorisations antérieures à réclamer");
   if(e.ecart_significatif) m.push("bâti IGN supérieur de plus de 5 % à l’emprise cadastrale" + (e.ecart != null ? " (+" + Math.round(e.ecart * 100) + " %)" : "") + " : construction ou extension non portée au cadastre ?");
   if(x.sitadel_partiel && x.sitadel_partiel.length) m.push("Sitadel incomplet (" + x.sitadel_partiel.join(", ") + ")");
   if(e.erreur) m.push(e.erreur);
   return m;
 }
-/* renvoi neutre (hors alerte) quand toutes les autorisations de la parcelle sont déjà réclamées sur une autre */
-function renvoiBatiment(x, vus, ref){
-  const a = x.autorisations || [], ailleurs = [...new Set(a.map((y) => vus.get(cleAut(y))).filter((r) => r && r !== ref))];
-  return ailleurs.length ? "même autorisation que " + ailleurs.map((r) => r.slice(8)).join(", ") + " : réclamée une seule fois" : "";
+/* envoi 72 (05/12/2026, JFD « on regroupe les parcelles par autorisation ? ») : les parcelles qui partagent une
+   autorisation (directement ou de proche en proche) forment UNE ligne : parcelles, emprises additionnées, autorisations
+   sans doublon, une seule demande d'achèvement et de conformité par autorisation. Les parcelles sans autorisation
+   gardent leur ligne. Remplace le renvoi « même autorisation que » de l'envoi 71. */
+const cleAut = (a) => a.numero || JSON.stringify(a);
+const libAut = (a) => [a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "") + (a.nature ? " (" + a.nature + ")" : "");
+function groupesBatiments(lignes){
+  const parent = new Map(lignes.map(([ref]) => [ref, ref]));
+  const racine = (r) => { while(parent.get(r) !== r){ parent.set(r, parent.get(parent.get(r))); r = parent.get(r); } return r; };
+  const premier = new Map();
+  lignes.forEach(([ref, x]) => (x.autorisations || []).forEach((a) => { const k = cleAut(a);
+    if(premier.has(k)){ const r1 = racine(premier.get(k)), r2 = racine(ref); if(r1 !== r2) parent.set(r2 < r1 ? r1 : r2, r2 < r1 ? r2 : r1); } else premier.set(k, ref); }));
+  const G = new Map();
+  lignes.forEach(([ref, x]) => { const r = racine(ref); if(!G.has(r)) G.set(r, []); G.get(r).push([ref, x]); });
+  return [...G.values()].map((membres) => {
+    const auts = [...new Map(membres.flatMap(([, x]) => x.autorisations || []).map((a) => [cleAut(a), a])).values()];
+    const somme = (k) => { const v = membres.map(([, x]) => (x.emprises || {})[k]).filter((n) => n != null); return v.length ? v.reduce((t, n) => t + n, 0) : null; };
+    const plusieurs = membres.length > 1, court = (r) => r.slice(8);
+    const constats = [];
+    if(auts.length) constats.push("achèvement et conformité à réclamer pour " + auts.length + " autorisation" + (auts.length > 1 ? "s" : "") + (plusieurs ? " (" + membres.length + " parcelles)" : ""));
+    membres.forEach(([ref, x]) => constatsBatiment(x).filter((t) => !/^achèvement et conformité/.test(t)).forEach((t) => constats.push((plusieurs ? court(ref) + " : " : "") + t)));
+    return {refs: membres.map(([r]) => r), x0: membres[0][1], auts, cadastre_m2: somme("cadastre_m2"), ign_m2: somme("ign_m2"), constats};
+  });
 }
 function afficherBatiments(){
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), releve = ETAT.batiments ? ETAT.batiments.releve : new Map();
   const lignes = [...releve].filter(([, x]) => x.statut !== "ok" || (x.emprises && x.emprises.bati) || (x.autorisations || []).length).sort((a, b) => a[0].localeCompare(b[0]));
-  const vus = new Map(), C = new Map(lignes.map(([ref, x]) => [ref, constatsBatiment(x, vus, ref)]));
-  $("t-batiments").tBodies[0].innerHTML = lignes.map(([ref, x]) => { const p = parRef.get(ref) || {}, e = x.emprises || {}, m = C.get(ref), rv = renvoiBatiment(x, vus, ref);
-    const aut = (x.autorisations || []).map((a) => echap([a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "") + (a.nature ? " (" + a.nature + ")" : ""))).join("<br>") || "—";
-    return '<tr><td class="ref">' + echap(ref) + "</td><td>" + echap(p.commune || "") + '</td><td class="n">' + (e.cadastre_m2 != null ? nf.format(e.cadastre_m2) : "—") + '</td><td class="n">' + (e.ign_m2 != null ? nf.format(e.ign_m2) : "—") + "</td><td>" + aut + '</td><td class="' + (m.length ? "ecart" : "") + '">' + echap(m.join(" ; ") || (rv ? "" : "—")) + (rv ? (m.length ? "<br>" : "") + '<span class="aide">' + echap(rv) + "</span>" : "") + "</td></tr>"; }).join("")
+  const groupes = groupesBatiments(lignes);
+  const communeDe = (g) => [...new Set(g.refs.map((r) => (parRef.get(r) || {}).commune || ""))].filter(Boolean).join(", ");
+  $("t-batiments").tBodies[0].innerHTML = groupes.map((g) => {
+    const aut = g.auts.map((a) => echap(libAut(a))).join("<br>") || "—";
+    return '<tr><td class="ref">' + g.refs.map(echap).join("<br>") + "</td><td>" + echap(communeDe(g)) + '</td><td class="n">' + (g.cadastre_m2 != null ? nf.format(g.cadastre_m2) : "—") + '</td><td class="n">' + (g.ign_m2 != null ? nf.format(g.ign_m2) : "—") + "</td><td>" + aut + '</td><td class="' + (g.constats.length ? "ecart" : "") + '">' + g.constats.map(echap).join("<br>") + (g.constats.length ? "" : "—") + "</td></tr>"; }).join("")
     || '<tr><td colspan="6" class="aide">Aucun bâtiment ni autorisation relevé sur les parcelles examinées.</td></tr>';
-  $("n-batiments").textContent = lignes.length;
-  ETAT.batiments.lignes = lignes.map(([ref, x]) => ({ref, commune: (parRef.get(ref) || {}).commune || "", cadastre_m2: (x.emprises || {}).cadastre_m2, ign_m2: (x.emprises || {}).ign_m2,
-    autorisations: (x.autorisations || []).map((a) => [a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "")), constats: C.get(ref)}));
+  $("n-batiments").textContent = groupes.length;
+  ETAT.batiments.lignes = groupes.map((g) => ({ref: g.refs.join(", "), refs: g.refs, commune: communeDe(g), cadastre_m2: g.cadastre_m2, ign_m2: g.ign_m2,
+    autorisations: g.auts.map((a) => [a.type, a.numero].filter(Boolean).join(" ") + (a.autorise_le ? " du " + a.autorise_le : "") + (a.etat ? ", " + a.etat : "")), constats: g.constats}));
   ETAT.batiments.nbReleves = releve.size;
 }
 $("b-batiments-tout").addEventListener("click", () => batiments(true));
