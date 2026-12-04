@@ -270,6 +270,17 @@
       corps.push(p("Les pièces sont téléchargeables dans l’onglet Groupe de VITIS. Les actes et comptes déclarés confidentiels ne sont pas diffusés par le registre." + (R6.nonTraitees ? " " + R6.nonTraitees + " société(s) au-delà de 20 non interrogée(s)." : ""), { italics: true, color: GRIS }));
     }
 
+    /* envoi 53 : sociétés liées au BODACC et alerte de périmètre */
+    const L6 = ETAT.liens;
+    if (L6) {
+      corps.push(sous("Sociétés liées au BODACC et alerte de périmètre"));
+      const al = L6.societes_liees.filter((l) => l.parcelles);
+      corps.push(p(nf.format(L6.societes_liees.length) + " société(s) citée(s) dans les " + nf.format(L6.annonces_lues) + " annonces du BODACC de la société ; " + nf.format(al.length) + " avec des parcelles encore inscrites à leur nom au fichier des propriétaires (alerte de périmètre). Dénominations publiées : " + (L6.denominations.map((x) => x.denomination).join(" ; ") || "—") + ". Les rôles d’absorbante et d’absorbée sont lus dans le texte de l’avis, à confirmer sur l’acte ; aucune parcelle n’entre dans l’audit sans décision."));
+      if (L6.societes_liees.length) corps.push(tableau(["Société liée", "SIREN", "Rôle", "Parcelles à son nom", "Alerte de périmètre"],
+        L6.societes_liees.map((l) => [l.denomination || "—", l.siren, l.roles.join(", ") || "à qualifier", l.parcelles == null ? "non interrogé" : nf.format(l.parcelles) + (l.vignes != null ? " (dont " + nf.format(l.vignes) + " en vigne, " + nf.format(l.memes) + " sur les communes du portefeuille)" : ""), l.motif || "—"]), [], [22, 12, 14, 22, 30]));
+      if (L6.procedure_collective) corps.push(p("Procédure collective de la société : " + L6.procedure_collective.nature + " (" + new Date(L6.procedure_collective.date).toLocaleDateString("fr-FR") + ")" + (L6.procedure_collective.en_cours ? ", en cours." : ", close."), { bold: L6.procedure_collective.en_cours }));
+    }
+
     /* envoi 15 : marques déposées */
     const M6 = ETAT.marques;
     if (M6) {
@@ -373,6 +384,7 @@
       "Urbanisme : URBA (Géoportail de l’urbanisme, interface cartographique de l’IGN).",
       "Bâtiments : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.",
       "Groupe : API Recherche d’entreprises (annuaire des entreprises, gouv.fr), dirigeants personnes morales.",
+      "Sociétés liées et alerte de périmètre : BODACC (DILA, Licence ouverte 2.0), annonces commerciales de la société ; parcelles des sociétés liées par REDPAR (fichier des propriétaires des personnes morales).",
       "Actes et comptes annuels : Registre national des entreprises (INPI), par son interface de programmation, sous licence de réutilisation.",
       "Encépagement : relevé du casier viticole informatisé et déclaration de récolte (douanes), déposés par l’utilisateur et lus dans le navigateur ; seule la pièce fait foi.",
       "Accès et enclavement : plan cadastral (API Carto, IGN) ; code civil, art. 682 à 685-1.",
@@ -532,6 +544,10 @@
       corps.push(p("", { after: 60 }));
       corps.push(tableau(["Parcelle", "Commune", "Ce qui est à regarder", "Cadastre (m²)", "Registre (m²)"],
         aRegarder.map(({ r, p: x, m }) => [r.ref, x.commune || "", m.join(" ; "), nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—"]), [3, 4], [18, 15, 41, 13, 13])); }]);
+    const L6 = ETAT.liens, al6 = L6 ? L6.societes_liees.filter((l) => l.parcelles) : [];
+    if (al6.length || (L6 && L6.procedure_collective && L6.procedure_collective.en_cours)) fam.push(["Alerte de périmètre (sociétés liées au BODACC)", al6.length + (L6.procedure_collective && L6.procedure_collective.en_cours ? 1 : 0), () => {
+      if (al6.length) corps.push(tableau(["Société liée", "SIREN", "Rôle", "Parcelles à son nom", "Alerte"], al6.map((l) => [l.denomination || "—", l.siren, l.roles.join(", ") || "à qualifier", nf.format(l.parcelles) + (l.vignes != null ? " (dont " + nf.format(l.vignes) + " en vigne)" : ""), l.motif]), [3], [22, 12, 14, 16, 36]));
+      if (L6.procedure_collective && L6.procedure_collective.en_cours) corps.push(p("Procédure collective en cours : " + L6.procedure_collective.nature + " (" + new Date(L6.procedure_collective.date).toLocaleDateString("fr-FR") + ").", { bold: true })); }]);
     const SF = ETAT.surfaces;
     if (SF && SF.lignes.length) fam.push(["Contrôle des surfaces (cadastre, dessin, casier viticole)", SF.lignes.length, () => {
       corps.push(tableau(["Parcelle", "Cadastre (m²)", "Dessinée (m²)", "Plantée CVI (m²)", "S’écarte", "Constat"],
