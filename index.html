@@ -286,6 +286,7 @@
       <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
+      <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
     <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 23)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
@@ -728,7 +729,7 @@ async function analyser(){
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
-  $("b-rapport").hidden = true;
+  $("b-rapport").hidden = $("b-note").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
@@ -748,7 +749,7 @@ async function analyser(){
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
-  $("b-rapport").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
+  $("b-rapport").hidden = $("b-note").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
 /* ---------- 01/12/2026 (demande de JFD) : enchaînement visible des étapes après l'analyse ----------
@@ -1577,14 +1578,16 @@ async function enregistrerVersion(){
   }catch(x){ const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = "Version non enregistrée : " + (x.message || x); } }
 }
 async function chargerVersions(soc){
-  VERS.siren = soc.siren; VERS.liste = [];
+  VERS.siren = soc.siren; VERS.liste = []; VERS.notes = [];
   try{ const r = await fetch("/api/entreprises?versions=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.liste = d.versions || []; }catch(e){}
+  try{ const r = await fetch("/api/entreprises?notes=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.notes = d.notes || []; }catch(e){}
   if(VERS.siren === (ETAT.societe || {}).siren) afficherVersions();
 }
 function afficherVersions(){
   const z = $("versions"); if(!z) return;
-  if(!VERS.liste.length){ z.hidden = true; return; }
+  if(!VERS.liste.length && !(VERS.notes || []).length){ z.hidden = true; return; }
   z.hidden = false;
+  if(!VERS.liste.length){ z.innerHTML = '<div class="dem-titre">Versions du dossier</div>' + listeNotes() + '<p class="etat" id="versions-etat"></p>'; brancherNotes(z); return; }
   const derniere = VERS.liste[0], dt = (v) => new Date(v.cree_le).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"});
   z.innerHTML = '<div class="dem-titre">Versions du dossier</div>'
     + '<p class="petit">Dernière version : n° ' + derniere.n + " du " + dt(derniere) + (derniere.auteur ? " (" + echap(derniere.auteur) + ")" : "") + (VERS.courante === derniere.n ? " — celle de l’analyse en cours." : ". Relancer l’analyse réinterroge les sources et crée une nouvelle version.")
@@ -1592,9 +1595,62 @@ function afficherVersions(){
     + (VERS.liste.length > 1 ? '<details><summary class="petit">Anciennes versions (' + (VERS.liste.length - 1) + ")</summary><ul class=\"petit\">"
       + VERS.liste.slice(1).map((v) => "<li>n° " + v.n + " du " + dt(v) + (v.auteur ? " (" + echap(v.auteur) + ")" : "") + (v.resume && v.resume.ecarts != null ? " — " + v.resume.ecarts + " parcelle(s) à regarder, " + (v.resume.pieces || 0) + " pièce(s)" : "")
         + ' <button type="button" class="lien" data-voir="' + v.id + '" data-ancienne="1">voir</button></li>').join("") + "</ul></details>" : "")
-    + '<p class="etat" id="versions-etat"></p>';
+    + listeNotes() + '<p class="etat" id="versions-etat"></p>';
   z.querySelectorAll("[data-voir]").forEach((b) => b.addEventListener("click", () => voirVersion(b.dataset.voir, !!b.dataset.ancienne)));
+  brancherNotes(z);
 }
+
+/* ---------- envoi 50 (04/12/2026, arbitrages de JFD du 03/12) : NOTE EXPRESS — NOTE INTERNE (Word) ----------
+   Synthèse, fourchette de valeur (note interne seulement), toutes les alertes en détail, pièces ventilées en « déjà
+   demandées » (date, destinataire) et « à demander ». Conservée dans la base VITIS (table vitis_notes), rattachée à la
+   version du dossier dont elle est tirée ; chaque note tirée est inscrite (qui, quel jour). Comme les anciennes
+   versions, une note d'une ancienne version n'est plus téléchargeable. Nom du fichier au plan de nommage de l'étude
+   (OUT.IA.2.1.1 v2, quatre blocs séparés par un tiret bas) : SIREN_version sur trois chiffres_NOTEINT_AAAAMMJJ —
+   premier bloc et code lettre proposés par Claude, à arbitrer. */
+const LIB_NOTE = {interne: "Note interne (Word)", client: "Note client (PDF)"};
+function aujAAAAMMJJ(){ const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, "0") + String(d.getDate()).padStart(2, "0"); }
+function nomNote(nature, ext){
+  const soc = ETAT.societe || {}, v = VERS.courante || (VERS.liste[0] || {}).n || 0;
+  return (soc.siren || "000000000") + "_" + String(v).padStart(3, "0") + "_" + (nature === "client" ? "NOTECLI" : "NOTEINT") + "_" + aujAAAAMMJJ() + "." + ext;
+}
+function listeNotes(){
+  const N = VERS.notes || []; if(!N.length) return "";
+  const derniere = (VERS.liste[0] || {}).n, dt = (v) => new Date(v.cree_le).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"});
+  return '<details' + (N.length <= 3 ? " open" : "") + '><summary class="petit">Notes tirées (' + N.length + ")</summary><ul class=\"petit\">"
+    + N.map((x) => "<li>" + (LIB_NOTE[x.nature] || x.nature) + (x.version_n ? ", version n° " + x.version_n : "") + ", le " + dt(x) + (x.auteur ? " (" + echap(x.auteur) + ")" : "")
+      + (x.version_n && x.version_n === derniere ? ' <button type="button" class="lien" data-note="' + x.id + '">télécharger</button>' : ' <span class="aide">— ancienne version, non téléchargeable</span>') + "</li>").join("")
+    + "</ul></details>";
+}
+function brancherNotes(z){ z.querySelectorAll("[data-note]").forEach((b) => b.addEventListener("click", () => telechargerNote(b.dataset.note))); }
+async function telechargerNote(id){
+  try{
+    const r = await fetch("/api/entreprises?note=" + encodeURIComponent(id)); const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    const b = atob(d.note.contenu), o = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
+    const type = d.note.nature === "client" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([o], {type})); a.download = d.note.nom; a.click();
+  }catch(x){ const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = "Note illisible : " + (x.message || x); } }
+}
+const enBase64 = (blob) => new Promise((ok, ko) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(",")[1] || ""); f.onerror = () => ko(f.error); f.readAsDataURL(blob); });
+$("b-note").addEventListener("click", async () => {
+  const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
+  try{
+    if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=28");
+    let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
+    const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
+    const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: nomContact(contact("notaire"))});
+    const blob = await window.docx.Packer.toBlob(doc), nom = nomNote("interne", "docx");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
+    const soc = ETAT.societe;
+    if(soc && ETAT.dossierSource === "base"){
+      const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({action: "note", siren: soc.siren, nature: "interne", version_n: version, auteur: moi(), nom, contenu: await enBase64(blob)})});
+      const d = await r.json(); if(!r.ok) throw new Error("note téléchargée mais non conservée dans le dossier : " + (d.erreur || "erreur " + r.status));
+      await chargerVersions(soc);
+    } else throw new Error("note téléchargée mais non conservée : dossier rangé dans ce navigateur seulement");
+  }catch(x){ const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = x.message || String(x); } else alert(x.message || x); }
+  b.disabled = false; b.textContent = avant;
+});
 async function voirVersion(id, ancienne){
   const o = $("voir-version"), c = $("voir-version-corps");
   c.innerHTML = '<p class="aide">Lecture de la version…</p>'; o.hidden = false; document.body.classList.add("sans-defile");
@@ -2717,7 +2773,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=27");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=28");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
