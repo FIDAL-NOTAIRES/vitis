@@ -3,6 +3,7 @@
 //   GET  ?dossier=SIREN  lit le dossier conservé de la société (demande de pièces, destinataires)
 //   GET  ?dossier=liste  historique de l'écran d'accueil (04/12/2026, envoi 47)
 //   GET  ?versions=SIREN / ?version=ID ; POST {action:"version"}  versions du dossier (envoi 49)
+//   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
@@ -43,6 +44,12 @@ async function table(sql) {
     id bigserial PRIMARY KEY, siren text NOT NULL, n integer NOT NULL, cree_le timestamptz NOT NULL DEFAULT now(),
     auteur text, mode text, resume jsonb NOT NULL DEFAULT '{}'::jsonb, contenu text NOT NULL DEFAULT '')`;
   await sql`CREATE INDEX IF NOT EXISTS vitis_versions_siren ON vitis_versions (siren, n)`;
+  // 04/12/2026 (envoi 50) : notes de la note express conservées dans la base VITIS seulement (pas le Drive) —
+  // nature « interne » (Word) ou « client » (PDF) ; chaque ligne vaut journal : qui l'a tirée, quel jour, sur quelle version
+  await sql`CREATE TABLE IF NOT EXISTS vitis_notes (
+    id bigserial PRIMARY KEY, siren text NOT NULL, version_n integer, cree_le timestamptz NOT NULL DEFAULT now(),
+    auteur text, nature text NOT NULL, nom text NOT NULL, taille integer NOT NULL DEFAULT 0, contenu text NOT NULL DEFAULT '')`;
+  await sql`CREATE INDEX IF NOT EXISTS vitis_notes_siren ON vitis_notes (siren, cree_le)`;
   _table = true;
 }
 async function dossiers(req, res) {
@@ -53,6 +60,18 @@ async function dossiers(req, res) {
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
       const r = await sql`SELECT id, n, cree_le, auteur, mode, resume FROM vitis_versions WHERE siren = ${siren} ORDER BY n DESC`;
       return res.status(200).json({ versions: r });
+    }
+    if (req.method === 'GET' && req.query.notes != null) {
+      const siren = String(req.query.notes).replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const r = await sql`SELECT id, version_n, cree_le, auteur, nature, nom, taille FROM vitis_notes WHERE siren = ${siren} ORDER BY cree_le DESC`;
+      return res.status(200).json({ notes: r });
+    }
+    if (req.method === 'GET' && req.query.note != null) {
+      const id = String(req.query.note);
+      if (!/^\d+$/.test(id)) return res.status(400).json({ erreur: 'note illisible' });
+      const r = await sql`SELECT id, siren, version_n, cree_le, auteur, nature, nom, contenu FROM vitis_notes WHERE id = ${id}::bigint`;
+      return r[0] ? res.status(200).json({ note: r[0] }) : res.status(404).json({ erreur: 'note introuvable' });
     }
     if (req.method === 'GET' && req.query.version != null) {
       const id = String(req.query.version);
@@ -74,6 +93,18 @@ async function dossiers(req, res) {
       return res.status(200).json({ dossier: r[0] || null });
     }
     let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
+    if (c && c.action === 'note') {
+      const siren = String(c.siren || '').replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const nature = c.nature === 'client' ? 'client' : 'interne';
+      const contenu = String(c.contenu || '');   // fichier en base64
+      if (contenu.length > 4000000) return res.status(413).json({ erreur: 'note trop volumineuse' });
+      const n = Number.isInteger(c.version_n) ? c.version_n : null;
+      const r = await sql`INSERT INTO vitis_notes (siren, version_n, auteur, nature, nom, taille, contenu)
+        VALUES (${siren}, ${n}, ${String(c.auteur || '')}, ${nature}, ${String(c.nom || 'note').slice(0, 200)}, ${Math.round(contenu.length * 3 / 4)}, ${contenu})
+        RETURNING id, cree_le`;
+      return res.status(200).json({ note: r[0] });
+    }
     if (c && c.action === 'version') {
       const siren = String(c.siren || '').replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
@@ -113,7 +144,8 @@ async function interroger(url) {
 }
 
 export default async function handler(req, res) {
-  if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null) return dossiers(req, res);
+  if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
+    || req.query?.notes != null || req.query?.note != null) return dossiers(req, res);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
