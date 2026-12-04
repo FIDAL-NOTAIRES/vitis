@@ -1,3 +1,6 @@
+/* envoi 67 (04/12/2026) : surface en vigne de référence = relevé du casier, sinon nature de vigne au cadastre (vigneRef de la page) */
+const VIGNE_REF = (r, x) => (typeof vigneRef === "function" ? vigneRef(r, x).m2 : (r.rpg && r.rpg.vigne_m2) || 0);
+const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() : "registre parcellaire");
 /* VITIS — rapport d'audit Word (envoi 4, 30/11/2026). Arbitrages : 13/11 « rapport d'audit Word sur la trame FIDAL, sur le
    modèle de MARTEAU, couleur d'accent BORDEAUX à la place du bleu » ; 16/11 « synthèse chiffrée d'une page en tête » ;
    30/11 rapport Word classé en premier rang, bordeaux n° 1 (#5E1224). Faits relevés seulement, sans conclusion (SAFER,
@@ -101,10 +104,10 @@
 
     const soc = ETAT.societe || {}, parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
     const lignes = [...(ETAT.resultats || new Map()).values()];
-    let totCad = 0, totVigne = 0, campagne = null; const aoc = new Map();
+    let totCad = 0, totVigne = 0, totRpg = 0, campagne = null; const aoc = new Map();
     lignes.forEach((r) => {
       const x = parRef.get(r.ref) || {}; totCad += x.contenance_m2 || 0;
-      if (r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2;
+      totVigne += VIGNE_REF(r, x); if (r.rpg && r.rpg.vigne_m2) totRpg += r.rpg.vigne_m2;
       if (r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
       ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || { n: 0, s: 0 }; e.n++; e.s += a.surface_m2; aoc.set(a.appellation, e); });
     });
@@ -135,7 +138,8 @@
     corps.push(tableau(["Élément", "Valeur"], [
       ["Parcelles détenues (fichier des propriétaires)", nf.format(nbDetenues) + " parcelles — " + ha(contDetenue) + " ha"],
       ["Parcelles analysées", nf.format(lignes.length) + " — " + ha(totCad) + " ha au cadastre"],
-      ["Vigne déclarée au registre parcellaire" + (campagne ? " (campagne " + campagne + ")" : ""), ha(totVigne) + " ha"],
+      ["Surface en vigne (" + LIB_VIGNE_REF() + ")", ha(totVigne) + " ha"],
+      ["Vigne déclarée au registre parcellaire (aides PAC" + (campagne ? ", campagne " + campagne : "") + ")", ha(totRpg) + " ha"],
       ["Parcelles supposées louées", nf.format(louees.length) + " parcelles — " + ha(totLouees) + " ha de vigne déclarée"],
       ["Appellations rencontrées", nf.format(aoc.size)],
       ["Parcelles à regarder (écarts)", nf.format(aRegarder.length)],
@@ -180,14 +184,14 @@
       }
       A1.regles.forEach((t) => corps.push(puce(t))); }
     corps.push(titre("2. Valorisation indicative"));
-    corps.push(p("Fourchette tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste), parcelle par parcelle : l’appellation du barème la mieux valorisée parmi celles qui couvrent la parcelle, appliquée à la vigne déclarée au registre parcellaire, dans la limite de la surface comprise dans cette appellation. Seuls le minimum et le maximum du barème sont retenus, sans valeur moyenne. Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente. Élément d’appréciation et non estimation : l’âge des vignes, l’encépagement et l’état du vignoble pèsent sur la valeur réelle."));
+    corps.push(p("Fourchette tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste), parcelle par parcelle : l’appellation du barème la mieux valorisée parmi celles qui couvrent la parcelle, appliquée à la surface en vigne (relevé du casier viticole s’il est déposé, sinon contenance des parcelles en nature de vigne au cadastre), dans la limite de la surface comprise dans cette appellation. Seuls le minimum et le maximum du barème sont retenus, sans valeur moyenne. Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente. Élément d’appréciation et non estimation : l’âge des vignes, l’encépagement et l’état du vignoble pèsent sur la valeur réelle."));
     if (V && V.evaluees.length) {
       corps.push(tableau(["Appellation retenue (ligne du barème)", "Parcelles", "Vigne évaluée (ha)", "Bas (€)", "Haut (€)"],
         [...V.parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([n, e]) => [n, nf.format(e.n), ha(e.s), nf.format(e.bas), nf.format(e.haut)])
           .concat([["Total", nf.format(V.evaluees.length), ha(V.surf), nf.format(V.bas), nf.format(V.haut)]]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
       const notes = [];
       if (V.inao) notes.push("Attestation de délimitation de l’INAO" + (V.inao.numero ? " n° " + V.inao.numero : "") + " : elle prime sur la délimitation numérisée pour les parcelles qu’elle couvre ; " + V.inao.recalees + " parcelle(s) évaluée(s) sur ses appellations" + (V.inao.partiels ? ", dont " + V.inao.partiels + " partiellement en AOC (surface comprise selon la Géoplateforme)" : "") + (V.inao.hors.length ? " ; " + V.inao.hors.length + " hors AOC, évaluée(s) au barème des terres" : "") + ". Source indiquée parcelle par parcelle en annexe.");
-      if (V.sansVigne.length) notes.push(V.sansVigne.length + " parcelle(s) en nature de vigne et en aire d’appellation sans vigne déclarée au registre : non évaluée(s).");
+      if (V.sansVigne.length) notes.push(V.sansVigne.length + " parcelle(s) en nature de vigne au cadastre et en aire d’appellation, absente(s) du relevé du casier : non évaluée(s).");
       if (V.nonDiffuse.length) notes.push(V.nonDiffuse.length + " parcelle(s) dont la ligne du barème n’est pas diffusée : non évaluée(s).");
       if (V.sansLigne.size) notes.push("Appellations sans ligne au barème dans le département : " + [...V.sansLigne.keys()].join(", ") + ".");
       notes.forEach((x) => corps.push(p(x, { size: 17, italics: true, color: GRIS, before: 60 })));
@@ -484,10 +488,10 @@
 
     const soc = ETAT.societe || {}, parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
     const lignes = [...(ETAT.resultats || new Map()).values()];
-    let totCad = 0, totVigne = 0, campagne = null; const aoc = new Map();
+    let totCad = 0, totVigne = 0, totRpg = 0, campagne = null; const aoc = new Map();
     lignes.forEach((r) => {
       const x = parRef.get(r.ref) || {}; totCad += x.contenance_m2 || 0;
-      if (r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2;
+      totVigne += VIGNE_REF(r, x); if (r.rpg && r.rpg.vigne_m2) totRpg += r.rpg.vigne_m2;
       if (r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
       ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || { n: 0, s: 0 }; e.n++; e.s += a.surface_m2; aoc.set(a.appellation, e); });
     });
@@ -516,7 +520,8 @@
     corps.push(tableau(["Élément", "Valeur"], [
       ["Parcelles détenues (fichier des propriétaires)", nf.format(nbDetenues) + " parcelles — " + ha(contDetenue) + " ha"],
       ["Parcelles analysées", nf.format(lignes.length) + " — " + ha(totCad) + " ha au cadastre"],
-      ["Vigne déclarée au registre parcellaire" + (campagne ? " (campagne " + campagne + ")" : ""), ha(totVigne) + " ha"],
+      ["Surface en vigne (" + LIB_VIGNE_REF() + ")", ha(totVigne) + " ha"],
+      ["Vigne déclarée au registre parcellaire (aides PAC" + (campagne ? ", campagne " + campagne : "") + ")", ha(totRpg) + " ha"],
       ["Parcelles supposées louées", nf.format(louees.length) + " parcelles — " + ha(totLouees) + " ha de vigne déclarée"],
       ["Appellations rencontrées", nf.format(aoc.size) + (aoc.size ? " (" + [...aoc].sort((a, b) => b[1].s - a[1].s).slice(0, 4).map(([n]) => n).join(", ") + (aoc.size > 4 ? "…" : "") + ")" : "")],
       ["Parcelles à regarder (écarts)", nf.format(aRegarder.length)],
@@ -537,7 +542,7 @@
     if (V && V.evaluees.length && V.parAoc) corps.push(tableau(["Appellation retenue (ligne du barème)", "Parcelles", "Vigne évaluée (ha)", "Bas (€)", "Haut (€)"],
       [...V.parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([n, e]) => [n, nf.format(e.n), ha(e.s), eur(e.bas), eur(e.haut)]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
     if (V) { const n2 = [];
-      if (V.sansVigne && V.sansVigne.length) n2.push(V.sansVigne.length + " parcelle(s) en vigne et en appellation sans vigne déclarée au registre : non évaluée(s).");
+      if (V.sansVigne && V.sansVigne.length) n2.push(V.sansVigne.length + " parcelle(s) en vigne et en appellation, absente(s) du relevé du casier : non évaluée(s).");
       if (V.nonDiffuse && V.nonDiffuse.length) n2.push(V.nonDiffuse.length + " parcelle(s) dont la ligne du barème n’est pas diffusée : non évaluée(s).");
       if (V.sansLigne && V.sansLigne.size) n2.push("Appellations sans ligne au barème dans le département : " + [...V.sansLigne.keys()].join(", ") + ".");
       n2.forEach((x) => corps.push(note(x))); }
@@ -670,8 +675,8 @@
     const L = 210, G = 30, D = 18, larg = L - G - D, BAS = 252, NUIT = [15, 34, 56];
     const soc = ETAT.societe || {}, parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
     const lignes = [...(ETAT.resultats || new Map()).values()];
-    let totVigne = 0, campagne = null; const aoc = new Map();
-    lignes.forEach((r) => { if (r.rpg && r.rpg.vigne_m2) totVigne += r.rpg.vigne_m2; if (r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
+    let totVigne = 0, campagne = null; const aoc = new Map(), parRefV = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
+    lignes.forEach((r) => { totVigne += VIGNE_REF(r, parRefV.get(r.ref) || {}); if (r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
       ((r.appellations || {}).liste || []).forEach((a) => { const e = aoc.get(a.appellation) || { s: 0 }; e.s += a.surface_m2; aoc.set(a.appellation, e); }); });
     const P = ETAT.parcelles || [], cont = P.reduce((n, x) => n + (x.contenance_m2 || 0), 0), vig = P.filter((x) => x.vigne), contV = vig.reduce((n, x) => n + (x.contenance_m2 || 0), 0);
     const nomC = (c) => c ? [c.prenom, c.nom].filter(Boolean).join(" ") : "";
@@ -711,7 +716,7 @@
     const ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const aocs = [...aoc].sort((a, b) => b[1].s - a[1].s).slice(0, 5).map(([k]) => k);
     [P.length + " parcelle(s) au nom de la société au fichier des propriétaires, pour " + ha(cont) + " ha, dont " + vig.length + " en nature de vigne (" + ha(contV) + " ha).",
-      "Vigne déclarée au registre parcellaire graphique" + (campagne ? " (campagne " + campagne + ")" : "") + " : " + ha(totVigne) + " ha sur les parcelles analysées.",
+      "Surface en vigne (" + LIB_VIGNE_REF() + ") : " + ha(totVigne) + " ha sur les parcelles analysées.",
       aocs.length ? "Appellations rencontrées : " + aocs.join(", ") + (aoc.size > 5 ? ", entre autres" : "") + "." : "Aucune appellation relevée sur les parcelles analysées."]
       .forEach((t) => para(t, { puce: "•", retrait: 5, apres: 1 }));
     y += 2;
