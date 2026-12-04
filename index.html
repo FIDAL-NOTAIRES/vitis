@@ -1706,6 +1706,31 @@ function telechargerEml(m, dest){
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([emlDe(m)], {type: "message/rfc822"})); a.download = nom + ".eml";
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
+/* envoi 56 : routage des extraits de matrice par MATRICE, en simulation (porte machine, comme MARTEAU) */
+const initiales = (nom) => String(nom || "").split(/[\s\-]+/).filter(Boolean).map((m) => m.normalize("NFD").replace(/[\u0300-\u036f]/g, "").charAt(0).toUpperCase()).join("").replace(/[^A-Z]/g, "").slice(0, 4);
+async function routageMatrice(b, z){
+  const soc = ETAT.societe || {}, parCommune = new Map();
+  (ETAT.parcelles || []).forEach((p) => { const k = p.ref.slice(0, 5), e = parCommune.get(k) || {code_insee: k, nom_commune: p.commune || null, nb_lots: 0}; e.nb_lots++; parCommune.set(k, e); });
+  if(!parCommune.size){ z.innerHTML = '<p class="etat erreur">Aucune parcelle : lancez d’abord le relevé des parcelles.</p>'; return; }
+  b.disabled = true; z.innerHTML = '<p class="aide">Routage par MATRICE…</p>';
+  let d, ok = false;
+  try{ const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({action: "matrice", societe: soc.denomination, siren: soc.siren, communes: [...parCommune.values()], auteur: initiales(moi())})});
+    d = await r.json(); ok = r.ok; }
+  catch(x){ d = {erreur: x.message || String(x)}; }
+  b.disabled = false;
+  const communes = [...parCommune.values()];
+  if(!ok){
+    z.innerHTML = '<p class="etat erreur">Routage impossible : ' + echap(d.erreur || "erreur") + "</p>"
+      + '<p class="aide">Communes à saisir dans MATRICE (' + communes.length + ") : " + echap(communes.map((c) => (c.nom_commune || "?") + " (" + c.code_insee + ")").join(", ")) + "</p>";
+    return;
+  }
+  const env = d.envois || [], att = d.enAttente || [];
+  z.innerHTML = '<p><b>Simulation MATRICE</b> (référentiel du ' + echap(d.referentielDu || "?") + ") : " + env.length + " courriel" + (env.length > 1 ? "s" : "") + " à " + (env.length > 1 ? "des services" : "un service") + " du cadastre, " + att.length + " commune" + (att.length > 1 ? "s" : "") + " en attente. Rien n’a été envoyé.</p>"
+    + (env.length ? '<table class="petit"><thead><tr><th>Service</th><th>Adresse</th><th>Communes</th></tr></thead><tbody>' + env.map((e) => "<tr><td>" + echap(e.serviceNom || "—") + (e.issuDeDivergence ? ' <span class="ecart">routage divergent</span>' : "") + "</td><td>" + echap(e.destinataire || "") + (e.etatAdresse && e.etatAdresse !== "confirmee" ? ' <span class="aide">(' + echap(e.etatAdresse === "deduite" ? "adresse déduite" : e.etatAdresse) + ")</span>" : "") + "</td><td>" + echap((e.communes || []).map((c) => c.nom_commune || c.code_insee).join(", ")) + "</td></tr>").join("") + "</tbody></table>" : "")
+    + (att.length ? '<p class="ecart">En attente dans MATRICE : ' + echap(att.map((l) => (l.nom_commune || l.commune || l.code_insee || l.code) + (l.motif ? " — " + String(l.motif).split("\n")[0] : "")).join(" ; ")) + "</p>" : "")
+    + ((d.nonResolues || []).length ? '<p class="ecart">Communes non identifiées par MATRICE : ' + echap(d.nonResolues.map((x) => x.nom || x.code || JSON.stringify(x)).join(", ")) + "</p>" : "");
+}
 function brouillon(dest, relance){
   if(relance && !peutRelancer()){ alert(motifRelance()); return; }
   const D = ETAT.dossier, toutes = piecesDuDossier(), cadre = $("br-" + dest);
@@ -1714,8 +1739,12 @@ function brouillon(dest, relance){
   if(!items.length) return;
   let html;
   if(dest === "auto"){
-    html = '<p class="petit">Pièces à demander par les outils de l’étude (l’appel automatique depuis VITIS reste à brancher) :</p><ol class="petit">' + items.map((x) => "<li>" + echap(x.libelle) + "</li>").join("") + "</ol>"
-      + '<p class="petit">Lancez-les dans <a href="https://urba-lemon.vercel.app" target="_blank" rel="noopener">URBA</a> ou dans MATRICE, puis confirmez.</p>';
+    /* envoi 56 : extraits de matrice → routage calculé par MATRICE (simulation, comme MARTEAU) ; certificats d'urbanisme → URBA */
+    const mat = items.some((x) => /matrice|extraits? cadastra|extraits? du plan|arpentage|modificatif du parcellaire/i.test(x.libelle)), cu = items.some((x) => /certificats? d.urbanisme/i.test(x.libelle));
+    html = '<p class="petit">Pièces à demander par les outils de l’étude :</p><ol class="petit">' + items.map((x) => "<li>" + echap(x.libelle) + "</li>").join("") + "</ol>"
+      + (mat ? '<div class="ligne"><button type="button" class="b petit-b" data-routage>Calculer le routage des extraits (MATRICE)</button></div><div class="routage petit" data-routage-res></div>' : "")
+      + (cu ? '<p class="petit">Certificats d’urbanisme : lancez-les dans <a href="https://urba-lemon.vercel.app" target="_blank" rel="noopener">URBA</a> ; <button type="button" class="lien" data-copier-refs>copier les références des parcelles concernées</button>.</p>' : "")
+      + '<p class="petit">Engagez ensuite les demandes dans <a href="https://matrice-black.vercel.app" target="_blank" rel="noopener">MATRICE</a> (écran de l’étude, sous votre connexion), puis confirmez ici.</p>';
   } else {
     const m = courriel(dest, items, relance), c = contact(dest);
     if(!m.a) html = '<p class="etat erreur">Renseignez d’abord l’adresse électronique du destinataire (' + DESTS.find((d) => d.k === dest).nom.toLowerCase() + ") en haut de l’écran.</p>";
@@ -1726,6 +1755,10 @@ function brouillon(dest, relance){
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
   cadre.innerHTML = html; cadre.hidden = false;
+  const br = cadre.querySelector("[data-routage]"); if(br) br.addEventListener("click", () => routageMatrice(br, cadre.querySelector("[data-routage-res]")));
+  const bc = cadre.querySelector("[data-copier-refs]"); if(bc) bc.addEventListener("click", async () => {
+    const refs = ((ETAT.urba || {}).lignes || []).map((x) => x.ref); const liste = (refs.length ? refs : (ETAT.parcelles || []).map((p) => p.ref)).join("\n");
+    try{ await navigator.clipboard.writeText(liste); bc.textContent = "références copiées (" + liste.split("\n").length + ")"; }catch(e){ bc.textContent = "copie refusée"; } });
   const be = cadre.querySelector("[data-eml]"); if(be) be.addEventListener("click", () => telechargerEml(courriel(dest, items, relance), DESTS.find((d) => d.k === dest).nom.toLowerCase()));
   const cs = cadre.querySelector("[data-copier-sig]"); if(cs) cs.addEventListener("click", async () => {
     const m = courriel(dest, items, relance);
