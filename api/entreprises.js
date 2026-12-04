@@ -6,6 +6,8 @@
 //   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
 //   POST {action:"matrice", societe, siren, dossier, communes, auteur}  routage MATRICE en SIMULATION (envoi 56)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
+//   GET  ?notaires=1     liste des notaires lue dans CARNET (envoi 60, 04/12/2026) : associés et personnes dont la
+//                        fonction contient « notaire » ; variables CARNET_URL et CARNET_CLE (clé de lecture « vitis »)
 // Pourquoi ici et pas dans un nouveau fichier : le plan Vercel gratuit plafonne à DOUZE fonctions par déploiement,
 // et VITIS en compte déjà douze ; une treizième ferait échouer la mise en ligne sans message.
 // Base : Neon partagée de la suite (variable DATABASE_URL), table vitis_dossiers, créée au premier appel.
@@ -176,7 +178,34 @@ async function matrice(c, res) {
   }
 }
 
+// ---------- envoi 60 (04/12/2026, arbitrage de JFD, 19 h 23) : LISTE DES NOTAIRES LUE DANS CARNET ----------
+// « On branche CARNET, on ne met que les notaires, pas les collaborateurs. » Lecture de serveur à serveur, comme MARTEAU
+// (api/carnet.js de MARTEAU) : la clé de lecture ne quitte jamais le serveur. Ne sont rendus que les champs utiles à la
+// liste déroulante et à la signature. CARNET muet : 503, et l'écran revient à la saisie libre.
+const estNotaire = (p) => p && p.actif !== false && (p.categorie === 'associe' || /notaire/i.test(String(p.fonction || '')));
+async function notaires(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const url = String(process.env.CARNET_URL || '').replace(/\/+$/, '');
+  const cle = process.env.CARNET_CLE || '';
+  if (!url || !cle) return res.status(503).json({ erreur: 'CARNET n’est pas branché sur VITIS (variables CARNET_URL et CARNET_CLE).' });
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(url + '/api/carnet?action=lecture', { headers: { 'X-Carnet-Cle': cle }, signal: ctl.signal });
+    clearTimeout(t);
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return res.status(502).json({ erreur: 'CARNET a refusé la lecture — ' + (d.erreur || 'HTTP ' + r.status) });
+    const liste = (d.personnes || []).filter(estNotaire).map((p) => ({
+      prenom: p.prenom || '', nom: p.nom || '', initiales: p.initiales || '', courriel: p.courriel || '',
+      fonction: p.fonction || 'Notaire', telephone: p.telephone || (p.site && p.site.telephone) || '',
+    })).sort((a, b) => (a.nom + ' ' + a.prenom).localeCompare(b.nom + ' ' + b.prenom, 'fr'));
+    return res.status(200).json({ notaires: liste });
+  } catch (e) {
+    return res.status(502).json({ erreur: 'CARNET ne répond pas', motif: String((e && e.message) || e) });
+  }
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET' && req.query?.notaires != null) return notaires(res);
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
