@@ -415,6 +415,11 @@
       <div class="chiffres" id="motifs-ecarts" style="margin:10px 0"></div>
       <p class="aide" id="filtre-ecarts" hidden></p>
       <div class="defile"><table id="t-ecarts"><thead><tr><th>Parcelle</th><th>Commune</th><th>Ce qui est à regarder</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th></tr></thead><tbody></tbody></table></div>
+      <h3>Contrôle des surfaces : cadastre, dessin, casier viticole</h3>
+      <div class="explication">Trois sources pour chaque parcelle détenue : la contenance du cadastre (fichier des propriétaires), la surface de la parcelle dessinée au plan cadastral et la surface plantée au relevé du casier viticole (CVI). Une surface plantée inférieure à la contenance est normale (tournières, chemins, bâtiments) ; une surface plantée supérieure ne l’est pas. Quand deux sources concordent, celle qui s’écarte est désignée ; sans relevé du casier, l’écart entre cadastre et dessin reste à départager. Seuils : 5 % et 100 m² entre cadastre et dessin, 2 % et 100 m² au-delà de la contenance pour le casier.</div>
+      <div class="etat" id="etat-surfaces" aria-live="polite"></div>
+      <div class="chiffres" id="chiffres-surfaces" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-surfaces" style="min-width:720px"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Plantée au CVI (m²)</th><th>Source qui s’écarte</th><th>Constat</th></tr></thead><tbody></tbody></table></div>
     </div>
 
     <div data-panneau="protections" hidden>
@@ -699,7 +704,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -1039,6 +1044,48 @@ function motifs(r, p){
   return m;
 }
 
+/* ---------- envoi 51 (04/12/2026, arbitrage JFD du 03/12) : CONTRÔLE DES SURFACES par parcelle ----------
+   Cadastre (contenance), dessin (surface calculée sur la géométrie cadastrale) et casier viticole (surface plantée) ;
+   DVF retiré du recoupement par JFD. Quand deux sources concordent, celle qui s'écarte est désignée (cas A 146 :
+   cadastre 93 m², dessin 821 m²). La surface plantée peut être inférieure à la contenance sans anomalie ; seule une
+   plantation au-delà compte. Choix de Claude, à arbitrer : seuils (5 % et 100 m² cadastre / dessin, comme l'onglet
+   Écarts ; 2 % et 100 m² pour la plantation au-delà de la contenance, comme le rapprochement du casier). */
+const SURF_CVI = 0.02;
+function controleSurfaces(){
+  const parRef = new Map((ETAT.parcelles || []).map((p) => [p.ref, p])), C = ETAT.cviParParcelle || null;
+  const diff = (a, b, seuil) => a && b && Math.abs(a - b) / Math.max(a, b) > seuil && Math.abs(a - b) >= MIN_DESSINEE;
+  const au_dela = (plantee, s) => plantee && s && plantee > s * (1 + SURF_CVI) && plantee - s >= MIN_DESSINEE;
+  const lignes = [];
+  (ETAT.resultats ? [...ETAT.resultats.values()] : []).forEach((r) => {
+    if(r.erreur) return;
+    const p = parRef.get(r.ref) || {}, cad = p.contenance_m2 || 0, des = Math.round(r.surface_calculee_m2 || 0), cvi = C ? (C.get(r.ref) || 0) : null;
+    if(!cad || !des) return;
+    let source = null, constat = null;
+    if(!diff(cad, des, ECART_SEUIL)){
+      if(cvi && au_dela(cvi, Math.max(cad, des))){ source = "casier viticole"; constat = "plantée au-delà de la contenance et du dessin, qui concordent : relevé du casier à corriger, ou plantation débordant sur une parcelle voisine"; }
+    } else if(cvi == null){ source = "à départager"; constat = "cadastre et dessin divergent ; relevé du casier viticole non déposé : extrait cadastral et documents d’arpentage à réclamer"; }
+    else if(!cvi){ source = "à départager"; constat = "cadastre et dessin divergent ; parcelle absente du relevé du casier : extrait cadastral et documents d’arpentage à réclamer"; }
+    else if(des > cad){
+      if(au_dela(cvi, cad) && !au_dela(cvi, des)){ source = "cadastre"; constat = "contenance inférieure au dessin et à la surface plantée : contenance à vérifier (division non reportée, erreur de la matrice)"; }
+      else if(!au_dela(cvi, cad)){ source = "dessin"; constat = "la plantation tient dans la contenance : dessin du plan à suspecter"; }
+      else { source = "casier viticole"; constat = "plantée au-delà du dessin comme de la contenance"; }
+    } else {
+      if(au_dela(cvi, des) && !au_dela(cvi, cad)){ source = "dessin"; constat = "plantée au-delà du dessin, dans la contenance : dessin du plan à suspecter"; }
+      else if(au_dela(cvi, cad)){ source = "casier viticole"; constat = "plantée au-delà de la contenance comme du dessin"; }
+      else { source = "à départager"; constat = "contenance supérieure au dessin ; la plantation tient dans les deux : extrait cadastral et documents d’arpentage à réclamer"; }
+    }
+    if(source) lignes.push({ref: r.ref, commune: p.commune || "", cad, des, cvi, source, constat});
+  });
+  ETAT.surfaces = {lignes, cvi: !!C};
+  if(!$("t-surfaces")) return;
+  const parSource = new Map(); lignes.forEach((x) => parSource.set(x.source, (parSource.get(x.source) || 0) + 1));
+  $("chiffres-surfaces").innerHTML = ["cadastre", "dessin", "casier viticole", "à départager"].filter((k) => parSource.has(k)).map((k) => chiffre(nf.format(parSource.get(k)), k === "à départager" ? "à départager" : "le " + k + " s’écarte")).join("");
+  $("etat-surfaces").className = "etat"; $("etat-surfaces").textContent = C ? "" : "Relevé du casier viticole non déposé (onglet Encépagement) : seuls cadastre et dessin sont comparés.";
+  $("t-surfaces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n' + (x.source === "cadastre" ? " ecart" : "") + '">' + nf.format(x.cad)
+    + '</td><td class="n' + (x.source === "dessin" ? " ecart" : "") + '">' + nf.format(x.des) + '</td><td class="n' + (x.source === "casier viticole" ? " ecart" : "") + '">' + (x.cvi == null ? "—" : nf.format(x.cvi))
+    + "</td><td>" + echap(x.source) + "</td><td>" + echap(x.constat) + "</td></tr>").join("") || '<tr><td colspan="7" class="aide">Les surfaces concordent.</td></tr>';
+}
+
 /* ---------- envoi 45 (03/12/2026, arbitrage JFD) : UNE seule campagne du registre pour tout le dossier ----------
    La campagne de référence est la plus récente rencontrée sur les parcelles analysées (la plus récente publiée).
    Parcelle sans déclaration cette année-là : « non déclarée en N », vigne comptée 0 ; sa dernière déclaration plus ancienne
@@ -1094,6 +1141,7 @@ function afficher(){
   $("motifs-ecarts").innerHTML = [...parMotif].sort((a, b) => b[1] - a[1]).map(([t, n]) => '<button type="button" class="chiffre" aria-pressed="false" data-motif="' + echap(t) + '"><b>' + nf.format(n) + "</b><span>" + echap(t) + "</span></button>").join("");
   $("motifs-ecarts").querySelectorAll("[data-motif]").forEach((b) => b.addEventListener("click", () => filtrerEcarts(b.dataset.motif)));
   $("filtre-ecarts").hidden = true;
+  controleSurfaces();
   /* onglet Synthèse */
   const aoc = new Map(); let totCad = 0, totVigne = 0;
   lignes.forEach((r) => {
@@ -1635,10 +1683,10 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=28");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=29");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
-    const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: nomContact(contact("notaire"))});
+    const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
     const blob = await window.docx.Packer.toBlob(doc), nom = nomNote("interne", "docx");
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
     const soc = ETAT.societe;
@@ -2265,6 +2313,7 @@ function afficherCVI(){
       if(e.fv.has("Fermier") && !e.detenue){ const b = BX.get(cleRef(e.ref)); m.push(b ? "exploitée en fermage, bail déposé (" + b.bail.fichier + ")" : "exploitée en fermage : bail rural à obtenir"); }
       const p = detenues.get(e.ref); if(p && p.contenance_m2 && e.m2 > p.contenance_m2 * 1.02) m.push("plantée sur plus que la contenance cadastrale (" + nf.format(p.contenance_m2) + " m²)");
       if(m.length) lignes.push({ref: e.ref, lieu: e.lieu || (p && p.adresse) || "", m2: e.m2, fv, detenue: e.detenue ? "détenue" : "non détenue", m}); });
+    ETAT.cviParParcelle = new Map([...parParcelle].map(([k, e]) => [k, e.m2]));   /* envoi 51 : contrôle des surfaces */
     const auCVI = new Set(parParcelle.keys()), nonPlantees = new Set((C.non_plantees || []).map((x) => trouver(x.cle) || idCVI(x.cle)));
     (ETAT.parcelles || []).filter((p) => p.vigne && !auCVI.has(p.ref)).forEach((p) => lignes.push({ref: p.ref, lieu: p.adresse || "", m2: 0, fv: nonPlantees.has(p.ref) ? "non plantée (arrachée)" : "—", detenue: "détenue, en vigne au cadastre",
       m: [nonPlantees.has(p.ref) ? "arrachée selon le CVI, toujours en nature de vigne au cadastre" : "en nature de vigne au cadastre, absente du relevé CVI"]}));
@@ -2273,6 +2322,7 @@ function afficherCVI(){
     const louees = ETAT.louees || [], confirmees = louees.filter((l) => parParcelle.has(l.ref) && parParcelle.get(l.ref).fv.has("Fermier")).length;
     const motifs = new Map(); lignes.forEach((x) => x.m.forEach((t) => { const k = t.split(" (")[0].split(" : ")[0]; motifs.set(k, (motifs.get(k) || 0) + 1); }));
     ETAT.cviRapprochement = {lignes, cep, tot, fermier, ageMoy, denMoy, jeunes, confirmees, nbLouees: louees.length, motifs};
+    if(ETAT.resultats && ETAT.resultats.size) controleSurfaces();
     $("chiffres-cepages").innerHTML = chiffre(ha(tot) + " ha", "plantés au CVI" + (C.total_releve_m2 != null ? (C.total_releve_m2 === tot ? " (total du relevé ✓)" : " (relevé : " + ha(C.total_releve_m2) + " ha)") : ""))
       + chiffre(ha(tot - fermier) + " ha", "en propriété") + chiffre(ha(fermier) + " ha", "en fermage") + chiffre(Math.round(ageMoy) + " ans", "âge moyen des vignes")
       + chiffre(nf.format(Math.round(denMoy)), "pieds/ha en moyenne") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de 4 ans)");
@@ -2773,7 +2823,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=28");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=29");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
