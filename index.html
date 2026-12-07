@@ -641,7 +641,7 @@
       <div class="chiffres" id="chiffres-marques" style="margin:10px 0"></div>
       <div class="defile"><table id="t-marques" style="min-width:680px"><thead><tr><th>Marque</th><th>Office</th><th>Numéro</th><th>Statut</th><th>Classes</th><th>Déposant ou titulaire</th><th>Société recherchée</th></tr></thead><tbody></tbody></table></div>
       <h3>Dessins et modèles déposés (INPI)</h3>
-      <div class="defile"><table id="t-modeles" style="min-width:680px"><thead><tr><th>Objet</th><th>Office</th><th>Dépôt</th><th>Modèle</th><th>Classe</th><th>Statut</th><th>Déposant</th><th>Société recherchée</th></tr></thead><tbody></tbody></table></div>
+      <div class="defile"><table id="t-modeles" style="min-width:760px"><thead><tr><th>Reproduction</th><th>Objet</th><th>Office</th><th>Dépôt</th><th>Modèle</th><th>Classe</th><th>Statut</th><th>Déposant</th><th>Société recherchée</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source : base marques et base dessins et modèles de l’INPI (marques françaises, de l’Union européenne et internationales ; dessins et modèles français et internationaux). Pour un domaine viticole, les dessins et modèles portent surtout sur les bouteilles, capsules et étiquettes. Recherche par SIREN (titres français seulement) et par dénomination : une marque d’une société homonyme peut apparaître, une marque déposée sous une ancienne dénomination peut manquer. Les titres éteints (expirés, retirés, renoncés) sont grisés en bas de liste.</p>
       <h3>Sociétés liées au BODACC et alerte de périmètre</h3>
       <div class="explication">Repris de MARTEAU. Le BODACC (annonces civiles et commerciales) nomme, sur un avis de fusion, la société absorbante et l’absorbée avec leurs numéros ; toute société citée dans une annonce de la société auditée est un lien. Pour chacune, le fichier des propriétaires dit combien de parcelles restent inscrites à son nom : c’est l’alerte de périmètre (typiquement, la fusion dont la publicité foncière a été oubliée sur une parcelle). La machine détecte et propose : aucune parcelle n’entre dans l’audit sans décision. Les rôles d’absorbante et d’absorbée sont lus dans le texte de l’avis et sont à confirmer sur l’acte.</div>
@@ -876,6 +876,18 @@ $("f-recherche").addEventListener("submit", async (e) => {
     $("cartes").querySelectorAll("[data-i]").forEach((b) => { if(HIST.liste.some((x) => x.siren === d.entreprises[Number(b.dataset.i)].siren)){ b.textContent = "Rouvrir"; b.closest(".societe").classList.add("existant"); } });
   }catch(x){ etat("etat-recherche", "Annuaire indisponible : " + (x.message || x), true); }
 });
+
+/* envoi 90 (07/12/2026, JFD : « pour les dessins et modèles on peut mettre l'image de ce qui est protégé ? ») : la première
+   reproduction de chaque modèle en vignette (clic : l'image en grand dans un nouvel onglet), et un lien par reproduction
+   suivante. L'image vient de la base de l'INPI par /api/marques?image=… ; si l'INPI ne la rend pas, la case affiche un tiret. */
+function imageModele(m){
+  const id = /^(FR|WO)?[0-9A-Z]{4,14}[-_]\d{1,3}$/i.test(m.ukey || "") ? m.ukey : (m.numero && m.reference ? (/^(FR|WO)/i.test(m.numero) ? "" : m.office || "FR") + String(m.numero).replace(/\s/g, "") + "-" + String(m.reference).replace(/\D/g, "") : "");
+  if(!id || !/\d$/.test(id)) return '<td class="aide">—</td>';
+  const src = (n) => "/api/marques?image=" + encodeURIComponent(id) + "&vue=" + n, nb = Math.min(8, parseInt(m.reproductions, 10) || 1);
+  let autres = ""; for(let n = 2; n <= nb; n++) autres += ' <a href="' + src(n) + '" target="_blank" rel="noopener" title="Reproduction n° ' + n + '">' + n + "</a>";
+  return '<td><a href="' + src(1) + '" target="_blank" rel="noopener" title="Voir la reproduction en grand"><img src="' + src(1) + '" alt="Reproduction du modèle ' + echap(id) + '" loading="lazy" style="display:block;max-width:110px;max-height:84px;background:#fff;border:1px solid var(--trait);border-radius:6px" onerror="this.parentNode.parentNode.innerHTML=&quot;<span class=aide>image non rendue par l’INPI</span>&quot;"></a>'
+    + (autres ? '<span class="petit">autres vues :' + autres + "</span>" : "") + "</td>";
+}
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
@@ -2725,7 +2737,7 @@ async function marques(){
   modeles.sort((a, b) => ordre(a) - ordre(b) || String(a.numero).localeCompare(String(b.numero)) || String(a.reference).localeCompare(String(b.reference)));
   ETAT.marques = {toutes, vigueur, modeles, modelesVigueur: modeles.filter((m) => m.en_vigueur === true), erreurs, nonTraitees: liste.length - lot.length};
   $("chiffres-marques").innerHTML = chiffre(nf.format(vigueur.length), "marques en vigueur") + chiffre(nf.format(toutes.length - vigueur.length), "éteintes ou à vérifier") + chiffre(["FR", "EU", "WO"].filter((o) => vigueur.some((m) => m.office === o)).join(", ") || "—", "offices (en vigueur)") + chiffre(nf.format(ETAT.marques.modelesVigueur.length), "dessins et modèles en vigueur");
-  $("t-modeles").tBodies[0].innerHTML = modeles.map((m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + "><td>" + echap(m.objet) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td>" + echap(m.reference) + "</td><td>" + echap(m.classes) + "</td><td>" + echap(m.statut || "à vérifier") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + "</td></tr>").join("") || '<tr><td colspan="8" class="aide">Aucun dessin ni modèle trouvé pour les sociétés interrogées.</td></tr>';
+  $("t-modeles").tBodies[0].innerHTML = modeles.map((m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + ">" + imageModele(m) + "<td>" + echap(m.objet) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td>" + echap(m.reference) + "</td><td>" + echap(m.classes) + "</td><td>" + echap(m.statut || "à vérifier") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + "</td></tr>").join("") || '<tr><td colspan="9" class="aide">Aucun dessin ni modèle trouvé pour les sociétés interrogées.</td></tr>';
   const ligne = (m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + "><td>" + (m.notice ? '<a href="' + echap(m.notice) + '" target="_blank" rel="noopener">' + echap(m.marque) + "</a>" : echap(m.marque)) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td" + (m.en_vigueur === false ? ' class="aide"' : "") + ">" + echap(m.statut || "—") + "</td><td>" + echap(m.classes || "") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + (m.trouvee_par === "SIREN" ? ' <span class="aide">(SIREN)</span>' : "") + "</td></tr>";
   $("t-marques").tBodies[0].innerHTML = toutes.map(ligne).join("") || '<tr><td colspan="7" class="aide">Aucune marque trouvée pour les sociétés interrogées.</td></tr>';
   etat("etat-marques", lot.length + " société" + (lot.length > 1 ? "s" : "") + " interrogée" + (lot.length > 1 ? "s" : "") + " à l’INPI." + (ETAT.marques.nonTraitees ? " " + ETAT.marques.nonTraitees + " société(s) au-delà de 10 non interrogée(s)." : "") + (erreurs.length ? " " + erreurs.join(" ; ") + "." : ""), erreurs.length > 0);
