@@ -549,6 +549,8 @@
   /* envoi 94 : fiche d'ouverture, alertes, compteur de justificatifs, journal, clauses */
   .e94-fiche{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--gris)}
   .e94-fiche b{color:var(--texte)}
+  .fiche-sous{margin:0 0 14px;padding:12px 16px;border:1px solid var(--bordeaux);border-radius:12px;background:var(--papier)}
+  .fiche-sous::before{content:"Fiche du dossier";display:block;font:400 17px/1.3 Georgia,"Times New Roman",serif;color:var(--texte);margin:0 0 8px}
   .e94-fiche input,.e94-fiche select,.e94-ouv input,.e94-ouv select{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte)}
   .e94-ouv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
   .e94-ouv label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--gris)}
@@ -621,6 +623,8 @@
     <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><button type="button" class="risques-b" id="encours-risques" title="Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"></button><button type="button" class="risques-b" id="encours-controle" title="Contrôle : toutes les pièces déposées ont-elles été lues, enregistrées, et reprises dans la dernière version du dossier ?">Vérifier les pièces du dossier</button><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
     <div class="pendant" id="pendant" aria-label="À faire pendant l’analyse"><span class="pendant-t">Pendant ce temps</span><div class="pendant-g"><span class="pendant-s">Pièces</span><button type="button" class="premier" data-pendant="demandes" title="Ouvre l’onglet Demande de pièces : attribuer chaque pièce à un destinataire et générer les courriels">Faire les demandes de pièces</button><button type="button" data-pendant="depot" title="Choisir les PDF reçus : VITIS les lit et marque les pièces reçues">Déposer des pièces reçues (PDF)</button></div><div class="pendant-g"><span class="pendant-s">Dossier</span><button type="button" data-pendant="contacts" title="Coordonnées du client, de l’avocat, du notaire et du collaborateur, dans l’onglet Demande de pièces">Compléter les membres du dossier</button><button type="button" data-pendant="fiche" title="N° Kivia, opération envisagée, délai de l’audit, signature prévue">Vérifier la fiche du dossier</button><button type="button" data-pendant="journal" title="Ce qui a été fait sur ce dossier, et par qui">Consulter le journal du dossier</button></div></div>
   </div>
+  <!-- envoi 114 (07/12/2026, JFD) : quand on ouvre la fiche du dossier depuis « Pendant ce temps », sa saisie vient ici, juste sous le bandeau -->
+  <div class="fiche-sous" id="fiche-sous" hidden></div>
 
   <!-- ① Société -->
   <section id="v1">
@@ -2129,15 +2133,34 @@ $("controle-pieces").addEventListener("click", async (ev) => {
   else if(quoi === "relancer"){ $("controle-pieces").hidden = true; $("b-analyser").click(); }
 });
 /* envoi 104 : raccourcis du bandeau « Pendant ce temps ». L'analyse continue : on ne fait que changer d'onglet ou ouvrir un bloc. */
+/* envoi 114 (07/12/2026, JFD : « je veux que le journal du dossier arrive pile sous la barre de pendant ce temps, idem pour compléter
+   les membres du dossier ») : l'en-tête (fil, nom, bandeau d'analyse, « Pendant ce temps ») reste collé en haut de l'écran ; on fait
+   donc arriver le bloc visé juste sous son bord inférieur, au lieu de le centrer (il passait sous l'en-tête). */
+function sousBandeau(el){
+  if(!el) return;
+  setTimeout(() => { const t = document.querySelector(".tete"), bas = t ? t.getBoundingClientRect().bottom : 0;
+    window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bas - 10), behavior: "smooth"}); }, 60);
+}
+/* La fiche du dossier vient sous le bandeau le temps de la saisie, puis regagne sa place sous le nom de la société. */
+function ficheSousBandeau(){
+  const z = $("e94-fiche"), slot = $("fiche-sous"); if(!z || !slot) return;
+  if(z.parentNode !== slot){ slot.appendChild(z); slot.hidden = false; }
+  e94Fiche(true);
+  if(z.hidden){ ficheEnPlace(); return; }
+  sousBandeau(slot); const c = z.querySelector("input,select"); if(c) setTimeout(() => c.focus({preventScroll: true}), 450);
+}
+function ficheEnPlace(){
+  const z = $("e94-fiche"), slot = $("fiche-sous"), ici = $("b-analyser");
+  if(z && slot && ici && z.parentNode === slot){ ici.before(z); slot.hidden = true; }
+}
 $("pendant").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-pendant]"); if(!b) return;
-  const vers = (el) => { if(el) setTimeout(() => el.scrollIntoView({behavior: "smooth", block: "center"}), 60); };
   const quoi = b.dataset.pendant;
-  if(quoi === "demandes"){ onglet("demandes"); vers(document.querySelector('[data-panneau="demandes"] .dem-grille') || document.querySelector('[data-panneau="demandes"]')); }
-  else if(quoi === "contacts"){ onglet("demandes"); vers(document.querySelector('[data-panneau="demandes"] .dem-contacts')); }
+  if(quoi === "demandes"){ onglet("demandes"); sousBandeau(document.querySelector('[data-panneau="demandes"] .dem-grille') || document.querySelector('[data-panneau="demandes"]')); }
+  else if(quoi === "contacts"){ onglet("demandes"); sousBandeau(document.querySelector('[data-panneau="demandes"] .dem-contacts')); }
   else if(quoi === "depot"){ const f = document.querySelector('[data-panneau="demandes"] .f-depot') || document.querySelector(".f-depot"); onglet("demandes"); if(f) f.click(); }
-  else if(quoi === "fiche"){ if(typeof e94Fiche === "function") e94Fiche(true); const z = $("e94-fiche"); if(z && !z.hidden){ window.scrollTo({top: 0, behavior: "smooth"}); const c = z.querySelector("input,select"); if(c) c.focus({preventScroll: true}); } }
-  else if(quoi === "journal"){ onglet("synthese"); const j = $("e94-journal"); if(j){ j.open = true; vers(j); } }
+  else if(quoi === "fiche"){ if(typeof e94Fiche === "function") ficheSousBandeau(); }
+  else if(quoi === "journal"){ onglet("synthese"); const j = $("e94-journal"); if(j){ j.open = true; sousBandeau(j); } }
 });
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
@@ -5102,7 +5125,7 @@ function e94PastilleDelai(d){
 }
 function e94Fiche(forcer){
   const z = $("e94-fiche"); if(!z) return; const D = ETAT.dossier;
-  if(!ETAT.societe || !D || !ETAT.dossierSource){ z.hidden = true; z.dataset.mode = ""; E94.fiche = false; return; }
+  if(!ETAT.societe || !D || !ETAT.dossierSource){ z.hidden = true; z.dataset.mode = ""; E94.fiche = false; ficheEnPlace(); return; }
   z.hidden = false; const o = e94Ouv(), complet = e94OuvertureOk();
   if(forcer) E94.fiche = true;
   if(!complet || E94.fiche){
@@ -5120,7 +5143,7 @@ function e94Fiche(forcer){
     const non = $("e94-ouv-non"); if(non) non.addEventListener("click", () => { E94.fiche = false; z.dataset.mode = ""; e94Fiche(); });
     return;
   }
-  z.dataset.mode = "";
+  z.dataset.mode = ""; ficheEnPlace();   /* envoi 114 : saisie close, la fiche regagne sa place */
   const a = e94Alerte(D.ouvert_le, o.delai, 0);
   z.innerHTML = "<span>Kivia n° <b>" + echap(o.kivia) + "</b></span><span>" + echap(e94LibOp(o.operation)) + "</span>"
     + (a ? "<span>échéance de l’audit le <b" + (a.niveau ? ' style="color:var(--' + (a.niveau === "j15" ? "orange" : "carmin") + ')"' : "") + ">" + a.le + "</b> (" + (a.jours < 0 ? "dépassée" : a.jours + " j") + ")</span>" : "")
