@@ -6,6 +6,8 @@
 //   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
 //   POST {action:"matrice", societe, siren, dossier, communes, auteur}  routage MATRICE en SIMULATION (envoi 56)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
+//   GET  ?lectures=SIREN ; POST {action:"lectures", siren, donnees}  ce que VITIS a tiré des pièces déposées (envoi 88,
+//                        07/12/2026) : le résultat de la lecture et le journal des dépôts, JAMAIS le PDF (table vitis_lectures)
 //   Depuis l'envoi 87 (07/12/2026), chaque appel exige la connexion CARNET de la personne (voir _acces.js).
 //   GET  ?notaires=1     listes lues dans CARNET (envoi 60, 04/12/2026 ; collaborateurs ajoutés par l'envoi 65) :
 //                        notaires = associés et personnes dont la fonction contient « notaire » ; collaborateurs = les
@@ -56,11 +58,21 @@ async function table(sql) {
     id bigserial PRIMARY KEY, siren text NOT NULL, version_n integer, cree_le timestamptz NOT NULL DEFAULT now(),
     auteur text, nature text NOT NULL, nom text NOT NULL, taille integer NOT NULL DEFAULT 0, contenu text NOT NULL DEFAULT '')`;
   await sql`CREATE INDEX IF NOT EXISTS vitis_notes_siren ON vitis_notes (siren, cree_le)`;
+  // 07/12/2026 (envoi 88, arbitrage de JFD) : on garde le RÉSULTAT de la lecture des pièces déposées, pas le PDF —
+  // à la réouverture du dossier, le casier, l'attestation, les baux sont déjà là ; à part du dossier pour ne pas l'alourdir
+  await sql`CREATE TABLE IF NOT EXISTS vitis_lectures (
+    siren text PRIMARY KEY, maj_le timestamptz NOT NULL DEFAULT now(), donnees jsonb NOT NULL DEFAULT '{}'::jsonb)`;
   _table = true;
 }
 async function dossiers(req, res) {
   try {
     const sql = base(); await table(sql);
+    if (req.method === 'GET' && req.query.lectures != null) {
+      const siren = String(req.query.lectures).replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const r = await sql`SELECT maj_le, donnees FROM vitis_lectures WHERE siren = ${siren}`;
+      return res.status(200).json({ lectures: r.length ? r[0].donnees : null, maj_le: r.length ? r[0].maj_le : null });
+    }
     if (req.method === 'GET' && req.query.versions != null) {
       const siren = String(req.query.versions).replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
@@ -124,6 +136,13 @@ async function dossiers(req, res) {
     }
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+    if (c && c.action === 'lectures') {
+      const l = c.donnees && typeof c.donnees === 'object' ? c.donnees : {}, t = JSON.stringify(l);
+      if (t.length > 3500000) return res.status(413).json({ erreur: 'lectures trop volumineuses' });
+      const r = await sql`INSERT INTO vitis_lectures (siren, donnees) VALUES (${siren}, ${t}::jsonb)
+        ON CONFLICT (siren) DO UPDATE SET donnees = EXCLUDED.donnees, maj_le = now() RETURNING siren, maj_le`;
+      return res.status(200).json({ lectures: r[0] });
+    }
     const donnees = c.donnees && typeof c.donnees === 'object' ? c.donnees : {};
     if (JSON.stringify(donnees).length > 500000) return res.status(413).json({ erreur: 'dossier trop volumineux' });
     const r = await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify(donnees)}::jsonb)
@@ -225,7 +244,7 @@ export default async function handler(req, res) {
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
-    || req.query?.notes != null || req.query?.note != null) return dossiers(req, res);
+    || req.query?.notes != null || req.query?.note != null || req.query?.lectures != null) return dossiers(req, res);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
