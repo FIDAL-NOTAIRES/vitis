@@ -256,6 +256,10 @@
   .encours #encours-texte{grid-column:2}
   .encours .cases{grid-column:2}
   .encours .cases i{width:18px;height:18px}
+  /* envoi 92 : analyse terminée = bandeau replié sur une ligne (un clic le déplie) */
+  .encours.replie{display:flex;align-items:center;gap:10px;padding:6px 14px;border-width:1px;font:600 13.5px/1.4 inherit;font-family:inherit;cursor:pointer}
+  .encours.replie .verre,.encours.replie .cases,.encours.replie .jauge{display:none}
+  .encours.fini #encours-texte{cursor:pointer}
   .encours .jauge{grid-column:2;height:10px;border-radius:5px;background:rgba(255,255,255,.22);overflow:hidden}
   .encours .jauge i{display:block;height:100%;width:0;border-radius:5px;background:linear-gradient(90deg,#E3B5CF,#fff);transition:width .5s ease}
   .encours .pct{grid-column:3;grid-row:1 / span 3;font:700 40px Georgia,serif;min-width:3.2em;text-align:right;font-variant-numeric:tabular-nums}
@@ -990,7 +994,7 @@ function progDebut(){
   PROG.actif = true; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
   if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) afficherReste(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
   PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
-  const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini");
+  const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini", "replie"); bandeau.title = "";
   $("encours-cases").innerHTML = PROG.phases.map(() => "<i></i>").join("");
   document.querySelectorAll(".onglet").forEach((o) => { let j = o.querySelector(".jauge-onglet");
     if(!j){ j = document.createElement("span"); j.className = "jauge-onglet"; j.innerHTML = "<i></i>"; o.appendChild(j); }
@@ -1048,7 +1052,11 @@ async function suiteAnalyse(){
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
   enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
   texte.textContent = "✓ Analyse terminée en " + Math.max(1, Math.round((Date.now() - PROG.debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
+  /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
+     un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
+  $("encours").classList.toggle("replie", !enErreur.length); $("encours").title = "Cliquer pour déplier ou replier";
 }
+$("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
 
 /* ---------- protections (30/11/2026) : par commune, 150 parcelles au plus par demande ---------- */
 async function protections(){
