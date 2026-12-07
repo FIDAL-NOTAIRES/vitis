@@ -85,6 +85,20 @@
     const ld = /lieu-?dit\s+([A-ZÉÈ][^\n,]{2,40})/i.exec(seg); liste.forEach((p) => { if (!p.lieu_dit && ld) p.lieu_dit = norm(ld[1]); });
     return { liste, totaux };
   }
+  const CLAUSES_BAIL = [
+    ["cession_sous_location", /cession\s+(?:du\s+(?:pr[ée]sent\s+)?bail|de\s+bail)|sous[- ]?lo(?:uer|cation)|L\.?\s*411-35/i],
+    ["apport_mise_a_disposition", /L\.?\s*411-3[78]|mise\s+[àa]\s+(?:la\s+)?disposition|apport\s+(?:du\s+(?:droit\s+au\s+)?bail|en\s+soci[ée]t[ée])/i],
+    ["preemption_preneur", /droit\s+de\s+pr[ée]emption|L\.?\s*412-\d/i],
+    ["reprise", /droit\s+de\s+reprise|reprise\s+(?:pour|par|en\s+vue|sexennale|triennale)|L\.?\s*411-5[78]/i],
+    ["duree_renouvellement", /dur[ée]e\s+du\s+bail|consenti\s+(?:et\s+accept[ée]\s+)?pour\s+une\s+dur[ée]e|renouvellement/i],
+    ["fermage", /\bfermage\b|prix\s+du\s+bail/i],
+    ["plantations", /droits?\s+de\s+(?:re)?plantation|autorisations?\s+de\s+plantation|arrachage/i]];
+  function extraitsClauses(T, rayon) {
+    const out = [], n = rayon || 800;
+    CLAUSES_BAIL.forEach(([clause, motif]) => { const m = motif.exec(T); if (!m) return;
+      out.push({ clause, texte: T.slice(Math.max(0, m.index - 150), Math.min(T.length, m.index + n)).replace(/\s+/g, " ").trim() }); });
+    return out;
+  }
   function analyserBail(texte, fichier) {
     const T = String(texte || "").replace(/[‘“”„«»]/g, " "), plat = norm(T), r = { type: "bail", fichier: fichier || null };
     const ty = /BAIL\s+RURAL\s+[AÀ]\s+LONG\s+TERME|BAIL\s+CESSIBLE|BAIL\s+[AÀ]\s+M[ÉE]TAYAGE|BAIL\s+[AÀ]\s+FERME|BAIL\s+RURAL/i.exec(T);
@@ -138,10 +152,13 @@
     if (/droits de plantation[^.]{0,200}?(?:bailleur|propri[ée]taire)/i.test(plat)) cl.push({ cle: "plantation", texte: "droits de plantation dévolus au bailleur en fin de bail" });
     if (r.reprise_exclue) cl.push({ cle: "reprise", texte: "reprise exclue pendant la durée du bail" });
     r.clauses = cl;
+    /* envoi 94 (07/12/2026) : passages des clauses à faire lire par Claude (chaîne de MARTEAU). Ils ne vivent que dans la
+       mémoire de la page : propriété NON ÉNUMÉRABLE, donc jamais enregistrée avec la lecture ni envoyée sans geste. */
+    try { Object.defineProperty(r, "_extraits", { value: extraitsClauses(T), enumerable: false, writable: true }); } catch (e) {}
     const pu = /Publi[ée]e?\s+(?:et enregistr[ée]e?\s+)?le\s+(\d{2}\/\d{2}\/\d{4})|publi[ée]e?\s+au\s+(?:premier\s+)?bureau des hypoth[èe]ques/i.exec(plat); if (pu) r.publie = pu[1] ? date(pu[1]) : true;
     return r;
   }
-  racine.VITIS_BAIL = { analyserBail, lettres, date };
+  racine.VITIS_BAIL = { analyserBail, lettres, date, extraitsClauses };
 })(typeof window !== "undefined" ? window : globalThis);
 
 /* VITIS — lecture des pièces officielles déposées (envoi 18, 01/12/2026)
