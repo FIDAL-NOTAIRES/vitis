@@ -125,7 +125,21 @@
   @media (prefers-color-scheme:dark){.piece-d.rouge .piece-n{color:#FF9A9A}}
   .piece-d.jaune{border-left-color:#C9A000;background:rgba(255,201,0,.09)}
   .piece-d.choisie{outline:2px solid var(--bordeaux);background:var(--bordeaux-clair)}
-  .piece-d.au-panier{opacity:.55;cursor:default}
+  /* envoi 84 (07/12/2026, JFD : « tout se mélange à l'écran ») : un clic sur une pièce fait apparaître les quatre paniers ; la pièce
+     attribuée se grise et descend en bas de liste ; barre toujours visible pour générer les courriels de tous les paniers */
+  .piece-d.au-panier{border-left-color:var(--trait);background:transparent}
+  .piece-d.au-panier:not(.choisie) .piece-t{opacity:.45}
+  .piece-choix{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .piece-choix button{all:unset;box-sizing:border-box;cursor:pointer;min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border:1px solid var(--accent-texte);border-radius:8px;font-size:13px;font-weight:600;color:var(--accent-texte);background:var(--papier)}
+  .piece-choix button:hover{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
+  .piece-choix button:focus-visible{outline:2px solid var(--bordeaux);outline-offset:2px}
+  .piece-choix button.actuel{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
+  .piece-choix button:disabled{opacity:.4;cursor:default;background:transparent;color:var(--gris);border-color:var(--trait)}
+  .piece-choix button.retirer{border-style:dashed;font-weight:400}
+  .dem-barre{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px -18px -16px;padding:12px 18px;background:var(--papier);border-top:2px solid var(--bordeaux);border-radius:0 0 12px 12px;box-shadow:0 -6px 16px rgba(0,0,0,.18)}
+  .dem-barre .detail{font-size:13px;color:var(--gris);flex:1 1 260px;min-width:0}
+  .dem-barre .detail b{color:var(--texte)}
+  .brouillon details > summary{cursor:pointer;font-size:12.5px;color:var(--accent-texte)}
   .piece-d .piece-n{font-size:12px;color:var(--gris);margin-top:3px}
   .piece-d.orange .piece-n{color:#B25F00}.piece-d.jaune .piece-n{color:#7A5A00}
   @media (prefers-color-scheme:dark){.piece-d.orange .piece-n{color:#FFB36B}.piece-d.jaune .piece-n{color:#FFD84D}}
@@ -638,7 +652,7 @@
     </div>
 
     <div data-panneau="demandes" hidden>
-      <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Sélectionnez une ou plusieurs pièces, puis « Ajouter » sous le panier du destinataire ; un clic sur une pièce d’un panier la ressort. Sous chaque panier, le brouillon de courriel regroupe toutes ses pièces ; une fois le courriel envoyé depuis votre messagerie, répondez « Oui » : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
+      <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Cliquez sur une pièce : les quatre paniers apparaissent, cliquez sur celui du destinataire ; la pièce se grise et descend en bas de liste (un nouveau clic permet de la changer de panier ou de la retirer). La barre du bas, toujours visible, génère d’un clic les brouillons de courriel de tous les paniers garnis, signature comprise ; une fois un courriel envoyé depuis votre messagerie, répondez « Oui » sous son panier : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
       <p class="etat" id="dem-etat"></p>
       <div class="dem-alerte" id="dem-alerte" hidden></div>
       <div class="dem-titre">Destinataires du dossier</div>
@@ -656,6 +670,7 @@
           <div class="dem-paniers" id="dem-paniers"></div>
         </div>
       </div>
+      <div class="dem-barre" id="dem-barre"></div>
     </div>
 
     <div data-panneau="cepages" hidden>
@@ -1639,12 +1654,13 @@ const cleP = (t) => String(t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toL
   .replace(/[^a-z]+/g, " ").trim().split(" ").slice(0, 12).join(" ");
 const dateCourte = (d) => d ? new Date(d).toLocaleDateString("fr-FR") : "";
 const jours = (d) => d ? Math.floor((Date.now() - new Date(d).getTime()) / JOUR) : null;
-const SEL = new Set();
+const SEL = new Set();   /* envoi 84 : au plus une pièce, celle dont les paniers sont affichés */
+const BR = new Map();   /* envoi 84 : brouillons ouverts (destinataire → relance ?), rouverts après chaque rafraîchissement */
 let minuterie = null;
 
 function dossierVide(){ return {ouvert_le: null, contacts: {}, pieces: {}, paniers: {collaborateur: [], client: [], avocat: [], auto: []}}; }
 async function chargerDossier(soc, init){
-  ETAT.dossier = dossierVide(); ETAT.dossierSource = null; SEL.clear(); majDemandes();
+  ETAT.dossier = dossierVide(); ETAT.dossierSource = null; SEL.clear(); BR.clear(); majDemandes();
   try{
     const r = await fetch("/api/entreprises?dossier=" + encodeURIComponent(soc.siren)); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
@@ -1757,7 +1773,11 @@ function majDemandes(){
   if(!$("dem-liste")) return;
   const D = ETAT.dossier || dossierVide(), toutes = piecesDuDossier(), dansPanier = new Set(Object.values(D.paniers).flat());
   const visibles = toutes.filter((x) => x.statut !== "recue"), recues = toutes.filter((x) => x.statut === "recue");
-  [...SEL].forEach((k) => { if(!visibles.some((x) => x.cle === k) || dansPanier.has(k)) SEL.delete(k); });
+  [...SEL].forEach((k) => { if(!visibles.some((x) => x.cle === k)) SEL.delete(k); });
+  const panierDeCle = new Map(); Object.entries(D.paniers).forEach(([d, l]) => l.forEach((k) => panierDeCle.set(k, d)));
+  /* envoi 84 : à attribuer d'abord, puis demandées en attente, puis pièces déjà dans un panier (grisées, en bas) */
+  const rangListe = (x) => panierDeCle.has(x.cle) ? 2 : x.statut === "demandee" ? 1 : 0;
+  const ordonnees = visibles.map((x, i) => [x, i]).sort((a, b) => rangListe(a[0]) - rangListe(b[0]) || a[1] - b[1]).map((a) => a[0]);
   const ouvert = jours(D.ouvert_le), jamais = visibles.filter((x) => x.statut !== "demandee"), relance = visibles.filter((x) => x.statut === "demandee" && jours(x.derniere_relance || x.demandee_le) >= RAPPEL_RELANCE);
   const alertes = [];
   if(ouvert != null && ouvert >= RAPPEL_JAMAIS && jamais.length) alertes.push(jamais.length + " pièce" + (jamais.length > 1 ? "s" : "") + " jamais demandée" + (jamais.length > 1 ? "s" : "") + " alors que le dossier est ouvert depuis le " + dateCourte(D.ouvert_le) + " (" + ouvert + " jours).");
@@ -1765,24 +1785,32 @@ function majDemandes(){
   $("dem-alerte").hidden = !alertes.length; $("dem-alerte").innerHTML = alertes.map((a) => "<div>" + echap(a) + "</div>").join("");
   const p = $("n-demandes"); p.textContent = nf.format(visibles.length); p.classList.toggle("alerte", !!alertes.length);
   const attente = ouvert != null && ouvert >= SYN_ROUGE ? "rouge" : ouvert != null && ouvert >= SYN_ORANGE ? "orange" : "";   /* envoi 82 : comme la Synthèse */
-  $("dem-liste").innerHTML = visibles.length ? visibles.map((x) => {
-    const dem = x.statut === "demandee", panier = dansPanier.has(x.cle), dj = dem ? jours(x.derniere_relance || x.demandee_le) : null;
+  $("dem-liste").innerHTML = visibles.length ? ordonnees.map((x) => {
+    const dem = x.statut === "demandee", pan = panierDeCle.get(x.cle) || "", ouverte = SEL.has(x.cle) && !dem, dj = dem ? jours(x.derniere_relance || x.demandee_le) : null;
     const note = dem ? "Demandée le " + dateCourte(x.demandee_le) + " à " + (x.dest_nom || x.dest) + (x.relances ? " ; " + x.relances + " relance" + (x.relances > 1 ? "s" : "") + ", la dernière le " + dateCourte(x.derniere_relance) : "")
-      + (dj >= RAPPEL_RELANCE ? " — relance due" : "") : attente ? "Pas encore demandée (" + ouvert + " jours)" : "Non demandée";
-    return '<li class="piece-d ' + (dem ? "jaune" : attente) + (SEL.has(x.cle) ? " choisie" : "") + (panier ? " au-panier" : "") + '" data-cle="' + echap(x.cle) + '" tabindex="0">'
-      + '<div class="piece-t">' + echap(x.libelle) + '</div><div class="piece-n">' + echap(note) + (panier ? " — dans un panier" : "")
-      + '</div><button type="button" class="lien" data-recue="' + echap(x.cle) + '">reçue</button></li>'; }).join("")
+      + (dj >= RAPPEL_RELANCE ? " — relance due" : "") : pan ? "Dans le panier « " + DESTS.find((d) => d.k === pan).nom + " »" : attente ? "Pas encore demandée (" + ouvert + " jours)" : "Non demandée";
+    const choix = ouverte ? '<div class="piece-choix" role="group" aria-label="Panier de la pièce">' + DESTS.map((d) => { const refuse = d.k === "auto" && !AUTO_ADMIS.test(x.libelle);
+        return '<button type="button" data-vers="' + d.k + '"' + (d.k === pan ? ' class="actuel" aria-pressed="true"' : "") + (refuse ? ' disabled title="Seules les pièces que MATRICE ou URBA savent demander entrent dans ce panier (certificats d’urbanisme, extraits cadastraux)."' : "") + ">" + d.nom + "</button>"; }).join("")
+      + (pan ? '<button type="button" class="retirer" data-vers="">Retirer du panier</button>' : "") + "</div>" : "";
+    return '<li class="piece-d ' + (dem ? "jaune" : pan ? "" : attente) + (ouverte ? " choisie" : "") + (pan ? " au-panier" : "") + '" data-cle="' + echap(x.cle) + '" tabindex="0"' + (dem ? "" : ' aria-expanded="' + ouverte + '"') + ">"
+      + '<div class="piece-t">' + echap(x.libelle) + '</div><div class="piece-n">' + echap(note)
+      + '</div><button type="button" class="lien" data-recue="' + echap(x.cle) + '">reçue</button>' + choix + "</li>"; }).join("")
     : '<li class="aide">Aucune pièce en attente.' + (ETAT.piecesTexte ? "" : " Lancez l’analyse pour générer la liste.") + "</li>";
   $("dem-liste").querySelectorAll("li[data-cle]").forEach((li) => {
-    const basculer = () => { const k = li.dataset.cle; if(dansPanier.has(k)) return; SEL.has(k) ? SEL.delete(k) : SEL.add(k); majDemandes(); };
+    const k = li.dataset.cle, basculer = () => { if(li.classList.contains("jaune")) return; const etait = SEL.has(k); SEL.clear(); if(!etait) SEL.add(k); majDemandes();
+      const neuf = [...$("dem-liste").querySelectorAll("li[data-cle]")].find((y) => y.dataset.cle === k); if(neuf) neuf.focus({preventScroll: true}); };
     li.addEventListener("click", (e) => { if(!e.target.closest("button")) basculer(); });
-    li.addEventListener("keydown", (e) => { if(e.key === " " || e.key === "Enter"){ e.preventDefault(); basculer(); } }); });
+    li.addEventListener("keydown", (e) => { if(e.target === li && (e.key === " " || e.key === "Enter")){ e.preventDefault(); basculer(); } });
+    li.querySelectorAll("[data-vers]").forEach((b) => b.addEventListener("click", () => {
+      Object.keys(D.paniers).forEach((d) => { D.paniers[d] = D.paniers[d].filter((y) => y !== k); });
+      if(b.dataset.vers) D.paniers[b.dataset.vers].push(k);
+      SEL.clear(); etat("dem-message", "", false); sauverDossier(); majDemandes(); })); });
   $("dem-liste").querySelectorAll("[data-recue]").forEach((b) => b.addEventListener("click", () => {
     const k = b.dataset.recue, x = toutes.find((y) => y.cle === k); if(!x) return;
     D.pieces[k] = Object.assign(D.pieces[k] || {}, {libelle: x.libelle, statut: "recue", recue_le: new Date().toISOString()});
     Object.keys(D.paniers).forEach((d) => { D.paniers[d] = D.paniers[d].filter((y) => y !== k); });
     sauverDossier(); majDemandes(); }));
-  $("dem-sel").textContent = SEL.size ? SEL.size + " pièce" + (SEL.size > 1 ? "s" : "") + " sélectionnée" + (SEL.size > 1 ? "s" : "") + " : cliquez sur « Ajouter » sous le panier voulu." : "Cliquez sur une ou plusieurs pièces pour les sélectionner.";
+  $("dem-sel").textContent = SEL.size ? "Cliquez sur le panier voulu sous la pièce." : "Cliquez sur une pièce, puis sur son panier : elle se grise et descend en bas de liste.";
   $("dem-recues").innerHTML = recues.length ? '<details><summary>' + recues.length + " pièce" + (recues.length > 1 ? "s" : "") + " reçue" + (recues.length > 1 ? "s" : "") + "</summary><ul>"
     + recues.map((x) => "<li>" + echap(x.libelle) + ' <span class="aide">(reçue le ' + dateCourte(x.recue_le) + ')</span> <button type="button" class="lien" data-annuler="' + echap(x.cle) + '">annuler</button></li>').join("") + "</ul></details>" : "";
   $("dem-recues").querySelectorAll("[data-annuler]").forEach((b) => b.addEventListener("click", () => {
@@ -1853,26 +1881,29 @@ function majPaniers(){
     const aRelancer = attente.filter((x) => jours(x.derniere_relance || x.demandee_le) >= RAPPEL_RELANCE);
     return '<div class="panier" data-dest="' + d.k + '"><div class="panier-t"><b>' + d.nom + "</b>" + (d.k !== "auto" ? ' <span class="aide">' + echap(nomContact(c) || "destinataire à renseigner") + "</span>" : ' <span class="aide">' + d.aide + "</span>") + "</div>"
       + '<div class="compteur">' + (attente.length ? attente.length + " pièce" + (attente.length > 1 ? "s" : "") + " attendue" + (attente.length > 1 ? "s" : "") + ", la plus ancienne demandée " + (plusVieille ? "il y a " + plusVieille + " jour" + (plusVieille > 1 ? "s" : "") : "aujourd’hui") : "aucune pièce attendue") + "</div>"
-      + '<button type="button" class="b second petit-b" data-entrer="' + d.k + '"' + (SEL.size ? "" : " disabled") + ">→ Ajouter la sélection</button>"
       + '<ul class="panier-l">' + (items.length ? items.map((x) => '<li data-sortir="' + echap(x.cle) + '" title="Ressortir du panier">← ' + echap(x.libelle.length > 110 ? x.libelle.slice(0, 108) + "…" : x.libelle) + "</li>").join("") : '<li class="vide">vide</li>') + "</ul>"
-      + (items.length ? '<button type="button" class="b petit-b" data-brouillon="' + d.k + '">' + (d.k === "auto" ? "Préparer les demandes" : "Générer le brouillon de courriel") + "</button>" : "")
+      + (items.length && d.k === "auto" ? '<button type="button" class="b petit-b" data-brouillon="auto">Préparer les demandes</button>' : "")
       + (aRelancer.length && d.k !== "auto" ? (peutRelancer() ? '<button type="button" class="b petit-b relance" data-relance="' + d.k + '">Préparer la relance (' + aRelancer.length + ")</button>"
         : '<button type="button" class="b petit-b relance" disabled title="' + echap(motifRelance()) + '">Relance réservée (' + aRelancer.length + ')</button><div class="aide">' + echap(motifRelance()) + "</div>") : "")
       + '<div class="brouillon" id="br-' + d.k + '" hidden></div></div>'; }).join("");
-  $("dem-paniers").querySelectorAll("[data-entrer]").forEach((b) => b.addEventListener("click", () => entrer(b.dataset.entrer)));
   $("dem-paniers").querySelectorAll("[data-sortir]").forEach((li) => li.addEventListener("click", () => {
     const d = li.closest(".panier").dataset.dest; D.paniers[d] = D.paniers[d].filter((k) => k !== li.dataset.sortir); sauverDossier(); majDemandes(); }));
   $("dem-paniers").querySelectorAll("[data-brouillon]").forEach((b) => b.addEventListener("click", () => brouillon(b.dataset.brouillon, false)));
   $("dem-paniers").querySelectorAll("[data-relance]").forEach((b) => b.addEventListener("click", () => brouillon(b.dataset.relance, true)));
-}
-function entrer(dest){
-  const D = ETAT.dossier, refus = [];
-  [...SEL].forEach((k) => { const x = piecesDuDossier().find((y) => y.cle === k); if(!x) return;
-    if(dest === "auto" && !AUTO_ADMIS.test(x.libelle)){ refus.push(x.libelle); return; }
-    Object.keys(D.paniers).forEach((d) => { D.paniers[d] = D.paniers[d].filter((y) => y !== k); });
-    D.paniers[dest].push(k); SEL.delete(k); });
-  etat("dem-message", refus.length ? refus.length + " pièce" + (refus.length > 1 ? "s" : "") + " refusée" + (refus.length > 1 ? "s" : "") + " par le panier « Gestion automatique » : seules y entrent les pièces que MATRICE ou URBA savent demander (certificats d’urbanisme, extraits cadastraux)." : "", !!refus.length);
-  sauverDossier(); majDemandes();
+  /* envoi 84 : barre toujours visible — un clic remet le brouillon de chaque panier garni (signature comprise), sans passer par chaque panier */
+  const garnis = DESTS.filter((d) => d.k !== "auto").map((d) => ({k: d.k, nom: d.nom, n: (D.paniers[d.k] || []).filter((k) => parCle.has(k)).length, a: (contact(d.k) || {}).courriel || ""})).filter((g) => g.n);
+  const prets = garnis.filter((g) => g.a), nAuto = (D.paniers.auto || []).filter((k) => parCle.has(k)).length;
+  $("dem-barre").innerHTML = '<button type="button" class="b" id="b-courriels"' + (prets.length ? "" : " disabled") + ">" + (prets.length > 1 ? "Générer les " + prets.length + " courriels" : prets.length ? "Générer le courriel" : "Générer les courriels") + "</button>"
+    + '<span class="detail">' + (garnis.length ? garnis.map((g) => "<b>" + g.nom + "</b> : " + g.n + " pièce" + (g.n > 1 ? "s" : "") + (g.a ? "" : ' <span class="grave">— adresse électronique à renseigner en haut de l’onglet</span>')).join(" · ")
+      : "Aucune pièce dans un panier : cliquez sur une pièce, puis sur son panier.") + (nAuto ? " · <b>Gestion automatique</b> : " + nAuto + " pièce" + (nAuto > 1 ? "s" : "") + " (bouton « Préparer les demandes » dans son panier, sans courriel)" : "") + "</span>";
+  const bg = $("b-courriels"); if(bg) bg.addEventListener("click", () => {
+    if(!prets.length || !exigerMoi()) return;
+    prets.forEach((g, i) => { BR.set(g.k, false);
+      const items = (D.paniers[g.k] || []).map((k) => parCle.get(k)).filter(Boolean);
+      setTimeout(() => telechargerEml(courriel(g.k, items, false), g.nom.toLowerCase()), i * 700); });
+    etat("dem-message", prets.length + " brouillon" + (prets.length > 1 ? "s remis en fichiers" : " remis en fichier") + " : ouvrez-" + (prets.length > 1 ? "les" : "le") + ", Outlook " + (prets.length > 1 ? "les" : "l’") + " affiche prêt" + (prets.length > 1 ? "s" : "") + " à partir, signature comprise. Une fois un courriel envoyé, répondez « Oui » sous son panier.", false);
+    majPaniers(); });
+  [...BR].forEach(([d, r]) => brouillon(d, r, true));
 }
 function courriel(dest, items, relance){
   const soc = ETAT.societe || {}, c = contact(dest), notaire = contact("notaire"), collab = contact("collaborateur");
@@ -1945,13 +1976,15 @@ async function routageMatrice(b, z){
     + (att.length ? '<p class="ecart">En attente dans MATRICE : ' + echap(att.map((l) => (l.nom_commune || l.commune || l.code_insee || l.code) + (l.motif ? " — " + String(l.motif).split("\n")[0] : "")).join(" ; ")) + "</p>" : "")
     + ((d.nonResolues || []).length ? '<p class="ecart">Communes non identifiées par MATRICE : ' + echap(d.nonResolues.map((x) => x.nom || x.code || JSON.stringify(x)).join(", ")) + "</p>" : "");
 }
-function brouillon(dest, relance){
-  if(!exigerMoi()) return;
+function brouillon(dest, relance, rejoue){
+  if(rejoue){ const c0 = (ETAT.dossier || {}).contacts || {}; if(!((c0.notaire || {}).nom && collabRenseigne(c0.collaborateur))){ BR.delete(dest); return; } }
+  else if(!exigerMoi()) return;
   if(relance && !peutRelancer()){ alert(motifRelance()); return; }
   const D = ETAT.dossier, toutes = piecesDuDossier(), cadre = $("br-" + dest);
   const items = relance ? toutes.filter((x) => x.statut === "demandee" && x.dest === dest && jours(x.derniere_relance || x.demandee_le) >= RAPPEL_RELANCE)
     : (D.paniers[dest] || []).map((k) => toutes.find((x) => x.cle === k)).filter(Boolean);
-  if(!items.length) return;
+  if(!items.length || !cadre){ BR.delete(dest); return; }
+  BR.set(dest, !!relance);
   let html;
   if(dest === "auto"){
     /* envoi 56 : extraits de matrice → routage calculé par MATRICE (simulation, comme MARTEAU) ; certificats d'urbanisme → URBA */
@@ -1964,8 +1997,9 @@ function brouillon(dest, relance){
     const m = courriel(dest, items, relance), c = contact(dest);
     if(!m.a) html = '<p class="etat erreur">Renseignez d’abord l’adresse électronique du destinataire (' + DESTS.find((d) => d.k === dest).nom.toLowerCase() + ") en haut de l’écran.</p>";
     html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) + " (deuxième relance ou suivante)" : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
-      + '<textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
-      + '<div class="ligne">' + (m.a ? '<button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button>' : "") + '<button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div>'
+      + (m.a ? '<div class="ligne"><button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button></div>' : "")
+      + '<details><summary>Voir le texte du courriel</summary><textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
+      + '<div class="ligne"><button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div></details>'
       + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (signataire().reconnu ? " Signé par " + signataire().nom + (signataire().courriel ? "" : " : complétez son adresse électronique dans la signature avant l’envoi") + "." : " Ni collaborateur ni notaire identifié : complétez la signature avant l’envoi.") + "</p>";
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
@@ -1981,14 +2015,14 @@ function brouillon(dest, relance){
     catch(e){ cs.textContent = "Copie refusée"; } });
   const cp = cadre.querySelector("[data-copier]"); if(cp) cp.addEventListener("click", async () => {
     const m = courriel(dest, items, relance); try{ await navigator.clipboard.writeText("Objet : " + m.objet + "\n\n" + m.corps); cp.textContent = "Copié"; }catch(e){ cp.textContent = "Copie refusée"; } });
-  cadre.querySelector("[data-non]").addEventListener("click", () => { cadre.hidden = true; });
+  cadre.querySelector("[data-non]").addEventListener("click", () => { BR.delete(dest); cadre.hidden = true; });
   cadre.querySelector("[data-oui]").addEventListener("click", () => {
     const maint = new Date().toISOString(), nom = dest === "auto" ? "gestion automatique" : (nomContact(contact(dest)) || DESTS.find((d) => d.k === dest).nom.toLowerCase());
     items.forEach((x) => { const e = D.pieces[x.cle] = Object.assign(D.pieces[x.cle] || {}, {libelle: x.libelle});
       if(relance){ e.relances = (e.relances || 0) + 1; e.derniere_relance = maint; }
       else { e.statut = "demandee"; e.dest = dest; e.dest_nom = nom; e.demandee_le = maint; e.relances = 0; delete e.derniere_relance; } });
     if(!relance) D.paniers[dest] = [];
-    sauverDossier(); majDemandes(); });
+    BR.delete(dest); sauverDossier(); majDemandes(); });
 }
 
 /* ---------- envoi 47 (04/12/2026, arbitrages de JFD du 03/12, vocal 18 h 20) : ÉCRAN D'ACCUEIL ----------
