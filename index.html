@@ -256,6 +256,19 @@
   .encours #encours-texte{grid-column:2}
   .encours .cases{grid-column:2}
   .encours .cases i{width:18px;height:18px}
+  /* envoi 97 : accord Google manquant = étape préalable bien visible ; donné = bandeau réduit */
+  .accord.manque{background:color-mix(in srgb,var(--carmin) 10%,var(--papier));border-color:var(--carmin);border-left-width:6px;padding:14px 18px;font-size:15px}
+  .accord.manque .inter{animation:appel 1.5s ease-in-out infinite}
+  @keyframes appel{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--carmin) 28%,transparent)}}
+  .accord.manque #b-accord-go{margin-left:auto}
+  .accord.fait{padding:6px 14px;font-size:13px;color:var(--gris)}
+  .reglages #accord-google.fait{flex:0 1 auto}
+  .reglages #accord-google.fait #accord-texte{flex:0 1 auto}
+  .accord[hidden]{display:none}
+  @media (prefers-reduced-motion:reduce){.accord.manque .inter{animation:none}}
+  /* envoi 97 : filtres de l'historique */
+  .hist-filtres{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
+  .hist-filtres input,.hist-filtres select{font:inherit;font-size:13.5px;padding:7px 9px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte);width:100%}
   /* envoi 96 (07/12/2026, JFD) : la bouteille verse dans le verre ; à la fin, sans erreur, elle se retire et deux verres trinquent */
   .encours .verre{width:124px;height:82px}
   @media (max-width:560px){.encours .verre{width:92px;height:61px}}
@@ -472,8 +485,8 @@
 </header>
 <main>
   <div class="reglages">
-  <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span></div>
-  <div class="accord perimetre" id="perimetre" title="Périmètre de l’analyse : les seules parcelles en nature de vigne, ou toutes les parcelles de la société"><span class="cote actif" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="false" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" checked hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
+  <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span><button type="button" class="b" id="b-accord-go" hidden>Activer l’accord Google</button></div>
+  <div class="accord perimetre" id="perimetre" hidden title="Périmètre de l’analyse : les seules parcelles en nature de vigne, ou toutes les parcelles de la société"><span class="cote actif" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="false" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" checked hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
   </div>
   <div class="tete">
     <nav class="etapes" aria-label="Étapes">
@@ -502,6 +515,7 @@
       <div class="hist-t">Historique des dossiers</div>
       <p class="aide" id="listes-aide" hidden></p>
       <div class="ligne" style="justify-content:flex-end;margin:0 0 6px"><button type="button" class="b second" id="b-reunion" title="Note du point d’équipe : une liste par dossier, pièces en attente depuis moins ou plus de quinze jours, alertes de délai">Note de réunion</button></div>
+      <div class="hist-filtres"><input type="search" id="hist-q" placeholder="Filtrer : société, SIREN, n° Kivia" aria-label="Filtrer les dossiers"><select id="hist-notaire" aria-label="Filtrer par notaire"><option value="">Tous les notaires</option></select></div>
       <div id="historique"></div>
     </aside>
     <div class="centre">
@@ -986,7 +1000,7 @@ function sonderVues(){
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
   ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
-  $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
+  $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
   $("chiffres-parcelles").innerHTML = ""; $("aide-parcelles").textContent = ""; etat("etat-parcelles", "Lecture des parcelles (REDPAR)…");
@@ -2287,8 +2301,13 @@ function afficherHistorique(){
   const z = $("historique"); if(!z) return;
   if(!HIST.charge){ z.innerHTML = '<p class="aide">Lecture des dossiers…</p>'; return; }
   if(HIST.erreur){ z.innerHTML = '<p class="etat erreur">Historique indisponible : ' + echap(HIST.erreur) + "</p>"; return; }
-  const m = "", mien = HIST.liste, autres = [];
-  z.innerHTML = (HIST.liste.length ? "" : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
+  /* envoi 97 (JFD) : filtre par notaire et par dossier (société, SIREN, numéro Kivia) */
+  const nomN = (d) => { const n = (d.contacts || {}).notaire || {}; return [n.prenom, n.nom].filter(Boolean).join(" "); };
+  const sel = $("hist-notaire"), choix = sel.value, noms = [...new Set(HIST.liste.map(nomN).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
+  sel.innerHTML = '<option value="">Tous les notaires (' + HIST.liste.length + ")</option>" + noms.map((n) => '<option value="' + echap(n) + '"' + (n === choix ? " selected" : "") + ">" + echap(n) + " (" + HIST.liste.filter((d) => nomN(d) === n).length + ")</option>").join("");
+  const fq = sansAcc($("hist-q").value.trim()), fn = noms.includes(choix) ? choix : "";
+  const m = "", autres = [], mien = HIST.liste.filter((d) => (!fn || nomN(d) === fn) && (!fq || sansAcc(d.denomination || "").includes(fq) || String(d.siren).includes(fq.replace(/\s/g, "")) || sansAcc(String((d.ouverture || {}).kivia || "")).includes(fq)));
+  z.innerHTML = (HIST.liste.length ? (mien.length ? "" : '<p class="aide">Aucun dossier ne répond à ce filtre.</p>') : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
     + (mien.length ? '<div class="hist-t">' + (m ? "Vos dossiers" : "Dossiers") + "</div><ul class=\"hist-l\">" + mien.map(ligneDossier).join("") + "</ul>" : (m && HIST.liste.length ? '<p class="aide">Aucun dossier à votre nom.</p>' : ""))
     + (autres.length ? '<details class="hist-equipe"><summary>Dossiers de l’équipe (' + autres.length + ")</summary><ul class=\"hist-l\">" + autres.map(ligneDossier).join("") + "</ul></details>" : "");
   z.querySelectorAll("[data-siren]").forEach((b) => b.addEventListener("click", () => rouvrir(b.dataset.siren)));
@@ -3216,9 +3235,12 @@ function montrerAccord(etatAccord, texte){
   b.setAttribute("aria-checked", oui ? "true" : "false"); b.classList.toggle("attente", attente);
   b.title = oui ? "Accord Google activé : il le reste tant que cette page est ouverte." : "Cliquez pour activer l’accord Google (petite fenêtre, compte de l’étude).";
   $("accord-etat").textContent = oui ? "Activé" : attente ? "…" : "Désactivé";
-  $("accord-texte").textContent = texte || (oui ? "Accord Google activé : la filiation cadastrale est lue sans autre demande tant que cette page reste ouverte."
-    : attente ? "Accord Google (lecture de la filiation cadastrale) : vérification en cours…"
-    : "Accord Google désactivé : cliquez sur l’interrupteur pour l’activer avec votre compte de l’étude (lecture de la filiation cadastrale).");
+  /* envoi 97 (07/12/2026, JFD : « qu'on comprenne facilement qu'il faut commencer par valider l'accord Google ») : tant que l'accord
+     manque, le bandeau est une étape préalable bien visible (« À faire en premier », gros bouton) ; une fois donné, il se réduit. */
+  $("b-accord-go").hidden = etatAccord !== "manque";
+  const t = $("accord-texte");
+  if(etatAccord === "manque" && !texte) t.innerHTML = "<b>À faire en premier : activez l’accord Google.</b> Une petite fenêtre s’ouvre, choisissez votre compte de l’étude. Sans cet accord, la filiation cadastrale ne sera pas lue.";
+  else t.textContent = texte || (oui ? "Accord Google" : "Accord Google (lecture de la filiation cadastrale) : vérification en cours…");
 }
 async function verifierAccordGoogle(){
   try{ await appelRelaisHisto({op: "chercher", q: "name = 'HISTO_situation.json'", fields: "files(id)", pageSize: 1}); montrerAccord("ok-discret"); return true; }
@@ -3243,6 +3265,7 @@ function demanderAccordGoogle(){
 }
 $("b-filiation-connexion").addEventListener("click", () => { if(ACCORD.etat === "en-cours") ACCORD.etat = "manque"; demanderAccordGoogle(); });
 $("b-accord-google").addEventListener("click", demanderAccordGoogle);
+$("b-accord-go").addEventListener("click", demanderAccordGoogle);
 verifierAccordGoogle();
 
 
@@ -4431,6 +4454,7 @@ function e94NoteReunion(d){
     + "<h3>Dossiers</h3><ul>" + actifs.concat(calmes).map((b) => "<li>" + E(b.nom) + " (" + b.points + ")</li>").join("") + "</ul></div>" + actifs.map((b) => b.html).join("")
     + (calmes.length ? "<h2>Dossiers sans point en attente</h2><p>" + calmes.map((b) => E(b.nom)).join(" ; ") + "</p>" : "") + "</body></html>";
 }
+$("hist-q").addEventListener("input", afficherHistorique); $("hist-notaire").addEventListener("change", afficherHistorique);
 $("b-reunion").addEventListener("click", async (e) => { const b = e.currentTarget, avant = b.textContent, f = window.open("", "_blank"); b.disabled = true; b.textContent = "Préparation…";
   try{ const r = await accesAppel("/api/entreprises?reunion=1"), d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     const html = e94NoteReunion(d); if(f){ f.document.open(); f.document.write(html); f.document.close(); } else e94Telecharger(new Blob([html], {type: "text/html;charset=utf-8"}), "VITIS_note_de_reunion_" + e94Paris() + ".html");
