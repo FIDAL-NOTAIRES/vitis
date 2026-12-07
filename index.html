@@ -136,6 +136,22 @@
   .piece-choix button.actuel{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
   .piece-choix button:disabled{opacity:.4;cursor:default;background:transparent;color:var(--gris);border-color:var(--trait)}
   .piece-choix button.retirer{border-style:dashed;font-weight:400}
+  /* envoi 86 : voile d'accès CARNET (repris de FUSION) — VITIS sait qui est connecté, c'est cette personne qui signe les courriels */
+  #acces-voile{position:fixed;inset:0;z-index:100000;background:var(--fond,#F4F5F7);display:flex;align-items:center;justify-content:center;padding:20px}
+  #acces-voile[hidden]{display:none}
+  .acces-carte{width:100%;max-width:400px;background:var(--papier,#fff);border:1px solid var(--trait,#DADFE4);border-top:4px solid var(--bordeaux);border-radius:8px;padding:22px 24px;color:var(--texte,#0F2238)}
+  .acces-carte h2{margin:0 0 4px;font-family:Georgia,serif;font-size:22px;letter-spacing:.5px}
+  .acces-carte .acces-msg{margin:0 0 12px;font-size:13.5px;line-height:1.45}
+  .acces-carte .acces-err{margin:0 0 10px;font-size:13px;color:var(--carmin);font-weight:600}
+  .acces-carte label{display:block;margin:10px 0 3px;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--gris)}
+  .acces-carte input{width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--trait,#C5CCD6);border-radius:4px;font:inherit;font-size:14px;background:var(--papier,#fff);color:var(--texte,#0F2238)}
+  .acces-carte .acces-actions{margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .acces-carte button{padding:8px 16px;border:0;border-radius:4px;background:var(--bordeaux);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  .acces-carte button[disabled]{opacity:.5;cursor:wait}
+  .acces-carte a{color:var(--texte,#0F2238);font-size:13px}
+  #acces-bandeau{position:fixed;left:12px;bottom:12px;z-index:9000;padding:6px 10px;border-left:4px solid #B8650F;background:#FFF4E8;font-size:12.5px;color:#0F2238;border-radius:3px}
+  .dem-barre .qui{flex:1 1 100%;font-size:12.5px;color:var(--gris)}
+  .dem-barre .qui b{color:var(--texte)}
   .dem-barre{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px -18px -16px;padding:12px 18px;background:var(--papier);border-top:2px solid var(--bordeaux);border-radius:0 0 12px 12px;box-shadow:0 -6px 16px rgba(0,0,0,.18)}
   .dem-barre .detail{font-size:13px;color:var(--gris);flex:1 1 260px;min-width:0}
   .dem-barre .detail b{color:var(--texte)}
@@ -363,6 +379,8 @@
      Google de l'étude est plein, VITIS ne s'y déclare pas. Le client GSI et acces.js de l'envoi 73 ne sont plus chargés. -->
 </head>
 <body>
+<!-- envoi 86 : voile d'accès. VITIS ne s'affiche qu'une fois la personne reconnue par CARNET et son droit sur VITIS vérifié. -->
+<div id="acces-voile"><div class="acces-carte" id="acces-carte"><h2>VITIS</h2><p class="acces-msg">Vérification de votre accès…</p></div></div>
 <header>
   <div class="marque" aria-label="FIDAL Notaires"><span class="fidal">FIDAL</span><span class="oblique">/</span><span class="notaires">NOTAIRES</span></div>
   <div class="titre"><h1>VITIS</h1><p>Audit du patrimoine viticole</p></div>
@@ -1895,7 +1913,11 @@ function majPaniers(){
   const prets = garnis.filter((g) => g.a), nAuto = (D.paniers.auto || []).filter((k) => parCle.has(k)).length;
   $("dem-barre").innerHTML = '<button type="button" class="b" id="b-courriels"' + (prets.length ? "" : " disabled") + ">" + (prets.length > 1 ? "Générer les " + prets.length + " courriels" : prets.length ? "Générer le courriel" : "Générer les courriels") + "</button>"
     + '<span class="detail">' + (garnis.length ? garnis.map((g) => "<b>" + g.nom + "</b> : " + g.n + " pièce" + (g.n > 1 ? "s" : "") + (g.a ? "" : ' <span class="grave">— adresse électronique à renseigner en haut de l’onglet</span>')).join(" · ")
-      : "Aucune pièce dans un panier : cliquez sur une pièce, puis sur son panier.") + (nAuto ? " · <b>Gestion automatique</b> : " + nAuto + " pièce" + (nAuto > 1 ? "s" : "") + " (bouton « Préparer les demandes » dans son panier, sans courriel)" : "") + "</span>";
+      : "Aucune pièce dans un panier : cliquez sur une pièce, puis sur son panier.") + (nAuto ? " · <b>Gestion automatique</b> : " + nAuto + " pièce" + (nAuto > 1 ? "s" : "") + " (bouton « Préparer les demandes » dans son panier, sans courriel)" : "") + "</span>"
+    + (personneConnectee() ? '<span class="qui">Vous écrivez en tant que <b>' + echap(nomContact(personneConnectee())) + "</b> : les courriels portent votre signature"
+      + (() => { const g = signataire(); return g.role === "notaire" ? ", le collaborateur du dossier est en copie" : g.role === "collaborateur" ? ", le notaire du dossier est en copie" : ", le notaire et le collaborateur du dossier sont en copie"; })()
+      + '. <button type="button" class="lien" id="acces-changer">Changer de compte</button></span>' : "");
+  const ch = $("acces-changer"); if(ch) ch.addEventListener("click", () => { accesGarder(null); location.reload(); });
   const bg = $("b-courriels"); if(bg) bg.addEventListener("click", () => {
     if(!prets.length || !exigerMoi()) return;
     prets.forEach((g, i) => { BR.set(g.k, false);
@@ -1907,15 +1929,15 @@ function majPaniers(){
 }
 function courriel(dest, items, relance){
   const soc = ETAT.societe || {}, c = contact(dest), notaire = contact("notaire"), collab = contact("collaborateur");
-  const deuxieme = relance && items.some((x) => (x.relances || 0) >= 1);
-  const cc = deuxieme ? [...new Set([collab.courriel, notaire.courriel])].filter((a) => a && a !== c.courriel) : [];
+  const sig = signataire(), deuxieme = relance && items.some((x) => (x.relances || 0) >= 1);
+  /* envoi 86 : copie à l'autre personne du dossier dès le premier courriel ; à la deuxième relance, notaire et collaborateur tous les deux */
+  const cc = [...new Set(copies(sig, c.courriel).concat(deuxieme ? [collab.courriel, notaire.courriel].filter((a) => a && a !== c.courriel && a !== sig.courriel) : []))];
   const objet = (relance ? "Relance — " : "") + "Société " + (soc.denomination || "") + " — pièces à nous transmettre";
   const corps = "Bonjour" + (c.prenom ? " " + c.prenom : "") + ",\n\n"
     + (relance ? "Sauf erreur de notre part, nous n’avons pas encore reçu les pièces suivantes, demandées dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + " :\n\n"
       : "Dans le cadre de l’audit du patrimoine viticole de la société " + (soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "") + ", nous vous remercions de bien vouloir nous transmettre les pièces suivantes :\n\n")
     + items.map((x, i) => (i + 1) + ". " + x.libelle + (relance ? " (demandée le " + dateCourte(x.demandee_le) + ")" : "")).join("\n")
     + "\n\nNous restons à votre disposition pour toute précision.";
-  const sig = signataire();
   return {a: c.courriel || "", cc, objet, message: corps, sig,
     corps: corps + "\n\nBien cordialement,\n\n" + [sig.nom, sig.fonction, "FIDAL Notaires", "3 place de la Madeleine – 75008 Paris", sig.telephone, sig.courriel].filter(Boolean).join("\n")};
 }
@@ -2010,11 +2032,11 @@ function brouillon(dest, relance, rejoue){
   } else {
     const m = courriel(dest, items, relance), c = contact(dest);
     if(!m.a) html = '<p class="etat erreur">Renseignez d’abord l’adresse électronique du destinataire (' + DESTS.find((d) => d.k === dest).nom.toLowerCase() + ") en haut de l’écran.</p>";
-    html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) + " (deuxième relance ou suivante)" : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
+    html = (html || "") + '<div class="petit"><b>À :</b> ' + echap(m.a || "—") + (m.cc.length ? "<br><b>Copie :</b> " + echap(m.cc.join(", ")) : "") + "<br><b>Objet :</b> " + echap(m.objet) + "</div>"
       + (m.a ? '<div class="ligne"><button type="button" class="b petit-b" data-eml>Ouvrir dans Outlook (avec la signature)</button></div>' : "")
       + '<details><summary>Voir le texte du courriel</summary><textarea class="corps" rows="10" readonly>' + echap(m.corps) + "</textarea>"
       + '<div class="ligne"><button type="button" class="b second petit-b" data-copier-sig>Copier mis en forme</button><button type="button" class="b second petit-b" data-copier>Copier le texte</button></div></details>'
-      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (signataire().reconnu ? " Signé par " + signataire().nom + (signataire().courriel ? "" : " : complétez son adresse électronique dans la signature avant l’envoi") + "." : " Ni collaborateur ni notaire identifié : complétez la signature avant l’envoi.") + "</p>";
+      + '<p class="aide">Le brouillon est remis en fichier : ouvrez-le, Outlook l’affiche prêt à partir, signature de l’étude comprise ; relisez puis envoyez.' + (m.sig.reconnu ? " Signé par " + echap(m.sig.nom) + (m.sig.connecte ? ", connecté" + (m.sig.role === "autre" ? " (ni le notaire ni le collaborateur du dossier : tous deux sont en copie)" : "") : "") + (m.sig.courriel ? "" : " : complétez son adresse électronique dans la signature avant l’envoi") + "." : " Ni collaborateur ni notaire identifié : complétez la signature avant l’envoi.") + "</p>";
   }
   html += '<div class="confirmer"><span>' + (dest === "auto" ? "Demandes bien lancées ?" : relance ? "Relance bien envoyée ?" : "Courriel bien envoyé ?") + '</span><button type="button" class="b petit-b" data-oui>Oui</button><button type="button" class="b second petit-b" data-non>Non</button></div>';
   cadre.innerHTML = html; cadre.hidden = false;
@@ -2067,13 +2089,34 @@ function collabRenseigne(c){ return !!(c && (c.sans || c.nom)); }
 function exigerMoi(){
   const c = (ETAT.dossier || {}).contacts || {};
   if((c.notaire || {}).nom && collabRenseigne(c.collaborateur)) return true;
-  alert("Choisissez d’abord le notaire et le collaborateur du dossier (onglet « Demande de pièces », en haut ; « Sans collaborateur » est possible) : ils signent les courriels et les notes.");
+  alert("Choisissez d’abord le notaire et le collaborateur du dossier (onglet « Demande de pièces », en haut ; « Sans collaborateur » est possible) : le courriel est signé par la personne connectée, avec l’autre en copie.");
   return false;
 }
+/* envoi 86 (07/12/2026, demande de JFD) : trop compliqué pour le suivi d'envoyer un courriel sous la signature de quelqu'un
+   d'autre. C'est la PERSONNE CONNECTÉE (connexion CARNET, voile d'accès) qui signe et envoie. Si c'est le notaire du dossier
+   qui écrit, le collaborateur est en copie ; si c'est le collaborateur, le notaire est en copie ; si c'est une autre personne
+   de l'étude, les deux sont en copie. Sans personne connue (page ouverte hors ligne), l'ancienne règle joue : le collaborateur
+   du dossier, à défaut le notaire. */
+function personneConnectee(){ const p = (window.ACCES_VITIS || {}).personne; return p && p.nom ? p : null; }
 function signataire(){
-  const c = (ETAT.dossier || {}).contacts || {}, col = c.collaborateur || {};
-  const k = !col.sans && col.nom ? "collaborateur" : "notaire", x = c[k] || {};
-  return {nom: nomContact(x), fonction: x.fonction || (k === "notaire" && x.nom ? "Notaire" : ""), telephone: x.telephone || "", courriel: x.courriel || "", reconnu: !!x.nom};
+  const c = (ETAT.dossier || {}).contacts || {}, col = c.collaborateur || {}, not = c.notaire || {}, p = personneConnectee();
+  const fiche = (k, x) => ({role: k, nom: nomContact(x), fonction: x.fonction || (k === "notaire" && x.nom ? "Notaire" : ""), telephone: x.telephone || "", courriel: x.courriel || "", reconnu: !!x.nom, connecte: !!p});
+  if(!p) return fiche(!col.sans && col.nom ? "collaborateur" : "notaire", !col.sans && col.nom ? col : not);
+  const m = sansAcc(nomContact(p));
+  if(not.nom && estMoi(not, m)) return fiche("notaire", not);
+  if(!col.sans && col.nom && estMoi(col, m)) return fiche("collaborateur", col);
+  /* ni le notaire ni le collaborateur du dossier : ses coordonnées sont cherchées dans les listes de CARNET */
+  const dansListe = (l) => (l || []).find((n) => estMoi(n, m));
+  const n = dansListe(NOTAIRES.liste), k = n || dansListe(NOTAIRES.collabs) || {};
+  return {role: "autre", nom: nomContact(p), fonction: k.fonction || (n ? "Notaire" : ""), telephone: k.telephone || "", courriel: k.courriel || "", reconnu: true, connecte: true};
+}
+/* copies du courriel : l'autre personne du dossier (les deux si une tierce personne écrit), jamais le destinataire ni l'expéditeur */
+function copies(sig, destinataire){
+  const c = (ETAT.dossier || {}).contacts || {}, col = c.collaborateur || {}, not = c.notaire || {};
+  const aCol = !col.sans && col.courriel ? col.courriel : "", aNot = not.courriel || "";
+  const l = sig.role === "notaire" ? [aCol] : sig.role === "collaborateur" ? [aNot] : [aCol, aNot];
+  const meme = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+  return [...new Set(l.filter(Boolean))].filter((a) => !meme(a, destinataire) && !meme(a, sig.courriel));
 }
 async function chargerHistorique(){
   try{
@@ -3679,6 +3722,93 @@ $("b-export").addEventListener("click", () => {
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
 window.VITIS_ESSAI = { suiteAnalyse, afficherCVI, ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
+/* ==================== ACCÈS PAR PERSONNE — envoi 86 (07/12/2026) ====================
+   Voile repris de FUSION (étape 3 de PLATEFORME) : identifiant (initiales) et mot de passe tenus dans CARNET ; outil non
+   ouvert = « En attente d'ouverture d'accès » ; CARNET muet = derniers droits connus du poste, valables sept jours.
+   En plus de FUSION : l'écran sait demander le code du téléphone (double authentification) et retient le poste reconnu.
+   Le voile protège l'ÉCRAN et dit à VITIS qui écrit ; les fonctions du serveur de VITIS ne vérifient pas encore la personne. */
+const ACCES = { CARNET: "https://carnet-ivory.vercel.app/api/carnet", OUTIL: "vitis", PLATEFORME: "https://phare-ashy.vercel.app/", CLE: "vitis.acces", POSTE: "vitis.poste", REPLI_MS: 7 * 864e5 };
+window.ACCES_VITIS = { verifie: false, niveau: 0, personne: null };
+function accesEchap(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function accesLire(){ try{ return JSON.parse(localStorage.getItem(ACCES.CLE) || "null"); }catch(e){ return null; } }
+function accesGarder(o){ try{ if(o) localStorage.setItem(ACCES.CLE, JSON.stringify(o)); else localStorage.removeItem(ACCES.CLE); }catch(e){} }
+function accesPoste(v){ try{ if(v === undefined) return localStorage.getItem(ACCES.POSTE) || ""; if(v) localStorage.setItem(ACCES.POSTE, v); }catch(e){} return ""; }
+async function accesCarnet(action, corps){
+  let r;
+  try{ r = await fetch(ACCES.CARNET, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(Object.assign({action}, corps || {}))}); }
+  catch(e){ const x = new Error("CARNET ne répond pas."); x.muet = true; throw x; }
+  const d = await r.json().catch(() => ({}));
+  if(!r.ok){ const x = new Error(d.erreur || ("Erreur " + r.status)); x.code = r.status; if(r.status >= 500) x.muet = true; throw x; }
+  return d;
+}
+function accesCarte(html){ const v = document.getElementById("acces-voile"); v.hidden = false; document.getElementById("acces-carte").innerHTML = "<h2>VITIS</h2>" + html; }
+function accesOuvrir(niveau, personne, repli){
+  window.ACCES_VITIS = { verifie: true, niveau, personne: personne || null };
+  document.getElementById("acces-voile").hidden = true;
+  const b = document.getElementById("acces-bandeau"); if(b) b.remove();
+  if(repli){ const z = document.createElement("div"); z.id = "acces-bandeau"; z.textContent = "CARNET ne répond pas : accès ouvert sur vos derniers droits connus (valables sept jours)."; document.body.appendChild(z); }
+  try{ if(ETAT.dossier && typeof majDemandes === "function") majDemandes(); }catch(e){}
+}
+function accesEcranConnexion(message, garde){
+  const code = !!(garde && garde.code);
+  accesCarte('<p class="acces-msg">' + (code ? "Saisissez le code à six chiffres affiché par votre téléphone (ou un code de secours)." : "Connectez-vous avec vos initiales et votre mot de passe, les mêmes que sur PLATEFORME.") + "</p>"
+    + (message ? '<p class="acces-err">' + accesEchap(message) + "</p>" : "")
+    + '<form id="acces-form"><label for="acces-id">Identifiant (initiales)</label><input id="acces-id" autocomplete="username" autocapitalize="none" spellcheck="false">'
+    + '<label for="acces-mdp">Mot de passe</label><input id="acces-mdp" type="password" autocomplete="current-password">'
+    + (code ? '<label for="acces-code">Code du téléphone</label><input id="acces-code" inputmode="numeric" autocomplete="one-time-code">' : "")
+    + '<div class="acces-actions"><button type="submit">Se connecter</button><a href="' + ACCES.PLATEFORME + '">Ouvrir PLATEFORME</a></div></form>');
+  const f = document.getElementById("acces-form"), ci = document.getElementById("acces-id"), cm = document.getElementById("acces-mdp"), cc = document.getElementById("acces-code");
+  if(garde){ ci.value = garde.id || ""; cm.value = garde.mdp || ""; }
+  f.addEventListener("submit", async (ev) => {
+    ev.preventDefault(); const bt = f.querySelector("button"); bt.disabled = true;
+    const id = ci.value.trim(), mdp = cm.value, corps = {identifiant: id, mdp, deux_facteurs: true, poste: accesPoste()};
+    if(cc && cc.value.trim()) corps.code = cc.value.trim();
+    try{
+      const d = await accesCarnet("p_connexion", corps);
+      if(d.code_demande){ accesEcranConnexion("", {code: true, id, mdp}); return; }
+      if(d.poste) accesPoste(d.poste);
+      accesDecider(d, d.jeton);
+    }catch(e){ accesEcranConnexion(e.muet ? "CARNET ne répond pas pour l'instant : réessayez dans un moment." : e.message, {code, id, mdp: code ? mdp : ""}); }
+  });
+  const c = code ? cc : ci; if(c) c.focus();
+}
+function accesDecider(d, jeton){
+  const nom = d.personne ? [d.personne.prenom, d.personne.nom].filter(Boolean).join(" ") : "";
+  if(d.provisoire){
+    accesGarder(null);
+    accesCarte('<p class="acces-msg">' + (nom ? accesEchap(nom) + ", votre " : "Votre ") + "mot de passe est encore provisoire. Choisissez d'abord votre mot de passe personnel dans PLATEFORME, puis revenez dans VITIS.</p>"
+      + '<div class="acces-actions"><a href="' + ACCES.PLATEFORME + '">Ouvrir PLATEFORME</a></div>'); return;
+  }
+  const niveau = Number((d.acces || {})[ACCES.OUTIL]) || 0;
+  accesGarder({jeton, niveau, le: Date.now(), personne: d.personne || null, contact: d.contact || ""});
+  if(niveau >= 1){ accesOuvrir(niveau, d.personne, false); return; }
+  const sujet = "PLATEFORME — demande d'accès à VITIS", corps = "Bonjour,\n\nJe souhaite accéder à l'outil VITIS.\n\n" + nom;
+  accesCarte('<p class="acces-msg">' + (nom ? accesEchap(nom) + " : " : "") + "<b>en attente d'ouverture d'accès.</b><br>Votre compte n'a pas encore accès à VITIS.</p>"
+    + '<div class="acces-actions">' + (d.contact ? '<a href="mailto:' + encodeURIComponent(d.contact) + "?subject=" + encodeURIComponent(sujet) + "&body=" + encodeURIComponent(corps) + '">Demander l\'accès par courriel</a>' : "")
+    + '<a href="' + ACCES.PLATEFORME + '">Ouvrir PLATEFORME</a><a href="#" id="acces-autre">Changer de compte</a></div>');
+  const a = document.getElementById("acces-autre"); if(a) a.addEventListener("click", (ev) => { ev.preventDefault(); accesGarder(null); accesEcranConnexion(); });
+}
+async function accesVerifier(){
+  /* en local (fichier ouvert hors ligne) le voile ne joue pas : aucune fonction du serveur n'y est joignable */
+  if(location.protocol === "file:" && !window.ACCES_ESSAI){ document.getElementById("acces-voile").hidden = true; return; }
+  let jeton = null; const m = /[#&]acces=([^&]+)/.exec(location.hash || "");
+  if(m){ try{ jeton = decodeURIComponent(m[1]); }catch(e){ jeton = null; }
+    try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){} }
+  const garde = accesLire();
+  if(!jeton && garde && garde.jeton) jeton = garde.jeton;
+  if(!jeton){ accesEcranConnexion(); return; }
+  try{ accesDecider(await accesCarnet("p_moi", {jeton}), jeton); }
+  catch(e){
+    if(e.muet){
+      if(garde && garde.jeton === jeton && garde.niveau >= 1 && Date.now() - (garde.le || 0) < ACCES.REPLI_MS){ accesOuvrir(garde.niveau, garde.personne, true); return; }
+      accesCarte('<p class="acces-err">CARNET ne répond pas pour l\'instant.</p><p class="acces-msg">Votre accès ne peut pas être vérifié. Réessayez dans un moment.</p><div class="acces-actions"><button type="button" id="acces-re">Réessayer</button></div>');
+      document.getElementById("acces-re").addEventListener("click", () => { accesCarte('<p class="acces-msg">Vérification de votre accès…</p>'); accesVerifier(); });
+      return;
+    }
+    accesGarder(null); accesEcranConnexion(e.code === 401 ? "Connexion expirée, reconnectez-vous." : e.message);
+  }
+}
+accesVerifier();
 </script>
 <div class="voir-version" id="voir-version" hidden>
   <div class="vv-boite">
