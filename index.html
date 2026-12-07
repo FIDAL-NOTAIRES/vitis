@@ -2002,18 +2002,23 @@ async function analyser(){
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
+  /* envoi 125 (07/12/2026, JFD : « sur la rapidité de l'analyse, on peut rien faire ? ») : les lots de 30 parcelles partent par
+     trois à la fois (ils partaient un par un) ; l'ordre d'arrivée n'importe pas, chaque résultat est rangé sous sa référence. */
   let fait = 0, erreurs = 0;
-  for(let i = 0; i < liste.length; i += 30){
-    const lot = liste.slice(i, i + 30).map((p) => p.ref);
-    etat("etat-analyse", "Appellations et surfaces : " + fait + " / " + liste.length + " parcelles…");
+  const lots = []; for(let i = 0; i < liste.length; i += 30) lots.push(liste.slice(i, i + 30).map((p) => p.ref));
+  etat("etat-analyse", "Appellations et surfaces : 0 / " + liste.length + " parcelles…");
+  const unLot = async (lot) => {
     try{
       const r = await fetch("/api/vignes", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot})});
       const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
       d.resultats.forEach((x) => { ETAT.resultats.set(x.ref, x); if(x.erreur) erreurs++; });
     }catch(x){ lot.forEach((ref) => ETAT.resultats.set(ref, {ref, erreur: x.message || String(x)})); erreurs += lot.length; }
-    fait = Math.min(liste.length, i + lot.length);
+    fait = Math.min(liste.length, fait + lot.length);
     $("barre").firstElementChild.style.width = Math.round(fait / liste.length * 100) + "%";
-  }
+    etat("etat-analyse", "Appellations et surfaces : " + fait + " / " + liste.length + " parcelles…");
+  };
+  let prochain = 0; const ouvrier = async () => { while(prochain < lots.length){ const lot = lots[prochain++]; await unLot(lot); } };
+  await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); normaliserRpg(); afficher(); allerA(3);
@@ -2041,6 +2046,11 @@ const ETAPES_SUITE = [
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
   ["filiation cadastrale (HISTO)", () => filiation(), ["filiation"]],   /* envoi 73 */
 ];
+/* envoi 125 : les étapes de la suite partent EN MÊME TEMPS (six au plus), sauf celles qui ont besoin d'une autre :
+   la valorisation des terres attend les vignes valorisées et les supposées louées ; le RNE et les marques attendent le groupe.
+   Les autres ne lisent que les parcelles et leurs contours (vérifié au code le 07/12/2026). */
+const DEPEND_ETAPE = {"valorisation des terres": ["supposées louées", "valorisation des vignes"], "actes et comptes au RNE": ["groupe et société mère"], "marques, dessins et modèles": ["groupe et société mère"]};
+const ETAPES_EN_MEME_TEMPS = 6;
 /* envoi 38 (03/12/2026, JFD) : bandeau agrandi avec pourcentage et jauge d'ensemble, et une jauge sous chaque onglet.
    Phase 0 = appellations et surfaces, puis les étapes ci-dessus ; dans une étape, l'avancée « fait / total » de sa ligne d'état. */
 /* envoi 41 (03/12/2026) : poids de chaque étape dans le pourcentage et le temps restant = durée relevée sur Lascombes (277 parcelles,
@@ -2064,7 +2074,7 @@ function niveauxVin(glob){
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
 function progDebut(){
   PROG.phases = [{nom: "appellations et surfaces", onglets: ["synthese", "parcelles", "ecarts", "plan"]}].concat(ETAPES_SUITE.map(([nom]) => ({nom, onglets: ONGLETS_ETAPE[nom] || []})));
-  PROG.actif = true; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
+  PROG.actif = true; PROG.faits = null; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
   if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) afficherReste(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
   PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
   const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini", "replie", "sante", "second", "passe"); clearTimeout(PROG.repli); bandeau.title = ""; PROG.finLe = 0; controleRaz();
@@ -2082,7 +2092,7 @@ function progEtape(i){
 }
 function majJauges(){
   const P = PROG.phases, n = P.length; if(!n) return;
-  const frac = (k) => !PROG.actif || k < PROG.i ? 1 : k === PROG.i ? PROG.sub : 0;
+  const frac = (k) => !PROG.actif ? 1 : PROG.faits ? (PROG.faits.has(k) ? 1 : 0) : k < PROG.i ? 1 : k === PROG.i ? PROG.sub : 0;   /* envoi 125 : étapes en parallèle, comptées une à une */
   const poids = (k) => POIDS_ETAPE[P[k].nom] || 2, total = P.reduce((s, _, k) => s + poids(k), 0);
   const glob = P.reduce((s, _, k) => s + poids(k) * frac(k), 0) / total, pc = Math.min(100, Math.round(glob * 100));
   $("encours-pct").textContent = pc + " %"; PROG.glob = glob; afficherReste(); $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
@@ -2113,13 +2123,29 @@ async function suiteAnalyse(){
   risquesAuto();   /* envoi 106 : la liste des parcelles est arrêtée, RISQUES part en parallèle */
   const cases = [...$("encours-cases").children];
   if(cases[0]) cases[0].className = "faite";
-  for(let i = 0; i < ETAPES_SUITE.length; i++){
-    const [nom, f, cles] = ETAPES_SUITE[i];
-    progEtape(i + 1);
-    try{ await f(); cases[i + 1].className = "faite"; }catch(e){ cases[i + 1].className = "erreur"; enErreur.push(nom + " (" + (e.message || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); }
-    attente(cles, false);
-    if(nom === "sociétés liées (BODACC)") attente(["groupe"], false);
-  }
+  /* envoi 125 : planificateur. Une étape part dès que celles dont elle dépend sont finies, six au plus en même temps. */
+  PROG.faits = new Set([0]); majJauges();
+  const nb = ETAPES_SUITE.length, etatEtape = new Array(nb).fill("attente"), finies = new Set(), enCours = new Set();
+  const montrer = () => { const noms = ETAPES_SUITE.filter((_, i) => etatEtape[i] === "cours").map(([n]) => n);
+    texte.textContent = "Analyse en cours — " + (finies.size + 1) + " étape" + (finies.size ? "s" : "") + " sur " + (nb + 1) + " terminée" + (finies.size ? "s" : "") + (noms.length ? " ; en cours : " + noms.join(", ") + "…" : "…");
+    document.title = "(" + (finies.size + 1) + "/" + (nb + 1) + ") " + PROG.titre; };
+  const pret = (i) => (DEPEND_ETAPE[ETAPES_SUITE[i][0]] || []).every((d) => finies.has(d));
+  const groupeFini = () => ["groupe et société mère", "actes et comptes au RNE", "marques, dessins et modèles", "sociétés liées (BODACC)"].every((n) => finies.has(n));
+  await new Promise((fin) => {
+    const lancer = () => {
+      if(finies.size === nb){ fin(); return; }
+      for(let i = 0; i < nb && enCours.size < ETAPES_EN_MEME_TEMPS; i++){
+        if(etatEtape[i] !== "attente" || !pret(i)) continue;
+        const [nom, f, cles] = ETAPES_SUITE[i]; etatEtape[i] = "cours"; enCours.add(i); if(cases[i + 1]) cases[i + 1].className = "courante";
+        Promise.resolve().then(f).then(() => { if(cases[i + 1]) cases[i + 1].className = "faite"; },
+          (e) => { if(cases[i + 1]) cases[i + 1].className = "erreur"; enErreur.push(nom + " (" + ((e && e.message) || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); })
+          .then(() => { etatEtape[i] = "finie"; enCours.delete(i); finies.add(nom); PROG.faits.add(i + 1);
+            attente(cles, false); if(groupeFini()) attente(["groupe"], false); majJauges(); montrer(); lancer(); });
+      }
+      montrer();
+    };
+    lancer();
+  });
   ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments", "filiation"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
   /* envoi 124 : une pièce lue pendant l'analyse (relevé du casier, attestation de l'INAO…) est reprise avant l'enregistrement */
   if(ETAT.piecesPendant){ ETAT.piecesPendant = false; texte.textContent = "Prise en compte des pièces déposées pendant l’analyse…";
