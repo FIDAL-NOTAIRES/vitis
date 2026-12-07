@@ -2182,7 +2182,7 @@ async function analyser(){
     etat("etat-analyse", "Appellations et surfaces : " + fait + " / " + liste.length + " parcelles…");
   };
   let prochain = 0; const ouvrier = async () => { while(prochain < lots.length){ const lot = lots[prochain++]; await unLot(lot); } };
-  await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
+  await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier(), ouvrier()]);   /* envoi 137 : cinq à la fois (trois avant), première étape dont toutes les autres dépendent */
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); normaliserRpg(); afficher(); allerA(3);
@@ -2502,7 +2502,10 @@ async function protections(){
   const parCommune = new Map();
   avecGeom.forEach((r) => { const k = r.ref.slice(0, 5); (parCommune.get(k) || parCommune.set(k, []).get(k)).push({ref: r.ref, geometrie: r.geometrie}); });
   const lots = [];
-  parCommune.forEach((l) => { for(let i = 0; i < l.length; i += 150) lots.push(l.slice(i, i + 150)); });
+  /* envoi 137 (JFD : « ok pour 4 ») : lots de 40 parcelles voisines (triées par section) au lieu de 150, cinq à la fois : sur
+     Lascombes, les deux gros lots de Margaux-Cantenac passaient chacun dans un seul serveur ; ils se répartissent désormais sur
+     plusieurs, et la boîte de chaque lot, plus petite, ramène moins de zones à croiser */
+  parCommune.forEach((l) => { l.sort((a, b) => a.ref.localeCompare(b.ref)); for(let i = 0; i < l.length; i += 40) lots.push(l.slice(i, i + 40)); });
   let fait = 0;
   etat("etat-protections", "Protections : 0 / " + avecGeom.length + " parcelles…");
   /* envoi 126 : l'étape la plus longue (88 s sur Lascombes) ; ses lots (150 parcelles d'une même commune) partent par trois */
@@ -2516,7 +2519,7 @@ async function protections(){
     fait += lot.length; etat("etat-protections", "Protections : " + fait + " / " + avecGeom.length + " parcelles…");
   };
   let prochain = 0; const ouvrier = async () => { while(prochain < lots.length) await unLot(lots[prochain++]); };
-  await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
+  await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier(), ouvrier()]);
   etat("etat-protections", "");
   afficherProtections();
 }
@@ -3813,7 +3816,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=37");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=38");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3836,7 +3839,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=37");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=38");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5411,13 +5414,42 @@ function afficherINAO(){
   return "Attestation de l’INAO" + (I.attestation ? " n° " + I.attestation : "") + " lue" + (I.lecture === "optique" ? " par lecture optique" : "") + " : " + nf.format(I.parcelles.length) + " parcelles, " + R.lignes.length + " à regarder." + (R.sansDetenues ? " Lancez l’analyse de la société pour le rapprochement." : "");
 }
 
+/* envoi 137 (07/12/2026, JFD : « ok pour 2 ») : les plans colorisés A3 produits (ou repris et validés dans PAINT) passent en annexe du
+   rapport Word, une page à l'italienne par plan. Chaque PDF est lu par pdf.js et réduit en image (JPEG, 1 800 points de large) ;
+   le PDF lui-même reste dans l'archive du dossier pour l'impression en taille réelle. */
+async function chargerPdfJs(){
+  if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
+  return window.pdfjsLib;
+}
+async function annexesRapport(suivi){
+  const pl = (ETAT.plansProduits || []).filter((x) => x.blob), plans = [];
+  let aFaire = false; try{ aFaire = !pl.length && listePlansAProduire().length > 0; }catch(e){}
+  if(!pl.length) return {plans, plansAFaire: aFaire};
+  let lib; try{ lib = await chargerPdfJs(); }catch(e){ console.error("VITIS, plans du rapport :", e); return {plans, plansAFaire: false}; }
+  for(let i = 0; i < pl.length; i++){
+    const x = pl[i]; if(suivi) suivi("Rapport : plan " + (i + 1) + " sur " + pl.length + "…");
+    let doc = null;
+    try{
+      doc = await lib.getDocument({data: new Uint8Array(await x.blob.arrayBuffer())}).promise;
+      const page = await doc.getPage(1), v1 = page.getViewport({scale: 1}), v = page.getViewport({scale: 1800 / Math.max(v1.width, v1.height)});
+      const cv = document.createElement("canvas"); cv.width = Math.round(v.width); cv.height = Math.round(v.height);
+      const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
+      await page.render({canvasContext: cx, viewport: v}).promise;
+      const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.85));
+      plans.push({titre: x.nom + " — section " + x.lib + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : ""), data: new Uint8Array(await jpg.arrayBuffer()), l: cv.width, h: cv.height, valide: x.etat === "valide"});
+    }catch(e){ console.error("VITIS, plan " + x.id + " non repris au rapport :", e); }
+    finally{ if(doc) try{ doc.destroy(); }catch(e){} }
+  }
+  return {plans, plansAFaire: false};
+}
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
 $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=37");
-    const doc = window.VITIS_RAPPORT(ETAT, window.docx);
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=38");
+    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, await annexesRapport((t) => { b.textContent = t; }));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     const jour = new Date().toISOString().slice(0, 10);
@@ -5765,8 +5797,8 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=37");
-        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=38");
+        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, await annexesRapport()))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
     z.file("lectures_des_pieces.json", JSON.stringify(lecturesGardees(), null, 1)); notes.push("- lectures_des_pieces.json : ce que VITIS a tiré des pièces déposées (les PDF ne sont pas conservés).");
@@ -5921,7 +5953,7 @@ function accesPoste(v){ try{ if(v === undefined) return localStorage.getItem(ACC
 async function accesCarnet(action, corps){
   let r;
   try{ r = await fetch(ACCES.CARNET, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(Object.assign({action}, corps || {}))}); }
-  catch(e){ const x = new Error("CARNET ne répond pas."); x.muet = true; throw x; }
+  catch(e){ const x = new Error("Le service de connexion ne répond pas."); x.muet = true; throw x; }
   const d = await r.json().catch(() => ({}));
   if(!r.ok){ const x = new Error(d.erreur || ("Erreur " + r.status)); x.code = r.status; if(r.status >= 500) x.muet = true; throw x; }
   return d;
@@ -5966,7 +5998,7 @@ function accesOuvrir(niveau, personne, repli){
   accesMarquerOuvert();   /* les appels au serveur en attente partent */
   document.getElementById("acces-voile").hidden = true;
   const b = document.getElementById("acces-bandeau"); if(b) b.remove();
-  if(repli){ const z = document.createElement("div"); z.id = "acces-bandeau"; z.textContent = "CARNET ne répond pas : accès ouvert sur vos derniers droits connus (valables sept jours)."; document.body.appendChild(z); }
+  if(repli){ const z = document.createElement("div"); z.id = "acces-bandeau"; z.textContent = "Le service de connexion ne répond pas : accès ouvert sur vos derniers droits connus (valables sept jours)."; document.body.appendChild(z); }
   try{ if(ETAT.dossier && typeof majDemandes === "function") majDemandes(); }catch(e){}
 }
 function accesEcranConnexion(message, garde){
@@ -5988,7 +6020,7 @@ function accesEcranConnexion(message, garde){
       if(d.code_demande){ accesEcranConnexion("", {code: true, id, mdp}); return; }
       if(d.poste) accesPoste(d.poste);
       accesDecider(d, d.jeton);
-    }catch(e){ accesEcranConnexion(e.muet ? "CARNET ne répond pas pour l'instant : réessayez dans un moment." : e.message, {code, id, mdp: code ? mdp : ""}); }
+    }catch(e){ accesEcranConnexion(e.muet ? "Le service de connexion ne répond pas pour l'instant : réessayez dans un moment." : e.message, {code, id, mdp: code ? mdp : ""}); }
   });
   const c = code ? cc : ci; if(c) c.focus();
 }
@@ -6021,7 +6053,7 @@ async function accesVerifier(){
   catch(e){
     if(e.muet){
       if(garde && garde.jeton === jeton && garde.niveau >= 1 && Date.now() - (garde.le || 0) < ACCES.REPLI_MS){ accesOuvrir(garde.niveau, garde.personne, true); return; }
-      accesCarte('<p class="acces-err">CARNET ne répond pas pour l\'instant.</p><p class="acces-msg">Votre accès ne peut pas être vérifié. Réessayez dans un moment.</p><div class="acces-actions"><button type="button" id="acces-re">Réessayer</button></div>');
+      accesCarte('<p class="acces-err">Le service de connexion ne répond pas pour l\'instant.</p><p class="acces-msg">Votre accès ne peut pas être vérifié. Réessayez dans un moment.</p><div class="acces-actions"><button type="button" id="acces-re">Réessayer</button></div>');
       document.getElementById("acces-re").addEventListener("click", () => { accesCarte('<p class="acces-msg">Vérification de votre accès…</p>'); accesVerifier(); });
       return;
     }
