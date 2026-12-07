@@ -422,6 +422,19 @@
   .plans-arbre .plans-g{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
   .plans-arbre .plans-b{font:inherit;font-size:13px;cursor:pointer;padding:3px 11px;border:1px solid var(--bordeaux);border-radius:8px;background:var(--papier);color:var(--bordeaux)}
   .plans-arbre .plans-b:hover{background:var(--bordeaux);color:#fff}
+  /* envoi 129 : production d'office des plans colorisés A3 — PAINT travaille dans un cadre réduit, visible (un cadre caché serait gelé par le navigateur) */
+  .plans-prod{position:fixed;right:16px;bottom:16px;z-index:60;width:308px;background:var(--papier);color:var(--texte);border:1px solid var(--trait);border-left:4px solid var(--bordeaux);border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:10px 12px;font-size:13px}
+  .plans-prod .pp-t{display:flex;align-items:center;gap:8px}
+  .plans-prod .pp-t span{color:var(--gris);flex:1}
+  .plans-prod .pp-t button{font:inherit;font-size:12px;cursor:pointer;border:1px solid var(--trait);background:none;color:var(--texte);border-radius:8px;padding:2px 8px}
+  .plans-prod .pp-s{margin:4px 0 6px;color:var(--gris);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .plans-prod .pp-c{width:280px;height:200px;overflow:hidden;border-radius:6px;background:#fff}
+  .plans-prod iframe{width:1400px;height:1000px;border:0;transform:scale(.2);transform-origin:0 0;pointer-events:none}
+  .plans-arbre .pp-l{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+  .plans-arbre .pp-l li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13.5px}
+  .plans-arbre .pp-l a.pp-o{font-weight:600;color:var(--accent-texte)}
+  .plans-arbre .pp-l .pp-e{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--trait);color:var(--gris)}
+  .plans-arbre .pp-l .pp-e.ok{border-color:#0E6E6B;color:#0E6E6B}.plans-arbre .pp-l .pp-e.reserve{border-color:#C8651B;color:#C8651B}.plans-arbre .pp-l .pp-e.echec{border-color:#9B1B30;color:#9B1B30}
   .plans-arbre .mute{color:var(--gris)}
   .plans-arbre .plans-l a:hover{background:var(--bordeaux-clair)}
   @media print{body.impression-plan .plans-arbre{display:none !important}}
@@ -664,6 +677,7 @@
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
+    <div class="plans-prod pas-imprime" id="plans-prod" hidden aria-live="polite"><div class="pp-t"><b>Plans colorisés A3</b><span id="plans-prod-n"></span><button type="button" id="plans-prod-stop" title="Arrêter la production ; les plans déjà faits sont gardés">Arrêter</button></div><div class="pp-s" id="plans-prod-s"></div><div class="pp-c" id="plans-prod-c"></div></div>
     <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><button type="button" class="risques-b" id="encours-risques" title="Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"></button><button type="button" class="risques-b" id="encours-controle" title="Contrôle : toutes les pièces déposées ont-elles été lues, enregistrées, et reprises dans la dernière version du dossier ?">Vérifier les pièces du dossier</button><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span><details class="durees" id="encours-durees" hidden><summary>Durée de chaque étape</summary><div id="encours-durees-l"></div></details></div>
     <div class="pendant" id="pendant" aria-label="Actions du dossier"><span class="pendant-t"><span class="pt-pendant">Pendant ce temps</span><span class="pt-fini">Actions du dossier</span></span><div class="pendant-g"><span class="pendant-s">Pièces</span><button type="button" class="premier" data-pendant="demandes" title="Ouvre l’onglet Demande de pièces : attribuer chaque pièce à un destinataire et générer les courriels">Faire les demandes de pièces</button><button type="button" data-pendant="depot" title="Choisir les PDF reçus : VITIS les lit et marque les pièces reçues">Déposer des pièces reçues</button></div><div class="pendant-g"><span class="pendant-s">Dossier</span><button type="button" data-pendant="contacts" title="Coordonnées du client, de l’avocat, du notaire et du collaborateur, dans l’onglet Demande de pièces">Compléter les membres du dossier</button><button type="button" data-pendant="fiche" title="N° Kivia, opération envisagée, délai de l’audit, signature prévue">Vérifier la fiche du dossier</button><button type="button" data-pendant="journal" title="Ce qui a été fait sur ce dossier, et par qui">Consulter le journal du dossier</button></div></div>
   </div>
@@ -926,6 +940,7 @@
     </div>
 
     <div data-panneau="plan" hidden>
+      <div class="plans-arbre pas-imprime" id="plans-produits" hidden></div>
       <div class="plans-arbre pas-imprime" id="plans-arbre"></div>
       <p class="titre-impression" id="titre-impression"></p>
       <div class="ligne pas-imprime" style="margin-bottom:10px">
@@ -1801,6 +1816,90 @@ function boutonsPlanGroupe(liste, nom){
   return '<span class="plans-g">' + vols.map((v, i) => '<button type="button" class="plans-b" data-plan-refs="' + v.join(",") + '" data-plan-nom="' + echap(nom) + '" title="' + v.length + " parcelle" + (v.length > 1 ? "s" : "") + ' teintée' + (v.length > 1 ? "s" : "") + ' sur un même plan, avec le tableau des contenances (PAINT)">Plan colorisé' + (vols.length > 1 ? " " + (i + 1) + "/" + vols.length : "") + "</button>").join("")
     + (n < refs.length ? ' <span class="mute">' + (refs.length - n) + " sans contour</span>" : "") + "</span>";
 }
+/* ---------- envoi 129 (07/12/2026, JFD : « précharger à la bonne échelle et en colorisé l'ensemble des plans par commune et par
+   section, avec plusieurs plans quand la section est trop grande, par défaut en A3 et impression par défaut en couleur » ; option
+   « produits d'office » retenue) ----------
+   À la fin de l'analyse, VITIS fait produire par PAINT un plan colorisé par section (découpé en plusieurs plans quand la section
+   dépasse 50 parcelles ou le cadre), chacun sur une page A3 en couleur, en PDF. PAINT travaille dans un cadre réduit en bas à droite
+   de l'écran (série « plans seuls », lot=1&plans=1, un plan par chargement, rendu par message). Les plans se rangent dans l'onglet
+   Plans et dans l'archive ZIP ; ils restent dans la page (non enregistrés au dossier). L'échelle est la plus grande qui tient en A3. */
+const ECH_A3 = [1000, 1250, 1500, 2000, 2500, 4000, 5000], CADRES_A3 = {"A3|portrait": [281.5, 301], "A3|paysage": [316, 283]};
+function versA3(lien){
+  try{ const u = new URL(lien), m = (u.searchParams.get("dim") || "").match(/^([0-9.]+)x([0-9.]+)$/);
+    if(!m){ const f = u.searchParams.get("format") || ""; if(/^A4/.test(f)) u.searchParams.set("format", f.replace("A4", "A3")); return u.toString(); }
+    const L = +m[1], H = +m[2];
+    for(const occ of [0.8, 0.95]) for(const e of ECH_A3) for(const [f, [l, h]] of Object.entries(CADRES_A3))
+      if(L <= l * e / 1000 * occ && H <= h * e / 1000 * occ){ u.searchParams.set("echelle", String(e)); u.searchParams.set("format", f); return u.toString(); }
+    return u.toString(); }catch(e){ return lien; }
+}
+const libSectionPlan = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, "");
+function listePlansAProduire(){
+  const avecContour = (ref) => { const x = ETAT.resultats && ETAT.resultats.get(ref); return !!(x && x.geometrie); };
+  const communes = new Map();
+  (ETAT.parcelles || []).filter((p) => p && String(p.ref || "").length === 14 && avecContour(p.ref)).forEach((p) => {
+    const k = p.ref.slice(0, 5), c = communes.get(k) || {k, nom: p.commune || k, sections: new Map()}, ks = p.ref.slice(5, 10);
+    (c.sections.get(ks) || c.sections.set(ks, []).get(ks)).push(p.ref); communes.set(k, c); });
+  const liste = [];
+  [...communes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((c) => [...c.sections.keys()].sort().forEach((ks) => {
+    const vols = volumesPlan(c.sections.get(ks));
+    vols.forEach((refs, i) => liste.push({k: c.k, nom: c.nom, ks, lib: libSectionPlan(ks), vol: i + 1, nv: vols.length, refs})); }));
+  return liste;
+}
+const nomPlanProduit = (x) => (x.nom + " - section " + x.lib + (x.nv > 1 ? " - plan " + x.vol + " sur " + x.nv : "") + " A3.pdf").replace(/[\\/:*?"<>|]/g, "-");
+const PLANS_LOT = {actif: false};
+function majPlansProd(){
+  const L = PLANS_LOT, T = ETAT.plansProduits || [], faits = T.filter((x) => x.etat !== "attente" && x.etat !== "cours").length, x = T[L.i];
+  $("plans-prod-n").textContent = faits + " / " + T.length;
+  $("plans-prod-s").textContent = L.actif && x ? "En cours : " + x.nom + ", section " + x.lib + (x.nv > 1 ? " (" + x.vol + "/" + x.nv + ")" : "") : "";
+}
+function produirePlans(){
+  if(PLANS_LOT.actif) return;
+  (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); });
+  const T = listePlansAProduire().map((x) => { const brut = lienPlanGroupe(x.refs, x.nom); return Object.assign(x, {lien: brut ? versA3(brut) : "", etat: "attente"}); });
+  T.forEach((x) => { if(!x.lien){ x.etat = "echec"; x.motif = "aucun contour"; } else if(!/[?&]auto=1(&|$)/.test(x.lien)){ x.etat = "echec"; x.motif = "emprise trop étendue pour un plan"; } });
+  ETAT.plansProduits = T; majPlansProduits();
+  const aFaire = T.filter((x) => x.etat === "attente"); if(!aFaire.length) return;
+  const u0 = new URL(aFaire[0].lien), origine = u0.origin, adresse = u0.origin + u0.pathname;
+  const ifr = document.createElement("iframe"); ifr.title = "PAINT — production des plans colorisés";
+  const L = Object.assign(PLANS_LOT, {actif: true, i: -1, enCours: false, ifr, minuteur: null});
+  const recharger = () => { try{ ifr.src = adresse + "?charge=message&lot=1&cb=" + Date.now(); }catch(e){} };
+  const noter = (etat, d) => { const x = T[L.i]; clearTimeout(L.minuteur); L.enCours = false; x.etat = etat; x.motif = (d && d.message) || ""; x.reserve = (d && d.reserve) || null;
+    if(d && d.pdf){ x.blob = new Blob([d.pdf], {type: "application/pdf"}); x.url = URL.createObjectURL(x.blob); x.octets = d.pdf.byteLength; }
+    majPlansProd(); majPlansProduits(); };
+  const suivant = () => { do { L.i++; } while(L.i < T.length && T[L.i].etat !== "attente");
+    if(L.i >= T.length){ finir(); return; }
+    const x = T[L.i]; x.etat = "cours"; L.enCours = true; majPlansProd(); majPlansProduits();
+    try{ ifr.contentWindow.postMessage({type: "paint-params", qs: new URL(x.lien + "&lot=1&plans=1").search.slice(1)}, origine); }catch(e){}
+    clearTimeout(L.minuteur);
+    L.minuteur = setTimeout(() => { if(!L.enCours || !L.actif) return; noter("echec", {message: "délai dépassé, PAINT ne s’est pas manifesté"}); recharger(); }, (100 + x.refs.length * 2) * 1000); };
+  const ecoute = (e) => { if(!L.actif || e.source !== ifr.contentWindow || !e.data) return; const d = e.data;
+    if(d.type === "paint-pret"){ if(!L.enCours) suivant(); }
+    else if(d.type === "paint-plan" && L.enCours) noter(d.reserve ? "reserve" : "ok", d);
+    else if(d.type === "paint-echec" && L.enCours) noter("echec", d); };
+  const finir = (motif) => { if(!L.actif) return; L.actif = false; clearTimeout(L.minuteur); window.removeEventListener("message", ecoute);
+    T.forEach((x) => { if(x.etat === "attente" || x.etat === "cours"){ x.etat = "echec"; x.motif = motif || "non traité"; } });
+    try{ ifr.remove(); }catch(e){} $("plans-prod").hidden = true; majPlansProduits(); };
+  L.finir = finir;
+  window.addEventListener("message", ecoute);
+  $("plans-prod-c").replaceChildren(ifr); $("plans-prod").hidden = false; majPlansProd(); recharger();
+}
+$("plans-prod-stop").addEventListener("click", () => { if(PLANS_LOT.actif) PLANS_LOT.finir("arrêté à la main"); });
+function majPlansProduits(){
+  const z = $("plans-produits"); if(!z) return;
+  const T = ETAT.plansProduits || [], aContours = !!(ETAT.resultats && ETAT.resultats.size);
+  z.hidden = !aContours && !T.length; if(z.hidden) return;
+  const ok = T.filter((x) => x.url).length, lib = {attente: "en attente", cours: "en cours…", ok: "prêt", reserve: "colorisation à reprendre", echec: "non produit"};
+  const parCommune = new Map(); T.forEach((x) => { (parCommune.get(x.nom) || parCommune.set(x.nom, []).get(x.nom)).push(x); });
+  z.innerHTML = "<h3>Plans colorisés A3</h3><p class=\"aide\" style=\"margin:0 0 6px\">Un plan par section (plusieurs quand la section est trop grande), à la plus grande échelle qui tient en A3, en couleur. Produits d’office à la fin de l’analyse ; à imprimer en A3 couleur, taille réelle."
+    + (T.length ? " " + ok + " sur " + T.length + " prêt" + (ok > 1 ? "s" : "") + "." : "") + "</p>"
+    + '<p style="margin:0 0 6px"><button type="button" class="b second" id="b-plans-produire"' + (PLANS_LOT.actif ? " disabled" : "") + ">" + (PLANS_LOT.actif ? "Production en cours…" : T.length ? "Refaire tous les plans" : "Produire les plans") + "</button></p>"
+    + [...parCommune].map(([nom, l]) => "<details open><summary>" + echap(nom) + " <span>" + l.length + " plan" + (l.length > 1 ? "s" : "") + '</span></summary><ul class="pp-l">'
+      + l.map((x) => "<li>" + (x.url ? '<a class="pp-o" href="' + x.url + '" target="_blank" rel="noopener" title="' + echap(nomPlanProduit(x)) + '">' : "<b>") + "Section " + echap(x.lib) + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "") + (x.url ? "</a>" : "</b>")
+        + ' <span class="mute">' + x.refs.length + " parcelle" + (x.refs.length > 1 ? "s" : "") + '</span> <span class="pp-e ' + x.etat + '">' + lib[x.etat] + "</span>"
+        + (x.motif && x.etat === "echec" ? ' <span class="mute">' + echap(x.motif) + "</span>" : "")
+        + (x.etat === "reserve" || x.etat === "echec" ? ' <button type="button" class="plans-b" data-plan-refs="' + x.refs.join(",") + '" data-plan-nom="' + echap(x.nom) + '" title="Ouvrir ce plan dans PAINT pour le reprendre à la main">Reprendre dans PAINT</button>' : "") + "</li>").join("") + "</ul></details>").join("");
+  const b = $("b-plans-produire"); if(b) b.onclick = () => produirePlans();
+}
 /* envoi 111 (07/12/2026, JFD : « à côté de la section, préfixe et numéro on devrait mettre la commune, non ? ») : la commune est
    toujours dans l'infobulle ; dans les tableaux qui n'ont pas de colonne Commune, elle s'écrit à la suite de la référence. */
 function communeDeRef(ref){
@@ -1851,7 +1950,7 @@ document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", (
 function onglet(nom){
   document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
   document.querySelectorAll("[data-panneau]").forEach((p) => { p.hidden = p.dataset.panneau !== nom; });
-  if(nom === "plan"){ majPlansArbre(); ouvrirPlan(); }
+  if(nom === "plan"){ majPlansProduits(); majPlansArbre(); ouvrirPlan(); }
 }
 /* envoi 110 : extraits de plan cadastral rangés par commune puis par section (préfixe compris). Un clic sur une parcelle ouvre son
    extrait ; les parcelles en nature de vigne portent un liseré bordeaux. */
@@ -1877,7 +1976,7 @@ function majPlansArbre(){
             + "</div></details>"; }).join("") + "</details>"; }).join("");
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-plan-refs]"); if(!b) return;
-  e.preventDefault(); ouvrirPaint(lienPlanGroupe(b.dataset.planRefs.split(","), b.dataset.planNom || "")); });
+  e.preventDefault(); const l = lienPlanGroupe(b.dataset.planRefs.split(","), b.dataset.planNom || ""); ouvrirPaint(l ? versA3(l) : l); });   /* envoi 129 : A3 par défaut */
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
 /* ---------- envoi 34 (03/12/2026) : sous-parties repliables, repliées par défaut ----------
@@ -1975,6 +2074,7 @@ function sonderVues(){
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
+  if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
   ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
@@ -2097,6 +2197,7 @@ function niveauxVin(glob){
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
 function progDebut(){
   PROG.phases = [{nom: "appellations et surfaces", onglets: ["synthese", "parcelles", "ecarts", "plan"]}].concat(ETAPES_SUITE.map(([nom]) => ({nom, onglets: ONGLETS_ETAPE[nom] || []})));
+  if(PLANS_LOT.actif) PLANS_LOT.finir("interrompu par une nouvelle analyse");   /* envoi 129 */
   PROG.actif = true; PROG.faits = null; PROG.debut = Date.now(); PROG.debuts = {0: Date.now()}; PROG.durees = {}; PROG.n = (ETAT.parcelles || []).filter((p) => !$("vignes-seules").checked || p.vigne).length; const dz = $("encours-durees"); if(dz){ dz.hidden = true; dz.open = false; } PROG.reste = null; PROG.glob = 0;
   if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) majJauges(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
   PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
@@ -2220,6 +2321,7 @@ async function suiteAnalyse(){
       l.innerHTML = "<ol>" + P.map((p, k) => ({p, k, d: PROG.durees[k]})).filter((x) => x.d != null).sort((a, b) => b.d - a.d)
         .map((x) => "<li>" + echap(x.p.nom) + " : <b>" + fs(x.d) + "</b></li>").join("") + "</ol>"; dz.hidden = false; } }
   PROG.actif = false; majJauges();
+  try{ produirePlans(); }catch(e){ console.error("VITIS, plans colorisés :", e); }   /* envoi 129 : plans A3 produits d'office */
   niveauxVin(1); $("encours").classList.remove("passe"); $("encours").classList.add("fini"); document.title = PROG.titre;
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
   enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
@@ -5610,6 +5712,9 @@ async function e94Exporter(quoi, bouton){
     z.file("pieces_a_reclamer.txt", piecesDuDossier().map((x) => (x.statut === "recue" ? "[reçue]    " : x.statut === "demandee" ? "[demandée] " : "[à demander] ") + x.libelle).join("\r\n"));
     notes.push("- pieces_a_reclamer.txt : la liste des pièces et leur état.");
     if(J){ z.file("journal.json", JSON.stringify(J, null, 1)); notes.push("- journal.json : journal chaîné du dossier ; tête de chaîne " + ((J.chaine || {}).tete || "?") + (J.chaine && (J.chaine.fausses || J.chaine.rompues) ? " — CHAÎNE ROMPUE" : " — chaîne intègre") + "."); }
+    { const pl = (ETAT.plansProduits || []).filter((x) => x.blob);   /* envoi 129 : plans colorisés A3 */
+      pl.forEach((x) => z.file("plans/" + nomPlanProduit(x), x.blob));
+      if(pl.length) notes.push("- plans/ : " + pl.length + " plan" + (pl.length > 1 ? "s" : "") + " colorisé" + (pl.length > 1 ? "s" : "") + " par section, en A3 couleur (à imprimer en taille réelle)."); }
     z.file("LISEZ-MOI.txt", notes.join("\r\n"));
     e94Telecharger(await z.generateAsync({type: "blob"}), e94Nom("zip"));
   }catch(x){ alerteDouce("Export impossible : " + (x.message || x)); }
