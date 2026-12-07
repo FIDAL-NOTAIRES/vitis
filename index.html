@@ -380,6 +380,7 @@
   /* envoi 110 : référence de parcelle abrégée et cliquable ; extraits de plan par commune et par section */
   a.ref-l{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
   a.ref-l:hover{color:var(--accent-texte);text-decoration-style:solid}
+  .ref-c{display:block;font:400 11.5px/1.3 "Segoe UI",system-ui,sans-serif;color:var(--gris);white-space:normal}
   .plans-arbre{border:1px solid var(--trait);border-radius:12px;background:var(--papier);padding:12px 16px;margin:0 0 14px}
   .plans-arbre h3{margin:0 0 4px;font:400 19px/1.25 Georgia,"Times New Roman",serif;color:var(--texte)}
   .plans-arbre details{border-top:1px solid var(--trait);padding:6px 0}
@@ -990,10 +991,19 @@ function lienPlanParcelle(ref){
   const r = String(ref || ""); if(r.length !== 14) return "";
   return PAINT_PLANS + "/api/extrait?" + new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"}).toString();
 }
-function refHtml(ref){
+/* envoi 111 (07/12/2026, JFD : « à côté de la section, préfixe et numéro on devrait mettre la commune, non ? ») : la commune est
+   toujours dans l'infobulle ; dans les tableaux qui n'ont pas de colonne Commune, elle s'écrit à la suite de la référence. */
+function communeDeRef(ref){
+  const k = String(ref || "").slice(0, 5); if(k.length < 5) return "";
+  const p = (ETAT.parcelles || []).find((x) => x && String(x.ref || "").slice(0, 5) === k && x.commune) || (ETAT.louees || []).find((x) => x && String(x.ref || "").slice(0, 5) === k && x.commune);
+  return p ? p.commune : "";
+}
+function refHtml(ref, avecCommune){
   const r = String(ref == null ? "" : ref), court = refCourte(r), lien = court !== r ? lienPlanParcelle(r) : "";
   if(!lien) return echap(r);
-  return '<a class="ref-l" data-ref="' + echap(r) + '" href="' + echap(lien) + '" target="_blank" rel="noopener" title="' + echap(r) + ' — ouvrir l’extrait de plan cadastral">' + echap(court) + "</a>";
+  const com = communeDeRef(r);
+  return '<a class="ref-l" data-ref="' + echap(r) + '" href="' + echap(lien) + '" target="_blank" rel="noopener" title="' + echap((com ? com + " — " : "") + r) + ' — ouvrir l’extrait de plan cadastral">' + echap(court) + "</a>"
+    + (avecCommune ? ' <span class="ref-c">' + echap(com || "commune " + r.slice(0, 5)) + "</span>" : "");
 }
 const nf = new Intl.NumberFormat("fr-FR"), ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const ETAT = { societe: null, parcelles: [], resultats: new Map(), faites: new Set() };
@@ -3799,9 +3809,9 @@ function afficherCVI(){
       + chiffre(nf.format(Math.round(denMoy)), "pieds/ha en moyenne") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de 4 ans)");
     $("t-cepages").tBodies[0].innerHTML = [...cep].sort((a, b) => b[1].m2 - a[1].m2).map(([k, e]) => "<tr><td>" + echap(k) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + Math.round(e.m2 / tot * 100) + ' %</td><td class="n">' + (e.ageM ? Math.round(e.ageP / e.ageM) + " ans" : "—") + '</td><td class="n">' + (e.denM ? nf.format(Math.round(e.denP / e.denM)) : "—") + "</td></tr>").join("");
     $("motifs-cvi").innerHTML = [...motifs].map(([k, n]) => chiffre(nf.format(n), k)).join("") + (louees.length ? chiffre(confirmees + " / " + louees.length, "supposées louées confirmées en fermage par le CVI") : "");
-    $("t-cvi-ecarts").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.fv) + "</td><td>" + echap(x.detenue) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    $("t-cvi-ecarts").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref, true) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.fv) + "</td><td>" + echap(x.detenue) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
       || '<tr><td colspan="6" class="aide">Rien à regarder : le relevé CVI concorde avec le fichier des propriétaires.</td></tr>';
-    $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + refHtml(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
+    $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + refHtml(x.idu, true) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
     $("n-sous-parcelles").textContent = "(" + nf.format(C.plantees.length) + ")";
     $("bloc-cvi").hidden = false;
     const K = afficherConformite();
@@ -3979,7 +3989,7 @@ function afficherConformite(){
     + chiffre(ha(K.transitoire) + " ha", "sous régime transitoire" + (K.prochaine ? " (première échéance : récolte " + K.prochaine + ")" : "")) + chiffre(ha(K.nonConf) + " ha", "non conformes")
     + (K.verifier ? chiffre(ha(K.verifier) + " ha", "à vérifier") : "") + (K.horsChamp ? chiffre(ha(K.horsChamp) + " ha", "non contrôlés (appellation sans règles intégrées)") : "");
   $("t-proportions").tBodies[0].innerHTML = K.proportions.map((p) => "<tr><td>" + echap(p.aoc) + '</td><td class="n">' + ha(p.m2) + "</td><td>" + echap(p.regles.join(" ; ")) + '</td><td class="' + (p.niveau === "non" ? "grave" : "") + '">' + echap(p.m.join(" ; ") || "conforme") + "</td></tr>").join("");
-  $("t-conformite").tBodies[0].innerHTML = K.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.cepage) + "</td><td>" + echap(x.campagne || "—") + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.ecart) + "</td><td>" + echap(x.aoc) + '<br><span class="aide">' + echap(x.source) + '</span></td><td class="' + (x.niveau === "non" ? "grave" : "ecart") + '"><b>' + lib[x.niveau] + "</b> : " + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+  $("t-conformite").tBodies[0].innerHTML = K.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref, true) + "</td><td>" + echap(x.cepage) + "</td><td>" + echap(x.campagne || "—") + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.ecart) + "</td><td>" + echap(x.aoc) + '<br><span class="aide">' + echap(x.source) + '</span></td><td class="' + (x.niveau === "non" ? "grave" : "ecart") + '"><b>' + lib[x.niveau] + "</b> : " + echap(x.m.join(" ; ")) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Toutes les sous-parcelles contrôlées sont conformes (cépage admis, densité et écartements).</td></tr>';
   $("textes-cdc").innerHTML = K.textes.map((t) => '<li><a href="' + t.url + '" target="_blank" rel="noopener">Cahier des charges de l’AOC « ' + echap(t.nom) + " »</a>, homologué par " + echap(t.texte) + "</li>").join("");
   $("bloc-conformite").hidden = false;
@@ -4204,7 +4214,7 @@ function afficherBaux(BX){
     + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus aux actes (en euros)") : "") + (theoTot ? chiffre(nf.format(theoTot) + " € HT", "fermages théoriques, récolte " + (ETAT.prixVins.recolte || "?")) : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
   $("t-baux").tBodies[0].innerHTML = lignesBaux.map((x) => "<tr><td><b>" + echap(x.b.bailleur || "bailleur non lu") + "</b><br><span class=\"aide\">" + echap((x.b.nature || "bail") + (x.b.date_acte ? " du " + dateFr(x.b.date_acte) : "") + (x.b.notaire ? ", " + x.b.notaire : "")) + "<br>" + echap(x.b.fichier) + "</span></td><td>" + echap(x.b.preneur || "?") + (x.b.preneur_siren ? '<br><span class="aide">SIREN ' + echap(x.b.preneur_siren) + "</span>" : "")
     + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.theo ? '<br><b>' + echap(x.theo.texte) + "</b>" + (x.theo.fourchette.ok ? '<br><span class="aide">' + echap(x.theo.fourchette.texte) + "</span>" : "") + (x.theo.appellation && x.theo.source !== "appellation de référence du bail" ? '<br><span class="aide">' + echap(x.theo.source) + "</span>" : "") : "") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
-  $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
+  $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + refHtml(x.ref, true) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
   $("bloc-baux").hidden = false;
   return (B.length > 1 ? B.length + " baux ruraux lus" : "1 bail rural lu") + " : " + lp.filter((x) => x.bail !== "—").length + " parcelles." + (!(ETAT.parcelles || []).length ? " Lancez l’analyse de la société pour le rapprochement." : "");
 }
@@ -4281,7 +4291,7 @@ function afficherINAO(){
   $("inao-titre").textContent = (I.attestation ? "n° " + I.attestation : "") + (I.delivree_le ? " du " + I.delivree_le : "") + (I.demandeur ? ", délivrée à " + I.demandeur : "");
   $("chiffres-inao").innerHTML = chiffre(nf.format(I.parcelles.length), "parcelles attestées (" + I.pages + " pages)") + chiffre(nf.format(R.entier), "entièrement en AOC") + chiffre(nf.format(R.partiel), "partiellement en AOC")
     + chiffre(nf.format(R.hors), "hors AOC") + (R.sansDetenues ? "" : chiffre(nf.format(R.retrouvees) + " / " + nf.format(I.parcelles.length), "retrouvées parmi les parcelles détenues") + chiffre(nf.format(R.manquantes), "détenues en vigne absentes de l’attestation"));
-  $("t-inao-ecarts").tBodies[0].innerHTML = R.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + "</td><td>" + echap(x.statut) + "</td><td>" + echap(x.aoc) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+  $("t-inao-ecarts").tBodies[0].innerHTML = R.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref, true) + "</td><td>" + echap(x.lieu) + "</td><td>" + echap(x.statut) + "</td><td>" + echap(x.aoc) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
     || '<tr><td colspan="5" class="aide">Rien à regarder : l’attestation concorde avec les parcelles détenues et la délimitation numérisée.</td></tr>';
   $("t-inao").tBodies[0].innerHTML = I.parcelles.map((x) => '<tr><td class="n">' + x.page + "</td><td>" + echap(x.commune) + "</td><td>" + echap((x.prefixe ? x.prefixe + " " : "") + x.section) + '</td><td class="n">' + echap(x.numero) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.statut || "?") + "</td><td>" + (x.aoc.length ? x.aoc.map((a) => '<span class="aoc">' + echap(a) + "</span>").join("") : '<span class="aide">néant</span>') + '</td><td class="ref">' + echap(x.ref || "—") + "</td></tr>").join("");
   $("n-inao").textContent = "(" + nf.format(I.parcelles.length) + ")";
