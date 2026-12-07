@@ -570,6 +570,9 @@
   .syn-fams button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;color:var(--texte);background:none;border:1px solid var(--trait);border-radius:999px;padding:4px 10px 4px 7px;cursor:pointer}
   .syn-fams button:hover{border-color:var(--vc)}
   .syn-fams .v-rond{width:11px;height:11px;border-radius:50%;background:var(--vc);flex:none}
+  /* envoi 142 (07/12/2026, JFD « ok ») : nombre d'alertes dans la pastille ; famille sans alerte en gris */
+  .syn-fams .nb{font-size:11px;font-weight:700;min-width:17px;height:17px;line-height:17px;text-align:center;border-radius:999px;background:var(--vc);color:#fff;padding:0 5px;margin-left:2px}
+  .syn-fams button.sans{--vc:#A3A9AF;color:var(--gris,#7A8088);border-style:dashed}
   @media (max-width:860px){.syn-grille{grid-template-columns:minmax(0,1fr)}}
   .syn-carte{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:16px 18px}
   .syn-t{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;font:400 20px/1.2 Georgia,"Times New Roman",serif;color:var(--accent-texte)}
@@ -2373,6 +2376,7 @@ async function suiteAnalyse(){
   const dureeS = Math.max(1, Math.round((Date.now() - PROG.debut) / 1000)), dureeTexte = (dureeS >= 60 ? Math.floor(dureeS / 60) + " min " : "") + (dureeS % 60) + " s";
   texte.textContent = "✓ Analyse terminée en " + dureeTexte + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ".";
   PROG.finLe = Date.now();   /* envoi 108 : une pièce déposée après cette heure n'est pas dans la version enregistrée */
+  ETAT.analyseLe = PROG.finLe; ETAT.etapesErreur = enErreur.slice();   /* envoi 142 : pour l'executive summary du rapport */
   majRisquesBandeau();
   /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
      un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
@@ -2900,7 +2904,8 @@ function voyants(){
      n'a pas encore ; dans la barre du dossier, une pastille par famille mène à sa carte et en déplie les alertes */
   const raccourci = $("syn-fams");
   if(raccourci){ raccourci.hidden = false;
-    raccourci.innerHTML = ETAT.voyants.familles.map((f, i) => '<button type="button" class="v-' + f.couleur + '" data-fam="' + i + '" title="' + echap(f.nom + " — risque " + NIV_FAM[f.couleur] + (f.alertes.length ? ", " + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") : "")) + '"><span class="v-rond"></span>' + echap(f.nom) + "</button>").join("");
+    raccourci.innerHTML = ETAT.voyants.familles.map((f, i) => '<button type="button" class="v-' + f.couleur + '" data-fam="' + i + '" title="' + echap(f.nom + " — risque " + NIV_FAM[f.couleur] + (f.alertes.length ? ", " + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") : "")) + '"' + (f.alertes.length ? "" : ' data-sans="1"') + '><span class="v-rond"></span>' + echap(f.nom) + (f.alertes.length ? '<span class="nb">' + f.alertes.length + "</span>" : "") + "</button>").join("");
+    raccourci.querySelectorAll("button[data-sans]").forEach((b) => b.classList.add("sans"));
     raccourci.onclick = (e) => { const b = e.target.closest("button[data-fam]"); if(!b) return;
       const c = z.querySelector('.fam[data-fam="' + b.dataset.fam + '"]'); if(!c) return;
       const d = c.querySelector("details"); if(d) d.open = true;
@@ -3825,7 +3830,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=38");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=39");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3848,7 +3853,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=38");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=39");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5433,6 +5438,14 @@ async function chargerPdfJs(){
     window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
   return window.pdfjsLib;
 }
+/* envoi 142 (07/12/2026, arbitrage vocal de JFD) : éléments de l'executive summary du rapport d'audit — pièces (avec la raison de
+   leur absence), étapes en erreur, date de l'analyse, auteur et version du dossier */
+function resumeRapport(){
+  let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
+  let auteur = ""; try{ auteur = moi() || ""; }catch(e){}
+  return {pieces, auteur, version: ETAT.dossierSource === "base" ? (VERS.courante || null) : null, analyseLe: ETAT.analyseLe || null,
+    erreurs: ETAT.etapesErreur || [], risquesCommandes: !!(ETAT.risques && ETAT.risques.fin)};
+}
 async function annexesRapport(suivi){
   const pl = (ETAT.plansProduits || []).filter((x) => x.blob), plans = [];
   let aFaire = false; try{ aFaire = !pl.length && listePlansAProduire().length > 0; }catch(e){}
@@ -5459,8 +5472,8 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=38");
-    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, await annexesRapport((t) => { b.textContent = t; }));
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=39");
+    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport()}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     const jour = new Date().toISOString().slice(0, 10);
@@ -5808,8 +5821,8 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=38");
-        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, await annexesRapport()))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=39");
+        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
     z.file("lectures_des_pieces.json", JSON.stringify(lecturesGardees(), null, 1)); notes.push("- lectures_des_pieces.json : ce que VITIS a tiré des pièces déposées (les PDF ne sont pas conservés).");
