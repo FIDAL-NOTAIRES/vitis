@@ -374,6 +374,16 @@
   .fam-niv{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--texte);flex:none;margin-top:3px}
   .accord{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;background:var(--papier);border:1px solid var(--trait);border-left:4px solid #C99A00;border-radius:10px;padding:10px 16px;margin:0 0 12px;font-size:14px}
   .accord.fait{border-left-color:var(--vert)}
+  /* envoi 89 : l'accord Google est un interrupteur toujours visible (rouge éteint, vert allumé) */
+  .accord{justify-content:flex-start}
+  .accord.manque{border-left-color:var(--carmin)}
+  .inter{flex:none;position:relative;width:54px;height:28px;border-radius:14px;border:0;padding:0;cursor:pointer;background:var(--carmin);transition:background .2s}
+  .inter::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.35);transition:left .2s}
+  .inter[aria-checked="true"]{background:var(--vert);cursor:default}
+  .inter[aria-checked="true"]::after{left:29px}
+  .inter.attente{background:var(--gris);cursor:wait}
+  .accord .inter-etat{font-weight:700;min-width:44px}
+  .accord.manque .inter-etat{color:var(--carmin)}.accord.fait .inter-etat{color:var(--vert)}
   .fil-manque{font-weight:700}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
@@ -402,7 +412,7 @@
   </svg>
 </header>
 <main>
-  <div class="accord" id="accord-google" hidden role="status"><span id="accord-texte">Lecture de la filiation cadastrale : l’accord Google de votre compte de l’étude est à donner.</span><button type="button" class="b" id="b-accord-google">Donner l’accord Google</button></div>
+  <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span></div>
   <div class="tete">
     <nav class="etapes" aria-label="Étapes">
       <button class="etape active" data-etape="1"><span class="rond">1</span>Société</button><span class="fleche">›</span>
@@ -3065,19 +3075,27 @@ function afficherFiliation(){
    donné y est remis par le relais à son cadre invisible : VITIS ne voit jamais le jeton et n'a plus à le redemander tant que la
    page reste ouverte. Si le cadre ne l'a pas reçu (ancien relais), la lecture passe par la petite fenêtre, comme à l'envoi 75. */
 const ACCORD = {etat: "inconnu"};
+/* envoi 89 (07/12/2026, JFD : « l'accord Google tu le mets en on/off pour qu'on voie mieux qu'il faut l'activer ») : le bandeau
+   devient un INTERRUPTEUR toujours visible en tête de page — rouge et « Désactivé » tant que l'accord manque (un clic ouvre la
+   petite fenêtre Google), vert et « Activé » une fois donné. Il ne s'éteint pas à la main : l'accord tombe à la fermeture de la page. */
 function montrerAccord(etatAccord, texte){
-  ACCORD.etat = etatAccord; const z = $("accord-google");
-  z.hidden = etatAccord === "inconnu" || etatAccord === "ok-discret"; z.classList.toggle("fait", etatAccord === "ok");
-  $("b-accord-google").hidden = etatAccord === "ok"; if(texte) $("accord-texte").textContent = texte;
-  if(etatAccord === "ok") setTimeout(() => { if(ACCORD.etat === "ok") $("accord-google").hidden = true; }, 4000);
+  ACCORD.etat = etatAccord; const z = $("accord-google"), b = $("b-accord-google"), oui = etatAccord === "ok" || etatAccord === "ok-discret", attente = etatAccord === "inconnu" || etatAccord === "en-cours";
+  z.hidden = false; z.classList.toggle("fait", oui); z.classList.toggle("manque", etatAccord === "manque");
+  b.setAttribute("aria-checked", oui ? "true" : "false"); b.classList.toggle("attente", attente);
+  b.title = oui ? "Accord Google activé : il le reste tant que cette page est ouverte." : "Cliquez pour activer l’accord Google (petite fenêtre, compte de l’étude).";
+  $("accord-etat").textContent = oui ? "Activé" : attente ? "…" : "Désactivé";
+  $("accord-texte").textContent = texte || (oui ? "Accord Google activé : la filiation cadastrale est lue sans autre demande tant que cette page reste ouverte."
+    : attente ? "Accord Google (lecture de la filiation cadastrale) : vérification en cours…"
+    : "Accord Google désactivé : cliquez sur l’interrupteur pour l’activer avec votre compte de l’étude (lecture de la filiation cadastrale).");
 }
 async function verifierAccordGoogle(){
-  try{ await appelRelaisHisto({op: "chercher", q: "name = 'HISTO_situation.json'", fields: "files(id)", pageSize: 1}); ACCORD.etat = "ok-discret"; $("accord-google").hidden = true; return true; }
-  catch(e){ if(e.accord) montrerAccord("manque", "Lecture de la filiation cadastrale : l’accord Google de votre compte de l’étude est à donner."); return false; }
+  try{ await appelRelaisHisto({op: "chercher", q: "name = 'HISTO_situation.json'", fields: "files(id)", pageSize: 1}); montrerAccord("ok-discret"); return true; }
+  catch(e){ montrerAccord("manque", e.accord ? "" : "Accord Google désactivé : le relais de l’étude n’a pas répondu ; cliquez sur l’interrupteur pour l’activer."); return false; }
 }
 function demanderAccordGoogle(){
+  if(ACCORD.etat === "ok" || ACCORD.etat === "ok-discret") return;   /* déjà allumé : rien à faire */
   const fen = window.open(RELAIS_HISTO + "?fenetre=1", "relaisHistoFidal", "width=520,height=440");
-  const dire = (t, err) => { $("accord-texte").textContent = t; if($("etat-filiation")) etat("etat-filiation", t, err); };
+  const dire = (t, err) => { montrerAccord(err ? "manque" : "en-cours", t); if($("etat-filiation")) etat("etat-filiation", t, err); };
   if(!fen){ dire("La petite fenêtre a été bloquée par le navigateur : autorisez les fenêtres pour VITIS, puis recommencez.", true); return; }
   dire("Accord Google en cours dans la petite fenêtre…");
   relaisPret(() => fen, 180000).then(async (ev) => {
@@ -3085,13 +3103,13 @@ function demanderAccordGoogle(){
     const fermer = () => { try{ fen.postMessage({fidalRelais: "appel", op: "fermer"}, ev.origin); }catch(e){} };
     const aLire = !!(ETAT.parcelles && ETAT.parcelles.length && ETAT.resultats && ETAT.resultats.size && !ETAT.histo);
     if(RH.actif && RH.actif.cadre && await verifierAccordGoogle()){   /* le cadre a reçu l'accord : la fenêtre peut se fermer */
-      fermer(); montrerAccord("ok", "Accord Google donné : la filiation cadastrale sera lue sans autre demande tant que cette page reste ouverte.");
+      fermer(); montrerAccord("ok");
       $("b-filiation-connexion").hidden = true; if(aLire) await filiation(true); return; }
     const ancien = RH.actif; RH.actif = {cible: fen, origine: ev.origin, cadre: null};   /* repli : lecture par la petite fenêtre */
-    try{ if(aLire) await filiation(true); montrerAccord("ok", "Accord Google donné."); }
+    try{ if(aLire) await filiation(true); montrerAccord("manque", "Accord Google donné pour cette lecture seulement : il sera à réactiver pour la suivante."); }
     finally{ fermer(); if(ancien && ancien.cadre) ancien.cadre.remove(); RH.actif = null; } });
 }
-$("b-filiation-connexion").addEventListener("click", demanderAccordGoogle);
+$("b-filiation-connexion").addEventListener("click", () => { if(ACCORD.etat === "en-cours") ACCORD.etat = "manque"; demanderAccordGoogle(); });
 $("b-accord-google").addEventListener("click", demanderAccordGoogle);
 verifierAccordGoogle();
 
