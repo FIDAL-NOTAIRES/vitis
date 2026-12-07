@@ -14,6 +14,61 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
   const ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const auj = () => new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
+  /* envoi 142 : executive summary — pour chaque type d'alerte (numéros de NIVEAUX_RISQUE, index.html), la piste pour l'opération
+     (condition suspensive, garantie, point à négocier) et la partie du rapport qui la détaille. Pistes rédigées par Claude, à relire. */
+  const CONSEIL = {
+    1: "faire établir la nature des droits sur titres ; à défaut, condition suspensive de justification de la pleine propriété.",
+    2: "obtenir les titres ; condition suspensive de justification de la propriété, ou parcelles exclues du périmètre.",
+    3: "faire publier le transfert de propriété au service de la publicité foncière avant la signature (condition suspensive).",
+    4: "qualifier le lien avec la société ; inclure ou exclure expressément ces parcelles du périmètre de l’opération.",
+    5: "vérifier les pouvoirs des organes de la procédure et les autorisations requises avant toute signature.",
+    6: "vérification de second rang, sans incidence directe sur l’opération en principe.",
+    7: "obtenir le relevé du casier ; ajuster la surface plantée retenue pour le prix.",
+    8: "explication à demander au vendeur ; sans incidence directe en principe.",
+    9: "explication à demander au vendeur ; sans incidence directe en principe.",
+    10: "document d’arpentage ou rectification du cadastre à demander ; garantie de contenance à discuter.",
+    11: "vérification de second rang, sans incidence directe sur l’opération en principe.",
+    12: "faire mettre à jour le casier viticole ; ajuster la surface plantée retenue pour le prix.",
+    13: "départager sur pièces (relevé du casier, document d’arpentage).",
+    14: "relancer l’analyse pour compléter le relevé.",
+    15: "obtenir l’attestation de délimitation de l’INAO ; point de prix à négocier, voire condition suspensive.",
+    16: "obtenir l’attestation de délimitation de l’INAO ; incidence sur le prix à mesurer.",
+    17: "point de prix à négocier sur les parcelles concernées.",
+    18: "faire compléter l’attestation de l’INAO ; incidence sur le prix à mesurer.",
+    19: "garantie du vendeur sur la conformité au cahier des charges ; point de prix à négocier (restructuration éventuelle).",
+    20: "vérification à faire sur le relevé du casier et le cahier des charges.",
+    21: "vérifier l’échéance du régime transitoire et son incidence sur la revendication de l’appellation.",
+    22: "obtenir les baux ou conventions d’exploitation ; garantie du vendeur sur les conditions d’exploitation.",
+    23: "obtenir le bail rural ; sa poursuite conditionne l’exploitation après l’opération.",
+    24: "clarifier le mode de faire-valoir ; un bail consenti à un tiers pèse sur la valeur libre.",
+    25: "confirmer sur le relevé du casier ; ajuster la surface plantée retenue pour le prix.",
+    26: "vérifier terme, fermage et preneur ; garantie du vendeur sur l’état des baux.",
+    27: "obtenir l’agrément du bailleur avant la réalisation (condition suspensive).",
+    28: "vérifier les engagements attachés aux aides (reprise ou remboursement) ; garantie ou point de prix.",
+    29: "mesurer l’incidence du classement sur l’usage viticole et sur la valeur.",
+    30: "vérifier le règlement de zone ; sans incidence directe en principe.",
+    31: "mesurer l’emprise de l’emplacement réservé ou de la ZAC ; condition suspensive ou point de prix.",
+    32: "analyser les prescriptions ; incidence possible sur l’usage et la valeur.",
+    33: "vérification de second rang.",
+    34: "établir un accès par titre (servitude de passage) ; condition suspensive à envisager.",
+    35: "vérifier l’accès sur place et sur titres.",
+    36: "obtenir la déclaration d’achèvement et l’attestation de non-contestation de la conformité ; garantie du vendeur.",
+    37: "obtenir les autorisations d’urbanisme ; garantie du vendeur sur la régularité des constructions.",
+    38: "vérification de second rang sur plan.",
+    39: "information de l’acquéreur ; sans incidence directe sur l’opération en principe.",
+    40: "analyser les prescriptions (travaux soumis à l’avis de l’architecte des Bâtiments de France).",
+    41: "état des risques à annexer à l’acte ; information de l’acquéreur.",
+    42: "obtenir les statuts et les comptes à jour.",
+    43: "faire céder ou concéder la marque à la société ; condition de l’opération si la marque est essentielle.",
+    44: "rapprocher le prix de la mutation récente de celui de l’opération.",
+    45: "vérifier le droit de préemption de la SAFER et l’autorisation d’exploiter selon la forme retenue pour l’opération.",
+    46: "faire renouveler la marque avant l’opération.",
+    47: "vérifier que le titre de propriété vise la parcelle sous sa référence actuelle." };
+  const RENVOI = { 1: "3.", 2: "10.", 3: "6.", 4: "6.", 5: "6.", 6: "3.", 7: "3.", 8: "3.", 9: "3.", 10: "3.", 11: "3.", 12: "3.", 13: "3.", 14: "3.",
+    15: "3.", 16: "3.", 17: "10.", 18: "10.", 19: "10.", 20: "10.", 21: "10.", 22: "4.", 23: "10.", 24: "10.", 25: "10.", 26: "10.", 27: "10.", 28: "9.",
+    29: "7.", 30: "7.", 31: "7.", 32: "7.", 33: "7.", 34: "7.", 35: "7.", 36: "8.", 37: "8.", 38: "8.", 39: "5.", 40: "5.", 41: "5.", 42: "6.", 43: "6.",
+    44: "2.", 45: "1.", 46: "6.", 47: "Annexe — filiation" };
+
   /* ---------- envoi 7 (30/11/2026) : plans de cadastre dans le rapport, une page par commune ----------
      Dessin vectoriel des parcelles (sans fond de carte, donc sans dépendre d'un serveur de tuiles) :
      détenues en vigne (bordeaux), autres (gris), à regarder (contour orange), supposées louées (bleu),
@@ -501,6 +556,81 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       corps.splice(rangSommaire, 0, new Paragraph({ children: [t("Sommaire", { size: 28, bold: true, color: ACCENT })], spacing: { before: 320, after: 240 },
         border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: ACCENT, space: 4 } } }), ...lignesSommaire,
         p("Un clic sur un titre (Ctrl + clic dans Word) mène à la partie correspondante.", { size: 16, italics: true, color: GRIS, before: 160 }), new Paragraph({ children: [new PageBreak()] }));
+    }
+
+    /* ---------- envoi 142 (07/12/2026, arbitrage vocal de JFD, 19 h 35-19 h 46) : EXECUTIVE SUMMARY en tête du rapport ----------
+       Une page, avant le sommaire : périmètre ; verdict d'ensemble ; les trois alertes les plus lourdes (pastille de couleur, nombre,
+       piste pour l'opération, renvoi à la partie détaillée) ; pièces et sources manquantes avec la raison de leur absence ; valeur sur
+       une ligne (« estimation arithmétique, à titre indicatif ») ; date, auteur et version du dossier. Titre gardé en anglais (JFD). */
+    {
+      const R = (annexes || {}).resume || {}, VY2 = ETAT.voyants, es = [];
+      const FOND2 = { canard: "0E6E6B", jaune: "C99A00", orange: "C8651B", carmin: "9B1B30" }, COUL_NIV = { eleve: "carmin", moyen: "orange", faible: "jaune" };
+      const RANG = { faible: 1, moyen: 2, eleve: 3 }, LIBN = { faible: "faible", moyen: "moyen", eleve: "élevé" };
+      const vers = (prefixe) => plan.find((x) => x.texte.indexOf(prefixe) === 0);
+      const lien = (prefixe) => { const c = vers(prefixe); if (!c) return [t("partie " + prefixe, { size: 17, color: GRIS })];
+        const r = new TextRun({ text: "→ " + c.texte, font: POLICE, size: 17, color: ACCENT, underline: {} });
+        return [t("Détail : ", { size: 17, color: GRIS }), InternalHyperlink ? new InternalHyperlink({ anchor: c.id, children: [r] }) : r]; };
+      const sansBord = { style: BorderStyle.NONE, size: 0, color: "FFFFFF" };
+      const ligneEs = (texte) => new Paragraph({ children: [t(texte, { size: 22, bold: true, color: ACCENT })], spacing: { before: 220, after: 90 }, keepNext: true });
+      const communes = new Set((ETAT.parcelles || []).map((x) => x.commune || String(x.ref || "").slice(0, 5)).filter(Boolean));
+      const dateDonnees = R.analyseLe ? new Date(R.analyseLe).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : auj();
+      es.push(new Paragraph({ children: [t("Executive summary", { size: 34, bold: true, color: ACCENT })], spacing: { after: 120 },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: ACCENT, space: 4 } } }));
+      /* périmètre */
+      es.push(p([t("Périmètre : ", { bold: true, size: 19 }), t((soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "") + " — " + nf.format(nbDetenues) + " parcelle" + (nbDetenues > 1 ? "s" : "") + ", " + ha(contDetenue) + " ha, sur " + nf.format(communes.size) + " commune" + (communes.size > 1 ? "s" : "") + " — données relevées le " + dateDonnees + ".", { size: 19 })], { after: 160 }));
+      /* verdict */
+      const alertes = VY2 ? (VY2.alertes || []).slice() : [];
+      const haut = alertes.reduce((r, x) => Math.max(r, RANG[x.niveau] || 0), 0), coulV = ["canard", "jaune", "orange", "carmin"][haut];
+      const VERDICT = {
+        carmin: ["Risque élevé", "Au moins un point est susceptible d’affecter la réalisation ou les conditions de l’opération : il appelle une vérification avant tout engagement."],
+        orange: ["Risque moyen", "Des points appellent des pièces ou une analyse ; à ce stade, ils ne mettent pas en cause la réalisation de l’opération."],
+        jaune: ["Risque faible", "Seules des vérifications de second rang sont relevées."],
+        canard: ["Aucun point relevé", "Rien n’est relevé au vu des sources interrogées."] };
+      es.push(ligneEs("Verdict d’ensemble"));
+      if (VY2) {
+        const cpt = (n) => alertes.filter((x) => x.niveau === n).length;
+        es.push(new Table({ width: { size: 9638, type: WidthType.DXA }, columnWidths: [260, 9378], rows: [new TableRow({ children: [
+          new TableCell({ width: { size: 260, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, color: "auto", fill: FOND2[coulV] }, borders: { top: sansBord, bottom: sansBord, left: sansBord, right: sansBord }, children: [new Paragraph("")] }),
+          new TableCell({ width: { size: 9378, type: WidthType.DXA }, borders: { top: sansBord, bottom: sansBord, left: sansBord, right: sansBord }, margins: { top: 60, bottom: 60, left: 140, right: 80 }, children: [
+            new Paragraph({ children: [t(VERDICT[coulV][0] + ". ", { size: 21, bold: true, color: FOND2[coulV] }), t(VERDICT[coulV][1], { size: 20 })] }),
+            new Paragraph({ spacing: { before: 60 }, children: [t(alertes.length ? nf.format(alertes.length) + " type" + (alertes.length > 1 ? "s" : "") + " d’alerte relevé" + (alertes.length > 1 ? "s" : "") + " : " + cpt("eleve") + " élevé" + (cpt("eleve") > 1 ? "s" : "") + ", " + cpt("moyen") + " moyen" + (cpt("moyen") > 1 ? "s" : "") + ", " + cpt("faible") + " faible" + (cpt("faible") > 1 ? "s" : "") + "." : "Aucune alerte.", { size: 18, color: GRIS })] })] })] })] }));
+      } else es.push(p("Voyants non calculés : l’analyse du dossier est à lancer avant de produire ce rapport.", { italics: true, color: GRIS }));
+      /* trois alertes les plus lourdes */
+      const tri = alertes.sort((a, b) => (RANG[b.niveau] || 0) - (RANG[a.niveau] || 0) || b.nb - a.nb).slice(0, 3);
+      if (tri.length) {
+        es.push(ligneEs(tri.length > 1 ? "Les " + tri.length + " alertes les plus lourdes" : "L’alerte relevée"));
+        tri.forEach((x) => {
+          const c = COUL_NIV[x.niveau] || "jaune", ren = RENVOI[x.n] || "11.";
+          es.push(new Table({ width: { size: 9638, type: WidthType.DXA }, columnWidths: [260, 9378], rows: [new TableRow({ children: [
+            new TableCell({ width: { size: 260, type: WidthType.DXA }, shading: { type: ShadingType.CLEAR, color: "auto", fill: FOND2[c] }, borders: { top: sansBord, bottom: sansBord, left: sansBord, right: sansBord }, children: [new Paragraph("")] }),
+            new TableCell({ width: { size: 9378, type: WidthType.DXA }, borders: { top: sansBord, bottom: { style: BorderStyle.SINGLE, size: 4, color: "DADFE4" }, left: sansBord, right: sansBord }, margins: { top: 50, bottom: 70, left: 140, right: 80 }, children: [
+              new Paragraph({ children: [t(x.lib, { size: 20, bold: true }), t("  —  " + nf.format(x.nb) + " cas" + " ; risque " + LIBN[x.niveau], { size: 18, color: GRIS })] }),
+              new Paragraph({ spacing: { before: 40 }, children: [t("Pour l’opération : ", { size: 18, bold: true, color: FOND2[c] }), t(CONSEIL[x.n] || "point à vérifier sur pièces.", { size: 18 })] }),
+              new Paragraph({ spacing: { before: 40 }, children: lien(ren) })] })] })] }));
+          es.push(p("", { after: 60 }));
+        });
+        if (alertes.length > 3) es.push(p((alertes.length > 4 ? "Les " + (alertes.length - 3) + " autres alertes figurent dans les parties détaillées" : "L’autre alerte figure dans la partie détaillée") + " du rapport.", { size: 17, italics: true, color: GRIS }));
+      }
+      /* pièces et sources manquantes, avec la raison de leur absence */
+      es.push(ligneEs("Ce qui manque encore pour conclure"));
+      const manque = [];
+      if (Array.isArray(R.pieces)) R.pieces.filter((x) => x.statut !== "recue").forEach((x) => manque.push([x.libelle || x.cle,
+        x.statut === "demandee" ? "demandée le " + (x.demandee_le ? new Date(x.demandee_le).toLocaleDateString("fr-FR") : "?") + (x.dest_nom || x.dest ? " à " + (x.dest_nom || x.dest) : "") + ", non reçue" + (x.relances ? " (" + x.relances + " relance" + (x.relances > 1 ? "s" : "") + ")" : "") : "jamais demandée"]));
+      (R.erreurs || []).forEach((e) => manque.push(["Source : " + String(e).replace(/ \(.*$/, ""), "service sans réponse lors de l’analyse (" + (String(e).match(/\((.*)\)$/) || [, "erreur"])[1] + ")"]));
+      const sansRep = alertes.find((x) => x.n === 14); if (sansRep) manque.push(["Registre parcellaire ou appellations", "service sans réponse pour " + nf.format(sansRep.nb) + " parcelle" + (sansRep.nb > 1 ? "s" : "")]);
+      if (!R.risquesCommandes && !(ETAT.risques && ETAT.risques.fin)) manque.push(["État des risques (RISQUES)", "non commandé lors de cet audit (commande à la demande)"]);
+      if (manque.length) es.push(tableau(["Élément", "Raison de l’absence"], manque, [], [52, 48]));
+      else es.push(p(Array.isArray(R.pieces) ? "Toutes les pièces attendues sont reçues et toutes les sources ont répondu." : "Toutes les sources ont répondu. Liste des pièces non disponible : dossier non ouvert dans VITIS.", { size: 19 }));
+      if (!Array.isArray(R.pieces) && manque.length) es.push(p("Liste des pièces non disponible : dossier non ouvert dans VITIS.", { size: 17, italics: true, color: GRIS }));
+      /* valeur, une ligne */
+      const val = [];
+      if (V && V.evaluees && V.evaluees.length) val.push("vignes " + nf.format(V.bas) + " € à " + nf.format(V.haut) + " €");
+      if (ETAT.terres && ETAT.terres.detenues && ETAT.terres.detenues.n) val.push("terres " + nf.format(ETAT.terres.detenues.bas) + " € à " + nf.format(ETAT.terres.detenues.haut) + " €");
+      es.push(p([t("Valeur indicative : ", { size: 18, bold: true }), t((val.join(" ; ") || "non calculée") + " — estimation arithmétique, à titre indicatif (barèmes 2025).", { size: 18, color: GRIS })], { before: 220 }));
+      /* date, auteur, version */
+      es.push(p("Établi le " + auj() + (R.auteur ? " par " + R.auteur : "") + (R.version ? " — version n° " + R.version + " du dossier" : " — dossier non enregistré en base") + ".", { size: 16, italics: true, color: GRIS, before: 160 }));
+      es.push(new Paragraph({ children: [new PageBreak()] }));
+      corps.splice(rangSommaire, 0, ...es);
     }
 
     const pied = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
