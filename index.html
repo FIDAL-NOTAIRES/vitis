@@ -365,7 +365,7 @@
       <div class="nom" id="qui-societe"></div>
       <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
-      <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bordeaux)">Rapport Word</button>
+      <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bleu nuit)">Rapport Word</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
@@ -2200,7 +2200,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=36");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=37");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -2223,7 +2223,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=36");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=37");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -3602,7 +3602,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=36");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=37");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
