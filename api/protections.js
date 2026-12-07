@@ -32,6 +32,14 @@ function boite(geoms) {
   const m = 0.0005;   // une cinquantaine de mètres de marge
   return { type: 'Polygon', coordinates: [[[x0 - m, y0 - m], [x1 + m, y0 - m], [x1 + m, y1 + m], [x0 - m, y1 + m], [x0 - m, y0 - m]]] };
 }
+// envoi 137 (07/12/2026, JFD : « ok pour 4 ») : avant le croisement exact (coûteux sur les grandes zones), on écarte les couples
+// parcelle / zone dont les rectangles englobants ne se touchent pas.
+function rect(g) {
+  let x0 = 180, y0 = 90, x1 = -180, y1 = -90;
+  const voir = (c) => { if (typeof c[0] === 'number') { if (c[0] < x0) x0 = c[0]; if (c[0] > x1) x1 = c[0]; if (c[1] < y0) y0 = c[1]; if (c[1] > y1) y1 = c[1]; } else c.forEach(voir); };
+  voir(g.coordinates); return [x0, y0, x1, y1];
+}
+const seTouchent = (a, b) => a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3];
 async function couche(c, geom) {
   const u = new URL(CARTO + c.url);
   u.searchParams.set('geom', JSON.stringify(geom));
@@ -52,14 +60,16 @@ export default async function handler(req, res) {
   const resultats = new Map(parcelles.map((p) => [p.ref, { ref: p.ref, protections: [] }]));
   const indisponibles = [];
   for (const [commune, liste] of parCommune) {
-    const env = boite(liste.map((p) => p.geometrie));
+    const env = boite(liste.map((p) => p.geometrie)), rects = new Map(liste.map((p) => [p.ref, rect(p.geometrie)]));
     const reponses = await Promise.allSettled(COUCHES.map((k) => couche(k, env)));
     reponses.forEach((rep, i) => {
       const k = COUCHES[i];
       if (rep.status === 'rejected') { indisponibles.push({ commune, couche: k.famille, motif: String(rep.reason && rep.reason.message || rep.reason) }); return; }
       for (const f of rep.value) {
         if (!f.geometry) continue;
+        let rf; try { rf = rect(f.geometry); } catch { rf = null; }
         for (const p of liste) {
+          if (rf && !seTouchent(rf, rects.get(p.ref))) continue;
           const fp = { type: 'Feature', properties: {}, geometry: p.geometrie };
           let s = 0;
           try { const x = intersect(featureCollection([fp, f])); s = x ? area(x) : 0; } catch { s = 0; }
