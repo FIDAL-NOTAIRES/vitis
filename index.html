@@ -2191,10 +2191,18 @@ $("controle-pieces").addEventListener("click", async (ev) => {
 /* envoi 114 (07/12/2026, JFD : « je veux que le journal du dossier arrive pile sous la barre de pendant ce temps, idem pour compléter
    les membres du dossier ») : l'en-tête (fil, nom, bandeau d'analyse, « Pendant ce temps ») reste collé en haut de l'écran ; on fait
    donc arriver le bloc visé juste sous son bord inférieur, au lieu de le centrer (il passait sous l'en-tête). */
+/* envoi 120 (07/12/2026, JFD : « je ne tombe pas encore pile sur le bon emplacement ») : le contenu de l'onglet se complète encore
+   après le premier défilement (pièces déposées, destinataires), ce qui repoussait le bloc visé plus bas. On recale donc la position
+   à trois reprises (0,6 s, 1,2 s, 2 s), sans animation, tant que l'écart dépasse 6 px ; un défilement fait à la main entre-temps
+   arrête les recalages. */
 function sousBandeau(el){
   if(!el) return;
-  setTimeout(() => { const t = document.querySelector(".tete"), bas = t ? t.getBoundingClientRect().bottom : 0;
-    window.scrollTo({top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - bas - 10), behavior: "smooth"}); }, 60);
+  const ecart = () => { const t = document.querySelector(".tete"), bas = t ? t.getBoundingClientRect().bottom : 0; return el.getBoundingClientRect().top - bas - 10; };
+  let attendu = null, stop = false;
+  const main = () => { stop = true; }; ["wheel", "touchstart", "keydown"].forEach((ev) => window.addEventListener(ev, main, {once: true, passive: true}));
+  setTimeout(() => { attendu = Math.max(0, window.scrollY + ecart()); window.scrollTo({top: attendu, behavior: "smooth"}); }, 60);
+  [600, 1200, 2000].forEach((ms, i) => setTimeout(() => { if(stop) return; const d = ecart(); if(Math.abs(d) > 6) window.scrollTo({top: Math.max(0, window.scrollY + d), behavior: "auto"});
+    if(i === 2) ["wheel", "touchstart", "keydown"].forEach((ev) => window.removeEventListener(ev, main)); }, ms));
 }
 /* La fiche du dossier vient sous le bandeau le temps de la saisie, puis regagne sa place sous le nom de la société. */
 function ficheSousBandeau(){
@@ -2212,7 +2220,8 @@ $("pendant").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-pendant]"); if(!b) return;
   const quoi = b.dataset.pendant;
   if(quoi === "demandes"){ onglet("demandes"); sousBandeau(document.querySelector('[data-panneau="demandes"] .dem-grille') || document.querySelector('[data-panneau="demandes"]')); }
-  else if(quoi === "contacts"){ onglet("demandes"); sousBandeau(document.querySelector('[data-panneau="demandes"] .dem-contacts')); }
+  else if(quoi === "contacts"){ onglet("demandes"); const c = document.querySelector('[data-panneau="demandes"] .dem-contacts');
+    const titre = c && c.previousElementSibling && c.previousElementSibling.classList.contains("dem-titre") ? c.previousElementSibling : c; sousBandeau(titre); }
   else if(quoi === "depot"){ const f = document.querySelector('[data-panneau="demandes"] .f-depot') || document.querySelector(".f-depot"); onglet("demandes"); if(f) f.click(); }
   else if(quoi === "fiche"){ if(typeof e94Fiche === "function") ficheSousBandeau(); }
   else if(quoi === "journal"){ onglet("synthese"); const j = $("e94-journal"); if(j){ j.open = true; sousBandeau(j); } }
