@@ -152,6 +152,16 @@
   #acces-bandeau{position:fixed;left:12px;bottom:12px;z-index:9000;padding:6px 10px;border-left:4px solid #B8650F;background:#FFF4E8;font-size:12.5px;color:#0F2238;border-radius:3px}
   .dem-barre .qui{flex:1 1 100%;font-size:12.5px;color:var(--gris)}
   .dem-barre .qui b{color:var(--texte)}
+  /* envoi 88 : pièces déposées — zone de dépôt et tableau de ce qu'on a et de ce qui a été lu */
+  .depot{border:1px dashed var(--trait);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:var(--papier)}
+  .depot.survol{border-color:var(--bordeaux);background:var(--bordeaux-clair)}
+  .depot-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+  .depot-t b{font:400 18px/1.2 Georgia,"Times New Roman",serif;color:var(--accent-texte)}
+  .depot-t label{cursor:pointer}
+  .depot table{width:100%;margin-top:10px;font-size:13px}
+  .depot td,.depot th{vertical-align:top}
+  .depot .lu{color:var(--vert);font-weight:600}.depot .partiel{color:var(--orange);font-weight:600}.depot .inconnu{color:var(--carmin);font-weight:600}
+  .depot select{max-width:260px}
   .dem-barre{position:sticky;bottom:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:14px -18px -16px;padding:12px 18px;background:var(--papier);border-top:2px solid var(--bordeaux);border-radius:0 0 12px 12px;box-shadow:0 -6px 16px rgba(0,0,0,.18)}
   .dem-barre .detail{font-size:13px;color:var(--gris);flex:1 1 260px;min-width:0}
   .dem-barre .detail b{color:var(--texte)}
@@ -488,6 +498,7 @@
         <div class="syn-soc" id="syn-soc"></div>
         <div class="chiffres" id="chiffres-synthese"></div>
       </div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. Ils sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
         <div class="syn-carte" id="voyants" hidden></div>
@@ -673,6 +684,7 @@
       <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Cliquez sur une pièce : les quatre paniers apparaissent, cliquez sur celui du destinataire ; la pièce se grise et descend en bas de liste (un nouveau clic permet de la changer de panier ou de la retirer). La barre du bas, toujours visible, génère d’un clic les brouillons de courriel de tous les paniers garnis, signature comprise ; une fois un courriel envoyé depuis votre messagerie, répondez « Oui » sous son panier : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
       <p class="etat" id="dem-etat"></p>
       <div class="dem-alerte" id="dem-alerte" hidden></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. Ils sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="complet"></div></div>
       <div class="dem-titre">Destinataires du dossier</div>
       <div class="dem-contacts" id="dem-contacts"></div>
       <div class="dem-grille">
@@ -858,7 +870,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -1789,6 +1801,7 @@ function contact(k){
 const nomContact = (c) => [c.prenom, c.nom].filter(Boolean).join(" ");
 function majDemandes(){
   if(!$("dem-liste")) return;
+  rapprocherDepots(); majDepots();
   const D = ETAT.dossier || dossierVide(), toutes = piecesDuDossier(), dansPanier = new Set(Object.values(D.paniers).flat());
   const visibles = toutes.filter((x) => x.statut !== "recue"), recues = toutes.filter((x) => x.statut === "recue");
   [...SEL].forEach((k) => { if(!visibles.some((x) => x.cle === k)) SEL.delete(k); });
@@ -1830,7 +1843,7 @@ function majDemandes(){
     sauverDossier(); majDemandes(); }));
   $("dem-sel").textContent = SEL.size ? "Cliquez sur le panier voulu sous la pièce." : "Cliquez sur une pièce, puis sur son panier : elle se grise et descend en bas de liste.";
   $("dem-recues").innerHTML = recues.length ? '<details><summary>' + recues.length + " pièce" + (recues.length > 1 ? "s" : "") + " reçue" + (recues.length > 1 ? "s" : "") + "</summary><ul>"
-    + recues.map((x) => "<li>" + echap(x.libelle) + ' <span class="aide">(reçue le ' + dateCourte(x.recue_le) + ')</span> <button type="button" class="lien" data-annuler="' + echap(x.cle) + '">annuler</button></li>').join("") + "</ul></details>" : "";
+    + recues.map((x) => "<li>" + echap(x.libelle) + ' <span class="aide">(reçue le ' + dateCourte(x.recue_le) + (x.par_depot ? ", déposée : « " + echap(x.par_depot) + " »" : "") + ')</span>' + (x.par_depot ? "" : ' <button type="button" class="lien" data-annuler="' + echap(x.cle) + '">annuler</button>') + "</li>").join("") + "</ul></details>" : "";
   $("dem-recues").querySelectorAll("[data-annuler]").forEach((b) => b.addEventListener("click", () => {
     const e = D.pieces[b.dataset.annuler]; if(e){ e.statut = e.demandee_le ? "demandee" : null; delete e.recue_le; } sauverDossier(); majDemandes(); }));
   majPaniers(); majEtatDossier(); majSynthese();
@@ -3139,6 +3152,7 @@ function afficherRisques(){
    « 330268 A0051 » → 33268 000 0A 0051 ; « 330268091 D0189 » → 33268 091 0D 0189 ; ancienne commune « 330091 » → préfixe 091. */
 async function lirePieces(fichiers){
   etat("etat-cepages", "Lecture des pièces…");
+  DEPOT.file = fichiers.map((f) => ({fichier: f.name, texte: "en attente"})); majDepots();
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
@@ -3146,8 +3160,12 @@ async function lirePieces(fichiers){
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
-      const r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => etat("etat-cepages", t), nom: f.name});
-      r.fichier = f.name; lus.push(r);
+      const enCours = DEPOT.file.find((x) => x.fichier === f.name); if(enCours){ enCours.texte = "lecture en cours…"; majDepots(); }
+      let r;
+      try{ r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => { etat("etat-cepages", t); if(enCours){ enCours.texte = t; majDepots(); } }, nom: f.name}); }
+      catch(x){ r = {type: "inconnu", erreur: String((x && x.message) || x)}; }
+      r.fichier = f.name; lus.push(r); noterDepot(r);
+      DEPOT.file = DEPOT.file.filter((x) => x.fichier !== f.name); majDepots();
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r; else if(r.type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== r.fichier).concat([r]);
       else if(r.type === "prix_vins"){ if(r.modificatif && !r.prix.length) ETAT.prixVinsModif = r; else ETAT.prixVins = r; }
     }
@@ -3157,9 +3175,128 @@ async function lirePieces(fichiers){
     /* envoi 67 : le relevé du casier devient la surface en vigne de référence : synthèse, écarts et valeur recalculés */
     if(lus.some((r) => r.type === "cvi") && ETAT.resultats && ETAT.resultats.size){ afficher(); if(ETAT.bareme){ await valoriser(); await valoriserTerres(); } }
     if(ETAT.resultats && ETAT.resultats.size) voyants();   /* envoi 54 */
+    sauverLectures(); majDemandes();   /* envoi 88 : ce qui a été lu est gardé au dossier ; les pièces attendues passent « reçues » */
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
+  DEPOT.file = []; majDepots();
 }
 $("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if(f.length) lirePieces(f); });
+
+/* ==================== envoi 88 (07/12/2026, demande de JFD) : alimentation en pièces ====================
+   « Comment on le fait de manière simple, comment je vérifie ce que j'ai, l'état d'avancement de l'analyse des pièces. »
+   Arbitrage : on garde le RÉSULTAT de la lecture dans le dossier, pas le PDF. Une zone de dépôt en tête de la Synthèse et de
+   la Demande de pièces (bouton ou glisser-déposer) ; chaque pièce déposée a sa ligne : nature reconnue, date, qui, lecture
+   (entière, partielle, non reconnue) et ce qui en a été tiré. Le casier et l'attestation de l'INAO déposés font passer la
+   pièce attendue à « reçue » d'office ; une pièce non reconnue se rattache à la main à une pièce attendue. À la réouverture
+   du dossier, tout est relu depuis la base (table vitis_lectures) : plus besoin de redéposer. */
+const DEPOT = {file: []};
+const NATURES = {cvi: "Relevé du casier viticole", dr: "Déclaration de récolte", inao: "Attestation de délimitation de l’INAO", bail: "Bail rural", prix_vins: "Arrêté du prix des vins", inconnu: "Non reconnue"};
+const haD = (m2) => ha(m2 || 0) + " ha";
+function resumeLecture(r){
+  const pl = (n, mot) => nf.format(n) + " " + mot + (n > 1 ? "s" : "");
+  if(r.type === "cvi"){ const lu = r.total_lu_m2 || 0, rel = r.total_releve_m2, n = (r.plantees || []).length;
+    const entier = rel != null && Math.abs(lu - rel) <= Math.max(100, rel * 0.01);
+    return {etat: !n ? "partiel" : entier || rel == null ? "lu" : "partiel", resume: "Extrait du " + (r.edite_le || "?") + " : " + pl(n, "sous-parcelle") + " plantée" + (n > 1 ? "s" : "") + ", " + haD(lu)
+      + (rel == null ? " (total du relevé non retrouvé)" : entier ? " (total identique à celui du relevé)" : " lus pour " + haD(rel) + " au relevé")}; }
+  if(r.type === "dr"){ const n = (r.produits || []).length; return {etat: n ? "lu" : "partiel", resume: "Campagne " + (r.campagne || "?") + " : " + pl(n, "produit") + " déclaré" + (n > 1 ? "s" : "")}; }
+  if(r.type === "inao"){ const n = (r.parcelles || []).length, trous = (r.pages_sans_tableau || []).length;
+    return {etat: n && !trous ? "lu" : "partiel", resume: (r.attestation ? "N° " + r.attestation : "Numéro non lu") + (r.delivree_le ? " du " + r.delivree_le : "") + " : " + pl(n, "parcelle")
+      + (r.lecture === "optique" ? " (scan, lecture optique" + (trous ? ", " + pl(trous, "page") + " sans tableau lisible" : "") + ")" : "")}; }
+  if(r.type === "bail"){ const n = (r.parcelles || []).length; return {etat: n ? "lu" : "partiel", resume: pl(n, "parcelle") + " désignée" + (n > 1 ? "s" : "") + (r.date_acte ? ", acte du " + dateCourte(r.date_acte) : "") + (n ? "" : " : désignation non lue")}; }
+  if(r.type === "prix_vins"){ const n = (r.prix || []).length; return {etat: n && !r.douteux ? "lu" : "partiel", resume: (r.modificatif ? "Arrêté modificatif" : "Arrêté") + (r.date_arrete ? " du " + dateCourte(r.date_arrete) : "") + ", récolte " + (r.recolte || "?") + " : " + nf.format(n) + " prix lu" + (n > 1 ? "s" : "") + (r.douteux ? ", " + r.douteux + " douteux" : "")}; }
+  return {etat: "inconnu", resume: r.erreur ? "Lecture impossible : " + r.erreur : r.scan ? "Document scanné dont la nature n’a pas été reconnue." : "Nature non reconnue : VITIS lit le casier viticole, la déclaration de récolte, l’attestation de l’INAO, les baux ruraux et l’arrêté du prix des vins."};
+}
+function noterDepot(r){
+  const type = NATURES[r.type] ? r.type : "inconnu", L = resumeLecture(Object.assign({}, r, {type}));
+  const unique = type === "bail" || type === "inconnu" ? (d) => d.fichier === r.fichier : (d) => d.type === type || d.fichier === r.fichier;
+  const ancien = (ETAT.depots || []).find((d) => d.fichier === r.fichier);
+  ETAT.depots = (ETAT.depots || []).filter((d) => !unique(d)).concat([{fichier: r.fichier, type, le: new Date().toISOString(), par: moi() || "", etat: L.etat, resume: L.resume, rattache: type === "inconnu" && ancien ? ancien.rattache || null : null}]);
+}
+function lecturesGardees(){ return {depots: ETAT.depots || [], cvi: ETAT.cvi || null, dr: ETAT.dr || null, inao: ETAT.inao || null, baux: ETAT.baux || [], prixVins: ETAT.prixVins || null, prixVinsModif: ETAT.prixVinsModif || null}; }
+async function sauverLectures(){
+  const soc = ETAT.societe; if(!soc) return;
+  const d = lecturesGardees();
+  try{ localStorage.setItem("vitis-lectures-" + soc.siren, JSON.stringify(d)); }catch(e){}
+  try{ const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "lectures", siren: soc.siren, donnees: d})});
+    if(!r.ok){ const x = await r.json().catch(() => ({})); throw new Error(x.erreur || "erreur " + r.status); } ETAT.lecturesErreur = null;
+  }catch(e){ ETAT.lecturesErreur = "Lecture gardée sur ce poste seulement (base injoignable : " + (e.message || e) + ")."; }
+  majDepots();
+}
+async function chargerLectures(soc){
+  let d = null;
+  try{ const r = await accesAppel("/api/entreprises?lectures=" + encodeURIComponent(soc.siren)); const x = await r.json(); if(r.ok) d = x.lectures; else throw new Error(x.erreur || "erreur " + r.status); ETAT.lecturesErreur = null;
+  }catch(e){ try{ d = JSON.parse(localStorage.getItem("vitis-lectures-" + soc.siren) || "null"); }catch(e2){} }
+  if(ETAT.societe !== soc) return;
+  if(!d){ majDepots(); return; }
+  /* un dépôt fait pendant le chargement l'emporte sur ce qui était gardé */
+  const neufs = new Set((ETAT.depots || []).map((x) => x.type + "|" + x.fichier));
+  if(!ETAT.cvi) ETAT.cvi = d.cvi || null; if(!ETAT.dr) ETAT.dr = d.dr || null; if(!ETAT.inao) ETAT.inao = d.inao || null;
+  if(!ETAT.prixVins) ETAT.prixVins = d.prixVins || null; if(!ETAT.prixVinsModif) ETAT.prixVinsModif = d.prixVinsModif || null;
+  const bauxLa = new Set((ETAT.baux || []).map((b) => b.fichier)); ETAT.baux = (ETAT.baux || []).concat((d.baux || []).filter((b) => !bauxLa.has(b.fichier)));
+  ETAT.depots = (d.depots || []).filter((x) => !neufs.has(x.type + "|" + x.fichier) && !(ETAT.depots || []).some((y) => y.type === x.type && x.type !== "bail" && x.type !== "inconnu")).concat(ETAT.depots || []);
+  try{ afficherCVI(); if(ETAT.resultats && ETAT.resultats.size){ afficher(); voyants(); } }catch(e){}
+  if(ETAT.dossier) majDemandes(); else majDepots();
+}
+/* pièces attendues que le dépôt fait passer « reçues » : le casier (sauf quand VITIS en réclame un extrait plus récent), l'attestation
+   de l'INAO, la déclaration de récolte ; les baux ne le sont jamais d'office (un bail déposé ne couvre pas toutes les parcelles) */
+const REGLES_DEPOT = [["cvi", /^Relevé du casier viticole/i, /en obtenir un extrait à jour/i], ["inao", /^Attestation de délimitation parcellaire de l.INAO pour les parcelles en vigne/i, null], ["dr", /^Déclaration de récolte/i, null]];
+function rapprocherDepots(){
+  const D = ETAT.dossier, dep = ETAT.depots || []; if(!D || !dep.length) return;
+  let change = false;
+  const marquer = (k, libelle, d) => { const e = D.pieces[k] = Object.assign(D.pieces[k] || {}, {libelle}); if(e.statut === "recue") return;
+    e.statut = "recue"; e.recue_le = d.le; e.par_depot = d.fichier; Object.keys(D.paniers).forEach((p) => { D.paniers[p] = D.paniers[p].filter((y) => y !== k); }); change = true; };
+  REGLES_DEPOT.forEach(([t, re, sauf]) => { const d = dep.find((x) => x.type === t); if(!d) return;
+    (ETAT.piecesTexte || []).forEach((lib) => { if(re.test(lib) && !(sauf && sauf.test(lib))) marquer(cleP(lib), lib, d); });
+    Object.entries(D.pieces).forEach(([k, e]) => { if(e.statut === "demandee" && re.test(e.libelle || "") && !(sauf && sauf.test(e.libelle || ""))) marquer(k, e.libelle, d); }); });
+  dep.forEach((d) => { if(!d.rattache) return; const x = piecesDuDossier().find((p) => p.cle === d.rattache); if(x) marquer(x.cle, x.libelle, d); });
+  if(change) sauverDossier();
+}
+function retirerDepot(fichier, type){
+  const d = (ETAT.depots || []).find((x) => x.fichier === fichier && x.type === type); if(!d) return;
+  if(!confirm("Retirer « " + fichier + " » du dossier ? Ce que VITIS en avait tiré est effacé ; la pièce redevient attendue.")) return;
+  ETAT.depots = ETAT.depots.filter((x) => x !== d);
+  if(type === "cvi"){ ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.cviRapprochement = null; } else if(type === "dr") ETAT.dr = null; else if(type === "inao"){ ETAT.inao = null; ETAT.inaoRapprochement = null; }
+  else if(type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== fichier); else if(type === "prix_vins"){ ETAT.prixVins = null; ETAT.prixVinsModif = null; }
+  const D = ETAT.dossier; if(D) Object.values(D.pieces).forEach((e) => { if(e.par_depot === fichier && e.statut === "recue"){ e.statut = e.demandee_le ? "demandee" : null; delete e.recue_le; delete e.par_depot; } });
+  sauverLectures(); if(D) sauverDossier();
+  try{ afficherCVI(); if(ETAT.resultats && ETAT.resultats.size){ afficher(); voyants(); } }catch(e){}
+  majDemandes();
+}
+function majDepots(){
+  const dep = (ETAT.depots || []).slice().sort((a, b) => String(b.le).localeCompare(String(a.le))), file = DEPOT.file || [];
+  const lib = {lu: "Lue", partiel: "Lue en partie", inconnu: "Non reconnue"};
+  const attendues = ETAT.dossier && ETAT.piecesTexte ? piecesDuDossier().filter((x) => x.statut !== "recue") : [];
+  const reconnues = dep.filter((d) => d.type !== "inconnu").length, aVoir = dep.filter((d) => d.etat !== "lu").length;
+  document.querySelectorAll("[data-depot]").forEach((z) => {
+    const cadre = z.querySelector(".depot-liste"), court = cadre.dataset.detail === "court";
+    z.querySelector(".depot-etat").textContent = file.length ? "Lecture en cours : " + file.map((f) => "« " + f.fichier + " » (" + f.texte + ")").join(" ; ") : ETAT.lecturesErreur || "";
+    z.querySelector(".depot-etat").className = "etat depot-etat" + (!file.length && ETAT.lecturesErreur ? " erreur" : "");
+    if(!dep.length && !file.length){ cadre.innerHTML = '<p class="aide" style="margin:8px 0 0">' + (ETAT.societe ? "Aucune pièce déposée pour ce dossier." : "Choisissez d’abord la société.") + "</p>"; return; }
+    if(court){ cadre.innerHTML = '<p class="petit" style="margin:8px 0 0">' + nf.format(dep.length) + " pièce" + (dep.length > 1 ? "s" : "") + " déposée" + (dep.length > 1 ? "s" : "") + " : "
+      + dep.map((d) => "<span class=\"" + d.etat + "\">" + echap(NATURES[d.type] || d.type) + "</span>").join(", ") + (aVoir ? " — " + aVoir + " à regarder" : "")
+      + ' · <button type="button" class="lien" data-voir-depots>voir le détail</button></p>';
+      const b = cadre.querySelector("[data-voir-depots]"); if(b) b.addEventListener("click", () => onglet("demandes")); return; }
+    cadre.innerHTML = '<div class="defile"><table style="min-width:640px"><thead><tr><th>Pièce déposée</th><th>Nature reconnue</th><th>Déposée</th><th>Lecture</th><th>Ce que VITIS en a tiré</th><th></th></tr></thead><tbody>'
+      + file.map((f) => "<tr><td>" + echap(f.fichier) + '</td><td colspan="5" class="aide">' + echap(f.texte) + "</td></tr>").join("")
+      + dep.map((d, i) => "<tr><td>" + echap(d.fichier) + "</td><td>" + echap(NATURES[d.type] || d.type) + "</td><td>" + dateCourte(d.le) + (d.par ? '<br><span class="aide">' + echap(d.par) + "</span>" : "") + "</td>"
+        + '<td class="' + d.etat + '">' + lib[d.etat] + "</td><td>" + echap(d.resume)
+        + (d.type === "inconnu" ? '<br><select data-rattacher="' + i + '"><option value="">' + (attendues.length || d.rattache ? "La rattacher à une pièce attendue…" : "Aucune pièce attendue : lancez l’analyse") + "</option>"
+          + attendues.map((x) => '<option value="' + echap(x.cle) + '">' + echap(x.libelle.length > 90 ? x.libelle.slice(0, 88) + "…" : x.libelle) + "</option>").join("") + "</select>"
+          + (d.rattache ? ' <span class="aide">rattachée : la pièce est comptée reçue</span>' : "") : "")
+        + '</td><td><button type="button" class="lien" data-retirer="' + i + '">retirer</button></td></tr>').join("")
+      + "</tbody></table></div>" + (dep.length ? '<p class="aide" style="margin:6px 0 0">' + reconnues + " pièce" + (reconnues > 1 ? "s" : "") + " reconnue" + (reconnues > 1 ? "s" : "") + " sur " + dep.length + (aVoir ? " ; " + aVoir + " à regarder (lecture partielle ou nature non reconnue)" : " ; toutes lues entièrement") + ". Le détail de ce qui a été lu est dans l’onglet Cépages.</p>" : "");
+    cadre.querySelectorAll("[data-retirer]").forEach((b) => b.addEventListener("click", () => { const d = dep[+b.dataset.retirer]; retirerDepot(d.fichier, d.type); }));
+    cadre.querySelectorAll("[data-rattacher]").forEach((sl) => sl.addEventListener("change", () => { const d = dep[+sl.dataset.rattacher]; if(!sl.value) return; d.rattache = sl.value; sauverLectures(); majDemandes(); }));
+  });
+  if(dep.length && $("pieces-deposees") && !$("pieces-deposees").textContent) $("pieces-deposees").textContent = dep.map((d) => "« " + d.fichier + " » : " + (NATURES[d.type] || d.type).toLowerCase()).join(" ; ");
+}
+document.querySelectorAll("[data-depot]").forEach((z) => {
+  const pdf = (liste) => [...liste].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
+  z.querySelector(".f-depot").addEventListener("change", (e) => { const f = pdf(e.target.files); e.target.value = ""; if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); });
+  ["dragenter", "dragover"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.add("survol"); }));
+  ["dragleave", "drop"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.remove("survol"); }));
+  z.addEventListener("drop", (e) => { const f = pdf(e.dataTransfer ? e.dataTransfer.files : []); if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); else alert("Seuls les fichiers PDF sont lus."); });
+});
+majDepots();
 
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
