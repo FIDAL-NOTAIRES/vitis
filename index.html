@@ -4439,21 +4439,39 @@ function e94NoteReunion(d){
     const points = dem.length + (a && a.niveau ? 1 : 0) + (nonDem ? 1 : 0) + (!o.kivia ? 1 : 0);
     const n = (x.contacts || {}).notaire || {}, c = (x.contacts || {}).collaborateur || {};
     const liste = (l) => "<ul>" + l.map((p) => "<li>" + E(p.libelle || "pièce") + " — demandée le " + e94Jour(p.demandee_le) + (p.dest_nom ? ", destinataire : " + E(p.dest_nom) : "") + " (" + age(p) + " j)" + (p.relances ? ", " + p.relances + " relance" + (p.relances > 1 ? "s" : "") : ", relance à proposer") + "</li>").join("") + "</ul>";
-    return {nom: x.denomination || x.siren, points, html: "<section><h2>" + E(x.denomination || x.siren) + " <small>(" + points + " point" + (points > 1 ? "s" : "") + ")</small></h2>"
+    return {nom: x.denomination || x.siren, points, notaire: [n.prenom, n.nom].filter(Boolean).join(" ") || "Notaire non indiqué", collab: c.sans ? "Sans collaborateur" : ([c.prenom, c.nom].filter(Boolean).join(" ") || "Sans collaborateur"), kivia: o.kivia || "", html: "<section><h2>" + E(x.denomination || x.siren) + " <small>(" + points + " point" + (points > 1 ? "s" : "") + ")</small></h2>"
       + "<p class=\"m\">SIREN " + E(x.siren) + (o.kivia ? " · Kivia n° " + E(o.kivia) : "") + (o.operation ? " · " + E(e94LibOp(o.operation)) : "") + " · notaire : " + E([n.prenom, n.nom].filter(Boolean).join(" ") || "?") + (c.nom ? " · collaborateur : " + E([c.prenom, c.nom].filter(Boolean).join(" ")) : "") + "</p>"
       + (!o.kivia ? '<p class="al">Fiche du dossier à compléter (numéro Kivia, opération, délai).</p>' : "") + (a && a.niveau ? '<p class="al">' + E(a.texte) + "</p>" : "")
       + (vieux.length ? "<h3>En attente depuis plus de quinze jours (" + vieux.length + ")</h3>" + liste(vieux) : "") + (jeunes.length ? "<h3>En attente depuis moins de quinze jours (" + jeunes.length + ")</h3>" + liste(jeunes) : "")
       + (nonDem ? "<p>" + nonDem + " pièce" + (nonDem > 1 ? "s" : "") + " à demander, non encore demandée" + (nonDem > 1 ? "s" : "") + ".</p>" : "")
       + (gestes.length ? "<h3>Décisions des huit derniers jours</h3><ul>" + gestes.map((g) => { let t = ""; try{ const j = JSON.parse(g.detail); t = [j.divergence || j.information, j.motif].filter(Boolean).join(" — "); }catch(e){} return "<li>" + E(g.geste) + " par " + E(g.qui || "?") + " le " + e94Jour(g.le) + (t ? " : " + E(t) : "") + "</li>"; }).join("") + "</ul>" : "")
       + (!points && !gestes.length ? "<p class=\"m\">Rien en attente.</p>" : "") + "</section>"}; });
-  const actifs = blocs.filter((b) => b.points).sort((a, b) => b.points - a.points), calmes = blocs.filter((b) => !b.points);
+  /* envoi 99 (07/12/2026, JFD : « dans la marge à gauche ce serait mieux de mettre les réf notaire par notaire et pour chaque notaire
+     collab par collab ») : la note est rangée par notaire puis par collaborateur ; la marge de gauche porte le notaire, le
+     collaborateur et les références de ses dossiers (numéro Kivia, société), en face des dossiers eux-mêmes. */
+  const fr = (a, b) => a.localeCompare(b, "fr"), parN = new Map();
+  blocs.forEach((b) => { const N = parN.get(b.notaire) || new Map(); parN.set(b.notaire, N); const C = N.get(b.collab) || []; N.set(b.collab, C); C.push(b); });
+  const fin = (k) => /^(Notaire non indiqué|Sans collaborateur)$/.test(k) ? 1 : 0, tri = (a, b) => fin(a) - fin(b) || fr(a, b);
+  const ref = (b) => "<li>" + (b.kivia ? "<b>" + E(b.kivia) + "</b> " : "") + E(b.nom) + " <i>(" + b.points + ")</i></li>";
   const quand = e94ProchaineReunion().toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
-  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>VITIS — note de réunion du ' + E(quand) + '</title><style>body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#0F2238;max-width:820px;margin:0 auto;padding:28px}'
-    + "h1{font:600 26px Georgia,serif;margin:0 0 4px}h2{font:600 18px Georgia,serif;margin:22px 0 2px;border-top:1px solid #C9CED6;padding-top:14px}h2 small{font:400 13px \"Segoe UI\",sans-serif;color:#5b6675}h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 2px;color:#33838B}"
-    + ".m{color:#5b6675;margin:2px 0}.al{border-left:4px solid #A01040;padding:4px 10px;margin:6px 0;background:#fbf1f4}ul{margin:2px 0 6px;padding-left:20px}.garde{page-break-after:always}section{page-break-inside:avoid}button{font:inherit;padding:6px 14px}@media print{button{display:none}}</style></head><body>"
-    + '<div class="garde"><p class="m">FIDAL Notaires — VITIS, audit du patrimoine viticole</p><h1>Note de réunion du ' + E(quand) + '</h1><p class="m">Générée le ' + new Date().toLocaleString("fr-FR") + ". Lecture seule : rien n’est envoyé, les relances sont proposées.</p><button onclick=\"print()\">Imprimer</button>"
-    + "<h3>Dossiers</h3><ul>" + actifs.concat(calmes).map((b) => "<li>" + E(b.nom) + " (" + b.points + ")</li>").join("") + "</ul></div>" + actifs.map((b) => b.html).join("")
-    + (calmes.length ? "<h2>Dossiers sans point en attente</h2><p>" + calmes.map((b) => E(b.nom)).join(" ; ") + "</p>" : "") + "</body></html>";
+  let corps = "", sommaire = "";
+  [...parN.keys()].sort(tri).forEach((nomN) => { const N = parN.get(nomN), total = [...N.values()].reduce((t, l) => t + l.reduce((u, b) => u + b.points, 0), 0);
+    sommaire += "<li><b>" + E(nomN) + "</b> (" + total + " point" + (total > 1 ? "s" : "") + ")<ul>" + [...N.keys()].sort(tri).map((nomC) => "<li>" + E(nomC) + " : " + N.get(nomC).map((b) => E(b.nom) + " (" + b.points + ")").join(" ; ") + "</li>").join("") + "</ul></li>";
+    corps += '<div class="notaire"><h2 class="tn">' + E(nomN) + " <small>(" + total + " point" + (total > 1 ? "s" : "") + ")</small></h2>";
+    [...N.keys()].sort(tri).forEach((nomC) => { const l = N.get(nomC).sort((a, b) => b.points - a.points || fr(a.nom, b.nom)), actifs = l.filter((b) => b.points), calmes = l.filter((b) => !b.points);
+      corps += '<div class="rang"><aside><div class="mn">' + E(nomN) + '</div><div class="mc">' + E(nomC) + "</div><ul>" + l.map(ref).join("") + "</ul></aside><div class=\"dossiers\">"
+        + actifs.map((b) => b.html).join("") + (calmes.length ? '<p class="m">Sans point en attente : ' + calmes.map((b) => E(b.nom)).join(" ; ") + ".</p>" : "") + "</div></div>"; });
+    corps += "</div>"; });
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>VITIS — note de réunion du ' + E(quand) + '</title><style>body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#0F2238;max-width:980px;margin:0 auto;padding:28px}'
+    + "h1{font:600 26px Georgia,serif;margin:0 0 4px}h2{font:600 17px Georgia,serif;margin:0 0 2px}h2 small{font:400 13px \"Segoe UI\",sans-serif;color:#5b6675}h3{font-size:12.5px;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 2px;color:#33838B}"
+    + "h2.tn{font-size:21px;border-bottom:2px solid #6E1F30;padding-bottom:4px;margin:26px 0 10px;color:#6E1F30}"
+    + ".rang{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 22px;border-top:1px solid #C9CED6;padding:12px 0}"
+    + "aside{border-right:3px solid #6E1F30;padding-right:14px;font-size:12.5px}aside .mn{font:600 13px Georgia,serif;color:#6E1F30}aside .mc{font-weight:700;margin:2px 0 6px}aside ul{list-style:none;margin:0;padding:0}aside li{margin:0 0 4px;line-height:1.35}aside i{color:#5b6675;font-style:normal}"
+    + ".dossiers section{page-break-inside:avoid;margin:0 0 14px}"
+    + ".m{color:#5b6675;margin:2px 0}.al{border-left:4px solid #A01040;padding:4px 10px;margin:6px 0;background:#fbf1f4}ul{margin:2px 0 6px;padding-left:20px}.garde{page-break-after:always}.garde ul ul{margin:0 0 6px}button{font:inherit;padding:6px 14px}"
+    + "@media print{button{display:none}body{padding:0;max-width:none}.rang{grid-template-columns:150px minmax(0,1fr)}}</style></head><body>"
+    + '<div class="garde"><p class="m">FIDAL Notaires — VITIS, audit du patrimoine viticole</p><h1>Note de réunion du ' + E(quand) + '</h1><p class="m">Générée le ' + new Date().toLocaleString("fr-FR") + ". Lecture seule : rien n’est envoyé, les relances sont proposées. Entre parenthèses : le nombre de points en attente.</p><button onclick=\"print()\">Imprimer</button>"
+    + "<h3>Par notaire et par collaborateur</h3><ul>" + sommaire + "</ul></div>" + corps + "</body></html>";
 }
 $("hist-q").addEventListener("input", afficherHistorique); $("hist-notaire").addEventListener("change", afficherHistorique);
 $("b-reunion").addEventListener("click", async (e) => { const b = e.currentTarget, avant = b.textContent, f = window.open("", "_blank"); b.disabled = true; b.textContent = "Préparation…";
