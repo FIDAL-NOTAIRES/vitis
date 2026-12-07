@@ -740,7 +740,7 @@
         <div class="syn-soc" id="syn-soc"></div>
         <div class="chiffres" id="chiffres-synthese"></div>
       </div>
-      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. Ils sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf,.pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Format accepté : PDF uniquement</b>, y compris les documents scannés (lus par lecture optique). Une photo, un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
         <div class="syn-carte" id="voyants" hidden></div>
@@ -936,7 +936,7 @@
       <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Cliquez sur une pièce : les quatre paniers apparaissent, cliquez sur celui du destinataire ; la pièce se grise et descend en bas de liste (un nouveau clic permet de la changer de panier ou de la retirer). La barre du bas, toujours visible, génère d’un clic les brouillons de courriel de tous les paniers garnis, signature comprise ; une fois un courriel envoyé depuis votre messagerie, répondez « Oui » sous son panier : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
       <p class="etat" id="dem-etat"></p>
       <div class="dem-alerte" id="dem-alerte" hidden></div>
-      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. Ils sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="complet"></div></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf,.pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Format accepté : PDF uniquement</b>, y compris les documents scannés (lus par lecture optique). Une photo, un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="complet"></div></div>
       <div class="dem-titre">Membres du dossier</div><!-- envoi 121 (07/12/2026, JFD) : « Destinataires du dossier » devient « Membres du dossier » -->
       <div class="dem-contacts" id="dem-contacts"></div>
       <div class="dem-grille">
@@ -957,7 +957,7 @@
 
     <div data-panneau="cepages" hidden>
       <div class="explication">Déposez ici les pièces officielles de l’exploitation : le <b>relevé du casier viticole informatisé</b> (fiche de compte de l’exploitation, douanes), et si vous les avez la <b>déclaration de récolte</b>, l’<b>attestation de délimitation parcellaire de l’INAO</b> et les <b>baux ruraux</b> (même scannés). Elles sont lues dans votre navigateur ; rien n’est envoyé à un serveur. VITIS en tire l’encépagement, l’âge et la densité des vignes, le faire-valoir déclaré parcelle par parcelle, et les rapproche des parcelles détenues.</div>
-      <div class="ligne" style="margin:10px 0"><label class="b second" style="padding:10px 15px;border-radius:10px;border:1px solid var(--accent-texte);cursor:pointer;font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" id="f-pieces" accept="application/pdf" multiple hidden></label><span class="petit" id="pieces-deposees"></span></div>
+      <div class="ligne" style="margin:10px 0"><label class="b second" style="padding:10px 15px;border-radius:10px;border:1px solid var(--accent-texte);cursor:pointer;font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" id="f-pieces" accept="application/pdf,.pdf" multiple hidden></label><span class="aide" style="margin-right:8px">PDF uniquement, y compris scannés.</span><span class="petit" id="pieces-deposees"></span></div>
       <div class="etat" id="etat-cepages" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-cepages" style="margin:10px 0"></div>
       <div id="bloc-cvi" hidden>
@@ -4446,7 +4446,7 @@ async function lirePieces(fichiers){
   }catch(e){ etat("etat-cepages", "Lecture impossible : " + (e.message || e), true); }
   DEPOT.file = []; majDepots();
 }
-$("f-pieces").addEventListener("change", (e) => { const f = [...e.target.files]; e.target.value = ""; if(f.length) lirePieces(f); });
+$("f-pieces").addEventListener("change", (e) => { const tous = e.target.files.length, f = [...e.target.files].filter((x) => /pdf$/i.test(x.type) || /\.pdf$/i.test(x.name)); e.target.value = ""; if(f.length < tous) alert((tous - f.length) + " fichier" + (tous - f.length > 1 ? "s" : "") + " écarté" + (tous - f.length > 1 ? "s" : "") + " : VITIS ne lit que les fichiers PDF (y compris scannés)."); if(f.length) lirePieces(f); });
 
 /* ==================== envoi 88 (07/12/2026, demande de JFD) : alimentation en pièces ====================
    « Comment on le fait de manière simple, comment je vérifie ce que j'ai, l'état d'avancement de l'analyse des pièces. »
@@ -4559,10 +4559,10 @@ function majDepots(){
 }
 document.querySelectorAll("[data-depot]").forEach((z) => {
   const pdf = (liste) => [...liste].filter((f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name));
-  z.querySelector(".f-depot").addEventListener("change", (e) => { const f = pdf(e.target.files); e.target.value = ""; if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); });
+  z.querySelector(".f-depot").addEventListener("change", (e) => { const tous = e.target.files.length, f = pdf(e.target.files); e.target.value = ""; if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length < tous) alert((tous - f.length) + " fichier" + (tous - f.length > 1 ? "s" : "") + " écarté" + (tous - f.length > 1 ? "s" : "") + " : VITIS ne lit que les fichiers PDF (y compris scannés)."); if(f.length) lirePieces(f); });
   ["dragenter", "dragover"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.add("survol"); }));
   ["dragleave", "drop"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.remove("survol"); }));
-  z.addEventListener("drop", (e) => { const f = pdf(e.dataTransfer ? e.dataTransfer.files : []); if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); else alert("Seuls les fichiers PDF sont lus."); });
+  z.addEventListener("drop", (e) => { const f = pdf(e.dataTransfer ? e.dataTransfer.files : []); if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); else alert("Format non accepté : VITIS ne lit que les fichiers PDF (y compris scannés). Enregistrez d’abord la pièce en PDF."); });
 });
 majDepots();
 
