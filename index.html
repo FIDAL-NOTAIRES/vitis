@@ -256,6 +256,27 @@
   .encours #encours-texte{grid-column:2}
   .encours .cases{grid-column:2}
   .encours .cases i{width:18px;height:18px}
+  /* envoi 96 (07/12/2026, JFD) : la bouteille verse dans le verre ; à la fin, sans erreur, elle se retire et deux verres trinquent */
+  .encours .verre{width:124px;height:82px}
+  @media (max-width:560px){.encours .verre{width:92px;height:61px}}
+  .encours .bt-corps{fill:#12301F;stroke:rgba(255,255,255,.75);stroke-width:1}
+  .encours .bt-etiquette{fill:#F4EBD3}.encours .bt-capsule{fill:#B08D3C}
+  .encours.fini .bt-corps{stroke:var(--gris)}
+  .encours .bouteille{transition:transform 1s ease-in,opacity 1s ease-in}
+  .encours.fini .bouteille{transform:translate(-26px,-4px) rotate(-18deg);opacity:0}
+  .encours .filet{stroke-dasharray:5 2.2;animation:filet .5s linear infinite;transition:opacity .35s}
+  @keyframes filet{to{stroke-dashoffset:-7.2}}
+  .encours.fini .filet{opacity:0;animation:none}
+  .encours .v1,.encours .v2{transform-box:fill-box;transform-origin:50% 100%}
+  .encours .v2,.encours .eclat{opacity:0}
+  .encours .eclat{stroke:#C99A00}
+  .encours.sante .v1{animation:trinque-1 2.6s ease-in-out 1s 1 both}
+  .encours.sante .v2{animation:trinque-2 2.6s ease-in-out 1s 1 both}
+  .encours.sante .eclat{animation:eclat 2.6s ease-out 1s 1 both}
+  @keyframes trinque-1{0%,22%{transform:none}40%{transform:translateX(2px) rotate(13deg)}47%{transform:translateX(2px) rotate(16deg)}56%{transform:translateX(2px) rotate(11deg)}78%,100%{transform:none}}
+  @keyframes trinque-2{0%{opacity:0;transform:translateX(34px)}22%{opacity:1;transform:none}40%{opacity:1;transform:translateX(-2px) rotate(-13deg)}47%{opacity:1;transform:translateX(-2px) rotate(-16deg)}56%{opacity:1;transform:translateX(-2px) rotate(-11deg)}78%,100%{opacity:1;transform:none}}
+  @keyframes eclat{0%,42%{opacity:0}47%{opacity:1}62%,100%{opacity:0}}
+  @media (prefers-reduced-motion:reduce){.encours .filet,.encours.sante .v1,.encours.sante .eclat{animation:none}.encours.sante .v2{animation:none;opacity:1}}
   /* envoi 92 : analyse terminée = bandeau replié sur une ligne (un clic le déplie) */
   .encours.replie{display:flex;align-items:center;gap:10px;padding:6px 14px;border-width:1px;font:600 13.5px/1.4 inherit;font-family:inherit;cursor:pointer}
   .encours.replie .verre,.encours.replie .cases,.encours.replie .jauge{display:none}
@@ -471,7 +492,7 @@
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><!-- envoi 76 (07/12/2026, JFD : « revoir le verre ») : verre à pied en tulipe, robe en dégradé, reflet, pied en ellipse --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient></defs><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -5 100 66" aria-hidden="true"><!-- envoi 96 (07/12/2026, JFD) : une bouteille remplit le verre au fil de l'analyse ; à la fin, si tout est bon, elle se retire et le verre trinque avec un second verre. Le verre est celui de l'envoi 76. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient></defs><path class="filet" d="M50.4 15.4C52.4 16.6 52 20 52 24V39" fill="none" stroke="url(#robe-vin)" stroke-width="1.7" stroke-linecap="round"/><g transform="translate(50 15) rotate(22)"><g class="bouteille"><path class="bt-corps" d="M0-1.7H-9C-11.2-1.7-12-5.2-15.2-5.2H-35Q-37.4-5.2-37.4-3V3Q-37.4 5.2-35 5.2H-15.2C-12 5.2-11.2 1.7-9 1.7H0Z"/><rect class="bt-etiquette" x="-31.5" y="-5.2" width="11.5" height="10.4"/><rect class="bt-capsule" x="-6" y="-1.7" width="6" height="3.4"/></g></g><g transform="translate(36 13) scale(.78)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(64 13) scale(.78)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><rect x="0" y="10" width="40" height="30" fill="url(#robe-vin)"/></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.3" stroke-linecap="round"><path d="M66.5 9.5v-5M61.8 11.2l-3.4-3.6M71.2 11.2l3.4-3.6"/></g></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
   </div>
 
   <!-- ① Société -->
@@ -1068,7 +1089,7 @@ function progDebut(){
   PROG.actif = true; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
   if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) afficherReste(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
   PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
-  const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini", "replie"); bandeau.title = "";
+  const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini", "replie", "sante"); clearTimeout(PROG.repli); bandeau.title = "";
   $("encours-cases").innerHTML = PROG.phases.map(() => "<i></i>").join("");
   document.querySelectorAll(".onglet").forEach((o) => { let j = o.querySelector(".jauge-onglet");
     if(!j){ j = document.createElement("span"); j.className = "jauge-onglet"; j.innerHTML = "<i></i>"; o.appendChild(j); }
@@ -1128,7 +1149,9 @@ async function suiteAnalyse(){
   texte.textContent = "✓ Analyse terminée en " + Math.max(1, Math.round((Date.now() - PROG.debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
   /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
      un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
-  $("encours").classList.toggle("replie", !enErreur.length); $("encours").title = "Cliquer pour déplier ou replier";
+  /* envoi 96 : sans erreur, les deux verres trinquent d'abord (quatre secondes), puis le bandeau se replie */
+  $("encours").classList.toggle("sante", !enErreur.length); $("encours").title = "Cliquer pour déplier ou replier";
+  clearTimeout(PROG.repli); if(!enErreur.length) PROG.repli = setTimeout(() => { const z = $("encours"); if(z.classList.contains("fini") && z.classList.contains("sante")) z.classList.add("replie"); }, 4200);
   e94FinAnalyse();
 }
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
@@ -4003,7 +4026,8 @@ $("b-export").addEventListener("click", () => {
    blocage, motif obligatoire ; le rapport Word et la note client sont les deux « sorties client ».
    ===================================================================================================================== */
 const E94 = {
-  OPS: [["vente_biens", "Vente des biens"], ["cession_titres", "Cession des parts ou actions"], ["fusion_apport", "Fusion, apport ou scission"], ["transmission", "Transmission à titre gratuit"], ["autre", "Autre ou non arrêtée"]],
+  OPS: [["vente_biens", "Vente des biens"], ["cession_titres", "Cession des parts ou actions"], ["fusion_apport", "Fusion, apport ou scission"], ["transmission", "Transmission à titre gratuit"],
+    ["financement", "Opération de financement"], ["audit", "Simple audit"], ["autre", "Autre ou non arrêtée"]],   /* envoi 95 (JFD) : financement et simple audit ajoutés */
   DELAIS: [10, 20, 30, 60, 90, 120, 180], SEUIL: 85,
   COUL: {justifie: "#33838B", main: "#7FB8BD", sans: "#C9CED6", incomplet: "#C9A000", divergence: "#FF982D", grave: "#A01040"},
   PAINT: "https://paint-blue.vercel.app", ANONYMISATION: "https://anonymisation-olive.vercel.app/anonymisation.js",
@@ -4014,8 +4038,8 @@ const e94LibOp = (k) => (E94.OPS.find((x) => x[0] === k) || [null, ""])[1];
 
 /* ---------- 1) fiche d'ouverture et alertes de délai ---------- */
 function e94Options(prefixe, o){
-  $(prefixe + "operation").innerHTML = '<option value="">Choisir…</option>' + E94.OPS.map(([k, t]) => '<option value="' + k + '"' + (o && o.operation === k ? " selected" : "") + ">" + t + "</option>").join("");
-  $(prefixe + "delai").innerHTML = '<option value="">Choisir…</option>' + E94.DELAIS.map((n) => '<option value="' + n + '"' + (o && +o.delai === n ? " selected" : "") + ">" + n + " jours</option>").join("");
+  $(prefixe + "operation").innerHTML = '<option value="">Opération envisagée…</option>' + E94.OPS.map(([k, t]) => '<option value="' + k + '"' + (o && o.operation === k ? " selected" : "") + ">" + t + "</option>").join("");
+  $(prefixe + "delai").innerHTML = '<option value="">Délai de l’audit…</option>' + E94.DELAIS.map((n) => '<option value="' + n + '"' + (o && +o.delai === n ? " selected" : "") + ">" + n + " jours</option>").join("");
 }
 function e94LireOuverture(prefixe){
   const kivia = $(prefixe + "kivia").value.trim().slice(0, 40), operation = $(prefixe + "operation").value, delai = +$(prefixe + "delai").value || null, signature = $(prefixe + "signature").value || null;
@@ -4055,9 +4079,9 @@ function e94Fiche(forcer){
     if(z.dataset.mode === "saisie" && !forcer) return;   /* ne pas effacer une saisie en cours */
     z.dataset.mode = "saisie";
     z.innerHTML = (complet ? "" : '<b style="color:var(--carmin)">Fiche du dossier à compléter</b>')
-      + '<input type="text" id="e94-kivia" maxlength="40" placeholder="N° Kivia" value="' + echap(o.kivia || "") + '" aria-label="Numéro du dossier dans Kivia" style="width:120px">'
-      + '<select id="e94-operation" aria-label="Opération envisagée"></select><select id="e94-delai" aria-label="Délai de l’audit"></select>'
-      + '<label>Signature prévue <input type="date" id="e94-signature" value="' + echap(o.signature || "") + '"></label>'
+      + '<label>N° Kivia <input type="text" id="e94-kivia" maxlength="40" value="' + echap(o.kivia || "") + '" style="width:120px"></label>'
+      + '<label>Opération <select id="e94-operation"></select></label><label>Délai de l’audit <select id="e94-delai"></select></label>'
+      + '<label>Signature prévue (facultatif) <input type="date" id="e94-signature" value="' + echap(o.signature || "") + '"></label>'
       + '<button type="button" class="b second" id="e94-ouv-ok">Enregistrer</button>' + (complet ? '<button type="button" class="e94-lien" id="e94-ouv-non">Annuler</button>' : "") + '<span id="e94-ouv-etat" style="color:var(--carmin)"></span>';
     e94Options("e94-", o);
     $("e94-ouv-ok").addEventListener("click", () => { const n = e94LireOuverture("e94-");
