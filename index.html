@@ -740,7 +740,7 @@
         <div class="syn-soc" id="syn-soc"></div>
         <div class="chiffres" id="chiffres-synthese"></div>
       </div>
-      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf,.pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Format accepté : PDF uniquement</b>, y compris les documents scannés (lus par lecture optique). Une photo, un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces (PDF)<input type="file" class="f-depot" accept="application/pdf,.pdf" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Format accepté : PDF uniquement</b>, y compris les documents scannés (lus par lecture optique). Une photo, un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 123 (07/12/2026, JFD : « enlève la référence à CARNET » : plus de « liste CARNET » dans les membres du dossier) ; envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
         <div class="syn-carte" id="voyants" hidden></div>
@@ -2881,11 +2881,11 @@ function piecesAReclamer(){
    service de l'étude (demande à l'informatique). Dossier conservé dans la base Neon (vitis_dossiers), à défaut dans ce
    navigateur, signalé. */
 const DESTS = [
-  {k: "collaborateur", nom: "Collaborateur", aide: "liste CARNET à venir"},
+  {k: "collaborateur", nom: "Collaborateur", aide: "liste à venir"},
   {k: "client", nom: "Client", aide: ""},
   {k: "avocat", nom: "Avocat", aide: ""},
   {k: "auto", nom: "Gestion automatique", aide: "MATRICE, URBA"}];
-const CONTACTS = [{k: "notaire", nom: "Notaire", aide: "liste CARNET à venir"}, {k: "collaborateur", nom: "Collaborateur", aide: "liste CARNET à venir"},
+const CONTACTS = [{k: "notaire", nom: "Notaire", aide: "liste à venir"}, {k: "collaborateur", nom: "Collaborateur", aide: "liste à venir"},
   {k: "client", nom: "Client", aide: ""}, {k: "avocat", nom: "Avocat", aide: ""}];
 const AUTO_ADMIS = /certificats? d.urbanisme|extraits? (cadastra|de (la )?matrice|du plan)|matrice cadastrale|documents? d.arpentage|modificatif du parcellaire/i;
 const JOUR = 86400000, RAPPEL_JAMAIS = 3, RAPPEL_RELANCE = 6;
@@ -2967,7 +2967,7 @@ function remplirContacts(){
     if(c.k === "collaborateur" && v.sans) return '<fieldset class="contact"><legend>Collaborateur</legend>'
       + (listeC ? '<select class="nv-choix" data-choix-collab="1" aria-label="Collaborateur du dossier">' + optionsC("sans") + "</select>" : '<label class="petit"><input type="checkbox" data-sans-collab checked> Sans collaborateur</label>')
       + '<p class="aide">Sans collaborateur : les courriels prévus pour le collaborateur partent au notaire du dossier.</p></fieldset>';
-    return '<fieldset class="contact"><legend>' + c.nom + (liste || listeC ? ' <span class="aide">(liste CARNET' + (c.k === "collaborateur" ? ", obligatoire" : "") + ")</span>" : c.k === "collaborateur" ? ' <span class="aide">(obligatoire)</span>' : c.aide && c.k !== "notaire" ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
+    return '<fieldset class="contact"><legend>' + c.nom + (liste || listeC ? (c.k === "collaborateur" ? ' <span class="aide">(obligatoire)</span>' : "") : c.k === "collaborateur" ? ' <span class="aide">(obligatoire)</span>' : c.aide && c.k !== "notaire" ? ' <span class="aide">(' + c.aide + ")</span>" : "") + "</legend>"
       + (liste ? '<select class="nv-choix" data-choix-notaire="1" aria-label="Notaire du dossier">' + optionsN(nomContact(v), "Choisir le notaire…") + "</select>" : "")
       + (listeC ? '<select class="nv-choix" data-choix-collab="1" aria-label="Collaborateur du dossier">' + optionsC(nomContact(v)) + "</select>" : "")
       + (c.k === "collaborateur" && !listeC ? '<label class="petit"><input type="checkbox" data-sans-collab> Sans collaborateur</label>' : "")
@@ -3604,7 +3604,7 @@ async function chargerNotaires(){
     NOTAIRES.collabs = Array.isArray(d.collaborateurs) && d.collaborateurs.length ? d.collaborateurs : null;
   }catch(e){
     NOTAIRES.liste = NOTAIRES.collabs = null; const a = $("listes-aide");
-    a.textContent = "Listes du notaire et du collaborateur indisponibles (CARNET : " + (e.message || e) + ") : saisie libre."; a.hidden = false; return;
+    a.textContent = "Listes du notaire et du collaborateur indisponibles pour l’instant : saisie libre."; a.hidden = false; return;
   }
   /* collaborateur à l'ouverture (envoi 65) */
   if(NOTAIRES.collabs){
