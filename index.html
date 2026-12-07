@@ -388,6 +388,17 @@
   .inter.attente{background:var(--gris);cursor:wait}
   .accord .inter-etat{font-weight:700;min-width:44px}
   .accord.manque .inter-etat{color:var(--carmin)}.accord.fait .inter-etat{color:var(--vert)}
+  /* envoi 93 : le périmètre de l'analyse (vignes seules / tout le patrimoine foncier) est un interrupteur en tête, à côté de l'accord Google */
+  .reglages{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px 12px;margin:0 0 12px}
+  .reglages .accord{margin:0}
+  .reglages #accord-google{flex:1 1 420px}
+  .reglages #accord-texte{flex:1 1 240px}
+  .accord.perimetre{flex:none;flex-wrap:nowrap;gap:10px;border-left-color:var(--bordeaux)}
+  .inter.choix,.inter.choix[aria-checked="true"]{background:var(--bordeaux);cursor:pointer}
+  .perimetre .cote{color:var(--gris);cursor:pointer;user-select:none}
+  .perimetre .cote.actif{color:var(--texte);font-weight:700}
+  .perimetre .per-note{flex-basis:100%;font-size:12.5px;color:var(--orange)}
+  @media (max-width:560px){.accord.perimetre{flex:1 1 100%;flex-wrap:wrap}}
   .fil-manque{font-weight:700}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
@@ -416,7 +427,10 @@
   </svg>
 </header>
 <main>
+  <div class="reglages">
   <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span></div>
+  <div class="accord perimetre" id="perimetre" title="Périmètre de l’analyse : les seules parcelles en nature de vigne, ou toutes les parcelles de la société"><span class="cote actif" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="false" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" checked hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
+  </div>
   <div class="tete">
     <nav class="etapes" aria-label="Étapes">
       <button class="etape active" data-etape="1"><span class="rond">1</span>Société</button><span class="fleche">›</span>
@@ -425,7 +439,6 @@
     </nav>
     <div class="qui" id="qui" hidden>
       <div class="nom" id="qui-societe"></div>
-      <label class="coche"><input type="checkbox" id="vignes-seules" checked> Vignes seules</label>
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bleu nuit)">Rapport Word</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
@@ -923,15 +936,30 @@ async function choisir(soc, init){
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
       + " Le fichier ne connaît que la propriété et les droits réels ou de gestion (usufruit, nue-propriété, emphytéose, bail à construction, gestionnaire…) : le preneur à bail rural, qui n’a qu’un droit personnel, n’y figure jamais. Les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées ») et par le relevé du casier.";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
-    $("vignes-seules").checked = d.vignes > 0;
+    $("vignes-seules").checked = d.vignes > 0; majPerimetre();
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
     $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — " + nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne</small>";
     allerA(2);
   }catch(x){ etat("etat-parcelles", "Parcelles indisponibles : " + (x.message || x), true); $("qui-societe").innerHTML = echap(soc.denomination) + "<small>parcelles indisponibles</small>"; }
 }
 
+/* envoi 93 (07/12/2026, JFD : « fais plutôt en haut à côté de l'accord Google un on/off de même nature entre vignes seules / tout le
+   patrimoine foncier ») : la case « Vignes seules » devient un interrupteur à deux positions, en tête de page. À gauche, les seules
+   parcelles en nature de vigne ; à droite, toutes les parcelles. La case d'origine reste, cachée : le reste du code la lit toujours. */
+function majPerimetre(note){
+  const vignes = $("vignes-seules").checked;
+  $("b-perimetre").setAttribute("aria-checked", vignes ? "false" : "true");
+  $("per-vignes").classList.toggle("actif", vignes); $("per-tout").classList.toggle("actif", !vignes);
+  $("per-note").hidden = !(note && ETAT.resultats && ETAT.resultats.size);
+}
+function choisirPerimetre(vignes){ if($("vignes-seules").checked === vignes) return; $("vignes-seules").checked = vignes; majPerimetre(true); }
+$("b-perimetre").addEventListener("click", () => choisirPerimetre(!$("vignes-seules").checked));
+$("per-vignes").addEventListener("click", () => choisirPerimetre(true));
+$("per-tout").addEventListener("click", () => choisirPerimetre(false));
+
 /* ---------- ③ appellations et surfaces, par lots de 30 ---------- */
 async function analyser(){
+  $("per-note").hidden = true;
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
@@ -3155,7 +3183,7 @@ $("b-risques").addEventListener("click", async () => {
   const b = $("b-risques"); b.disabled = true;
   const refs = [...ETAT.resultats.keys()];
   if(!refs.length){ etat("etat-risques", "Lancez d’abord l’analyse.", true); b.disabled = false; return; }
-  if(refs.length > 400){ etat("etat-risques", refs.length + " parcelles : RISQUES en accepte 400 au plus par commande. Cochez « Vignes seules » et relancez l’analyse.", true); b.disabled = false; return; }
+  if(refs.length > 400){ etat("etat-risques", refs.length + " parcelles : RISQUES en accepte 400 au plus par commande. Mettez l’interrupteur du haut sur « Vignes seules » et relancez l’analyse.", true); b.disabled = false; return; }
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), communes = new Map();
   refs.forEach((r) => { const k = r.slice(0, 5); const e = communes.get(k) || {nom: (parRef.get(r) || {}).commune || k, parcelles: []}; e.parcelles.push(refRisques(r)); communes.set(k, e); });
   const ordre = [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom));
