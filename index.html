@@ -14,25 +14,25 @@
      registre parcellaire, api/fermages.js) et onglet « Plan » (fond cadastral et photographies aériennes de l'IGN, parcelles
      détenues, vignes déclarées, parcelles supposées louées ; impression du plan). -->
 <style>
-  :root{--bordeaux:#5E1224;--bordeaux-clair:#F4E8EB;--nuit:#0F2238;--carmin:#A01040;--orange:#B8650F;--vert:#2E7D4F;
-    --fond:#F7F5F4;--papier:#fff;--trait:#E2DADC;--gris:#6B6266;--texte:#1E1418;--accent-texte:#5E1224;
+  :root{--bordeaux:#6E1F30;--bordeaux-clair:#ECEFF2;--nuit:#0F2238;--carmin:#A01040;--orange:#B8650F;--vert:#2E7D4F;
+    --fond:#F4F5F7;--papier:#fff;--trait:#DADFE4;--gris:#5C6670;--texte:#1B1F24;--accent-texte:#6E1F30;
     box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;--accent-texte:#E7B9C3;--vert:#6CC293;color-scheme:dark}}
-  :root[data-theme="dark"]{--fond:#160B0E;--papier:#22141A;--trait:#3A2830;--gris:#B8A9AE;--texte:#F2E9EC;--bordeaux-clair:#3A1822;--accent-texte:#E7B9C3;--vert:#6CC293;color-scheme:dark}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bordeaux:#8A2A3D;--fond:#111418;--papier:#1A1F25;--trait:#2F363F;--gris:#A0AAB4;--texte:#ECEEF0;--bordeaux-clair:#242B33;--accent-texte:#F4F1EA;--vert:#6CC293;color-scheme:dark}}
+  :root[data-theme="dark"]{--bordeaux:#8A2A3D;--fond:#111418;--papier:#1A1F25;--trait:#2F363F;--gris:#A0AAB4;--texte:#ECEEF0;--bordeaux-clair:#242B33;--accent-texte:#F4F1EA;--vert:#6CC293;color-scheme:dark}
   *{box-sizing:inherit}
   body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
   /* 01/12/2026 (demande de JFD) : bandeau d'ouverture aligné sur REDPAR — carte arrondie, marque FIDAL / NOTAIRES,
      filet vertical, titre VITIS, sous-titre espacé en capitales, pictogramme (grappe) à droite ; bordeaux au lieu du bleu nuit */
-  header{width:min(1068px,calc(100% - 32px));margin:20px auto 18px;background:linear-gradient(120deg,#4A0E1C 0%,var(--bordeaux) 55%,#6E1A2E 100%);
-    color:#fff;border-radius:14px;padding:30px 34px;display:flex;align-items:center;gap:28px;box-shadow:0 2px 10px rgba(46,8,18,.18)}
+  header{width:min(1068px,calc(100% - 32px));margin:20px auto 18px;background:var(--papier);
+    color:var(--texte);border:1px solid var(--trait);border-bottom:3px solid var(--bordeaux);border-radius:14px;padding:24px 34px;display:flex;align-items:center;gap:28px}
   header .marque{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
   header .marque .fidal{font:400 27px/1 Georgia,"Times New Roman",serif;letter-spacing:1px}
   header .marque .oblique{font:300 34px/1 Georgia,serif;color:#D4AF6A;transform:translateY(2px)}
   header .marque .notaires{font:500 11.5px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:2.6px}
-  header .titre{flex:1;min-width:0;padding-left:28px;border-left:1px solid rgba(255,255,255,.28)}
+  header .titre{flex:1;min-width:0;padding-left:28px;border-left:1px solid var(--trait)}
   header h1{margin:0;font:400 38px/1.05 Georgia,"Times New Roman",serif;letter-spacing:1px}
-  header p{margin:8px 0 0;color:#E7B9C3;font:500 12.5px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:3.2px;text-transform:uppercase}
-  header .picto{width:48px;height:56px;flex:none;color:#E7B9C3}
+  header p{margin:8px 0 0;color:var(--gris);font:500 12.5px/1.3 "Segoe UI",system-ui,sans-serif;letter-spacing:3.2px;text-transform:uppercase}
+  header .picto{width:48px;height:56px;flex:none;color:var(--gris)}
   @media (max-width:640px){header{padding:20px 20px;gap:14px;flex-wrap:wrap}header .marque{width:100%}header .titre{border-left:0;padding-left:0}
     header h1{font-size:30px}header p{letter-spacing:2px;font-size:11.5px}header .picto{display:none}}
   main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
@@ -64,7 +64,7 @@
   .versions{border-top:1px solid var(--trait);margin-top:16px;padding-top:6px}
   .voir-version{position:fixed;inset:0;z-index:50;background:rgba(20,8,12,.55);display:grid;place-items:center;padding:16px}
   .vv-boite{background:var(--fond, #fff);color:inherit;width:min(1100px,100%);max-height:92vh;overflow:auto;border-radius:12px;padding:16px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35)}
-  @media (prefers-color-scheme:dark){.vv-boite{background:#1b1013}}
+  @media (prefers-color-scheme:dark){.vv-boite{background:#151A1F}}
   .vv-tete{position:sticky;top:-16px;background:inherit;display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--trait);margin-bottom:10px;z-index:1}
   .vv-tete b{flex:1;font:600 16px Georgia,serif}
   .v-section h2{font:600 18px Georgia,serif;color:var(--accent-texte);margin:18px 0 8px}
@@ -138,6 +138,8 @@
   .voyant .v-l li{margin:2px 0}
   .v-canard{--vc:#0E6E6B}.v-jaune{--vc:#C99A00}.v-orange{--vc:#C8651B}.v-carmin{--vc:#9B1B30}
   .niv{display:inline-block;min-width:44px;text-align:center;border-radius:9px;padding:0 6px;font-size:11px;font-weight:700;color:#fff}
+  .fil{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  .fil-vert{background:#E2F0E5;color:#1F6B35}.fil-jaune{background:#FFF1C2;color:#6E5200}
   .niv-faible{background:#C99A00}.niv-moyen{background:#C8651B}.niv-eleve{background:#9B1B30}
   .brouillon{border-top:1px solid var(--trait);padding-top:8px;display:grid;gap:7px}
   .brouillon .corps{width:100%;font:13px/1.45 "Segoe UI",system-ui,sans-serif;background:transparent;color:inherit;border:1px solid var(--trait);border-radius:8px;padding:8px}
@@ -171,7 +173,7 @@
   a.pdf{display:inline-block;padding:2px 9px;border:1px solid var(--accent-texte);border-radius:8px;color:var(--accent-texte);text-decoration:none;font-size:12.5px;font-weight:600;white-space:nowrap}
   a.pdf:hover{background:var(--bordeaux-clair)}
   /* 01/12/2026 (demande de JFD) : onglets sur deux lignes de six plutôt qu'une ligne qui défile ; chaque onglet porte son trait */
-  .onglets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px 4px;margin:4px 0 14px}
+  .onglets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 4px;margin:4px 0 14px}
   .onglet{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:2px 0;text-align:center;padding:9px 3px 8px;cursor:pointer;font-weight:600;font-size:14px;color:var(--gris);border-bottom:2px solid var(--trait)}
   .onglets .onglet .pastille{margin-left:5px;padding:0 5px;min-width:18px}
   .onglet:hover{color:var(--texte);background:var(--bordeaux-clair);border-radius:8px 8px 0 0}
@@ -279,7 +281,56 @@
   .leaflet-control-layers{background:#fff !important;color:#1E1418 !important;border-radius:8px !important}
   .leaflet-control-layers label,.leaflet-control-layers span{color:#1E1418 !important;font-size:13px}
   .leaflet-popup-content{color:#1E1418}
+  /* ---------- envoi 74 (07/12/2026) : onglet Synthèse — barre du dossier, pièces qu'on n'a pas encore, sept familles ---------- */
+  .syn-barre{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--papier);border:1px solid var(--trait);border-bottom:3px solid var(--bordeaux);border-radius:12px;padding:16px 22px;margin:4px 0 16px}
+  .syn-anneau{display:flex;align-items:center;gap:12px;flex:none}
+  .syn-anneau svg{width:76px;height:76px;flex:none}
+  .syn-anneau small{font-size:12.5px;line-height:1.35;color:var(--gris)}
+  .syn-soc{flex:1 1 260px;min-width:0}
+  .syn-soc b{display:block;font:400 24px/1.15 Georgia,"Times New Roman",serif;color:var(--texte)}
+  .syn-soc span{font-size:13px;color:var(--gris)}
+  .syn-barre .chiffres{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:12px 0;border-top:1px solid var(--trait);padding-top:14px}
+  .syn-barre .chiffres:empty{display:none}
+  .syn-barre .chiffre{background:none;border-radius:0;padding:0 20px;border-left:1px solid var(--trait);flex:1 1 150px;min-width:0}
+  .syn-barre .chiffre:first-child{border-left:0;padding-left:0}
+  .syn-barre .chiffre b{font:400 22px/1.15 Georgia,"Times New Roman",serif;color:var(--texte)}
+  .syn-grille{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:860px){.syn-grille{grid-template-columns:minmax(0,1fr)}}
+  .syn-carte{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:16px 18px}
+  .syn-t{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;font:400 20px/1.2 Georgia,"Times New Roman",serif;color:var(--accent-texte)}
+  .syn-t small{font:400 13px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
+  .syn-l{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+  .syn-l li{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:44px;padding:6px 12px;border-radius:8px}
+  .syn-l .sp-t{font-weight:600;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-width:0}
+  .syn-l .sp-f{display:flex;align-items:center;gap:10px;flex:none;max-width:52%}
+  .syn-l .sp-n{font-size:12.5px;text-align:right}
+  .syn-l li.jaune{background:rgba(224,185,58,.2)}.syn-l li.orange{background:rgba(229,138,60,.24)}.syn-l li.rouge{background:rgba(214,69,80,.24)}
+  .sp-b{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--gris);border-radius:8px;color:var(--accent-texte);font-size:13px;font-weight:600;white-space:nowrap}
+  .sp-b:hover{background:var(--bordeaux-clair)}.sp-b:focus-visible{outline:2px solid var(--bordeaux);outline-offset:2px}
+  .syn-leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12.5px;color:var(--gris)}
+  .syn-leg i{display:inline-block;width:13px;height:13px;border-radius:4px;margin-right:6px;vertical-align:-2px}
+  .fam{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--trait)}
+  .fam:last-of-type{border-bottom:0}
+  .fam .v-rond{width:14px;height:14px;border-radius:50%;background:var(--vc);flex:none;margin-top:4px}
+  .fam-c{flex:1;min-width:0}
+  .fam-c b{font-size:14.5px}
+  .fam-c p{margin:2px 0 0;font-size:13px;line-height:1.4;color:var(--gris)}
+  .fam-c details{margin-top:4px;font-size:12.5px}
+  .fam-c summary{cursor:pointer;color:var(--accent-texte)}
+  .fam-c .v-l{margin:4px 0 0;padding-left:0;list-style:none}
+  .fam-niv{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--texte);flex:none;margin-top:3px}
+  .fil-manque{font-weight:700}
+  @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
+  :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
 </style>
+<!-- envoi 74 (07/12/2026, arbitrages JFD du 06/12 et choix « B avec l’anneau » du 07/12) : onglet Synthèse refondu (barre du
+     dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
+     onglets Parcelles et Groupe), couleurs ardoise (bordeaux réduit à un filet, plus de rose pâle), filiation : mention
+     « Information manquante », onglet gardé dans les versions, tableau dans le rapport de l’étude. -->
+<!-- envoi 73 (05/12/2026, JFD « comme dans MARTEAU ») : jeton Google de la connexion du matin, pour appeler HISTO
+     (le client GSI d'abord, puis acces.js de MORNING) -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://connexion-omega.vercel.app/acces.js" defer></script>
 </head>
 <body>
 <header>
@@ -374,6 +425,7 @@
       <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
       <button class="onglet" role="tab" data-onglet="urbanisme" aria-selected="false">Urbanisme<span class="pastille" id="n-urbanisme">0</span></button>
       <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
+      <button class="onglet" role="tab" data-onglet="filiation" aria-selected="false">Filiation<span class="pastille" id="n-filiation">0</span></button>
       <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
       <button class="onglet" role="tab" data-onglet="cepages" aria-selected="false">Encépagement<span class="pastille" id="n-cepages">CVI</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
@@ -381,22 +433,15 @@
     </div>
 
     <div data-panneau="synthese">
-      <div class="chiffres" id="chiffres-synthese"></div>
-      <div id="voyants" hidden></div>
-      <div class="anneau" id="anneau-aoc" hidden></div>
-      <h3>Répartition par appellation</h3>
-      <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
-      <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
-      <div id="bloc-appreciation" hidden>
-        <h3>Éléments d’appréciation : droit de préemption de la SAFER et contrôle des structures</h3>
-        <div class="explication">VITIS ne conclut pas : l’acquéreur et la forme de l’opération (vente des biens ou cession des titres) ne sont pas forcément connus au moment de l’audit. Il reporte les faits utiles et rappelle les règles relevées, au 1er décembre 2026, dans les textes et arrêtés cités.</div>
-        <div class="chiffres" id="chiffres-appreciation" style="margin:8px 0"></div>
-        <div class="defile"><table id="t-appreciation-dep" style="min-width:560px"><thead><tr><th>Département</th><th class="n">Parcelles</th><th class="n">Surface détenue (ha)</th><th class="n">Dont terres, prés et vignes (ha)</th><th class="n">Dont vigne au cadastre (ha)</th></tr></thead><tbody></tbody></table></div>
-        <h4 style="margin:14px 0 6px">Surface pondérée au sens du schéma directeur régional (Nouvelle-Aquitaine, 6 septembre 2023)</h4>
-        <div class="defile"><table id="t-sdrea" style="min-width:520px"><thead><tr><th>Catégorie (annexe 2)</th><th class="n">Coefficient</th><th class="n">Surface réelle (ha)</th><th class="n">Surface pondérée (ha)</th></tr></thead><tbody></tbody></table></div>
-        <p class="aide" id="note-sdrea"></p>
-        <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
+      <!-- envoi 74 : barre du dossier ; à gauche les pièces qu'on n'a pas encore ; à droite les sept familles -->
+      <div class="syn-barre">
+        <div class="syn-anneau" id="syn-anneau"></div>
+        <div class="syn-soc" id="syn-soc"></div>
+        <div class="chiffres" id="chiffres-synthese"></div>
+      </div>
+      <div class="syn-grille">
+        <div class="syn-carte" id="syn-pieces"></div>
+        <div class="syn-carte" id="voyants" hidden></div>
       </div>
     </div>
 
@@ -405,6 +450,13 @@
       <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="b second" id="b-export">Exporter le tableau</button></div>
       <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-rpg"></p>
+      <div id="bloc-appellations">
+      <h3>Répartition par appellation</h3>
+      <div class="anneau" id="anneau-aoc" hidden></div>
+      <p class="aide" style="margin-top:0">Surface des parcelles comprise dans l’aire de chaque appellation. Une parcelle relève souvent de plusieurs appellations emboîtées (régionale, sous-régionale, communale) : les surfaces ne s’additionnent pas d’une appellation à l’autre.</p>
+      <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
+      </div>
     </div>
 
     <div data-panneau="valeur" hidden>
@@ -492,6 +544,15 @@
       <p class="aide">Source : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.</p>
     </div>
 
+    <div data-panneau="filiation" hidden>
+      <div class="explication">Filiation cadastrale de chaque parcelle détenue, lue par HISTO dans les documents de filiation informatisés (DFI) de la DGFiP : de quel mouvement (division, réunion, remaniement, lotissement) la parcelle est issue, et jusqu’à quelle année la filiation remonte. Voyant vert : filiation trentenaire atteinte au cadastre. Voyant jaune : filiation arrêtée avant trente ans, commune non chargée ou parcelle introuvable. Une parcelle issue d’un mouvement cadastral dans les trente ans est signalée en jaune, et jamais plus : HISTO n’est qu’un appui, l’état hypothécaire fait foi. Le DFI ne porte ni contenance ancienne ni référence de publicité foncière.</div>
+      <div class="etat" id="etat-filiation" aria-live="polite"></div>
+      <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-filiation-connexion" hidden>Se connecter à Google et lire la filiation</button></div>
+      <div class="chiffres" id="chiffres-filiation" style="margin:10px 0"></div>
+      <div class="defile"><table id="t-filiation" style="min-width:760px"><thead><tr><th>Parcelle</th><th>Commune</th><th>Filiation</th><th class="n">Remonte jusqu’à</th><th>Mouvement dans les trente ans</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), appelé avec votre connexion Google du matin. Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
+    </div>
+
     <div data-panneau="groupe" hidden>
       <div class="explication">Organigramme reconstitué à partir de l’annuaire officiel des entreprises : on remonte de dirigeant personne morale en dirigeant personne morale (président de SAS, gérant…), puis on relève les sociétés que dirigent les sociétés de cette chaîne. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital. Le registre des bénéficiaires effectifs est d’accès restreint : il se réclame, avec les statuts et le registre des mouvements de titres.</div>
       <div class="etat" id="etat-groupe" aria-live="polite"></div>
@@ -518,6 +579,16 @@
       <div class="defile"><table id="t-liens" style="min-width:680px"><thead><tr><th>Société liée</th><th>SIREN</th><th>Rôle</th><th class="n">Parcelles à son nom</th><th>Alerte de périmètre</th><th>Annonces</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-liens"></p>
       <p class="aide" id="aide-groupe">Activité 01.21Z : culture de la vigne ; 11.02A : fabrication de vins effervescents ; 11.02B : vinification. Les sociétés viticoles du groupe sont à auditer à leur tour (marques, parcelles).</p>
+      <div id="bloc-appreciation" hidden>
+        <h3>Éléments d’appréciation : droit de préemption de la SAFER et contrôle des structures</h3>
+        <div class="explication">VITIS ne conclut pas : l’acquéreur et la forme de l’opération (vente des biens ou cession des titres) ne sont pas forcément connus au moment de l’audit. Il reporte les faits utiles et rappelle les règles relevées, au 1er décembre 2026, dans les textes et arrêtés cités.</div>
+        <div class="chiffres" id="chiffres-appreciation" style="margin:8px 0"></div>
+        <div class="defile"><table id="t-appreciation-dep" style="min-width:560px"><thead><tr><th>Département</th><th class="n">Parcelles</th><th class="n">Surface détenue (ha)</th><th class="n">Dont terres, prés et vignes (ha)</th><th class="n">Dont vigne au cadastre (ha)</th></tr></thead><tbody></tbody></table></div>
+        <h4 style="margin:14px 0 6px">Surface pondérée au sens du schéma directeur régional (Nouvelle-Aquitaine, 6 septembre 2023)</h4>
+        <div class="defile"><table id="t-sdrea" style="min-width:520px"><thead><tr><th>Catégorie (annexe 2)</th><th class="n">Coefficient</th><th class="n">Surface réelle (ha)</th><th class="n">Surface pondérée (ha)</th></tr></thead><tbody></tbody></table></div>
+        <p class="aide" id="note-sdrea"></p>
+        <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
+      </div>
     </div>
 
     <div data-panneau="plan" hidden>
@@ -765,7 +836,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   let fait = 0, erreurs = 0;
@@ -805,16 +876,17 @@ const ETAPES_SUITE = [
   ["urbanisme", () => urbanisme(), ["urbanisme"]],
   ["accès et enclavement", () => acces(), []],
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
+  ["filiation cadastrale (HISTO)", () => filiation(), ["filiation"]],   /* envoi 73 */
 ];
 /* envoi 38 (03/12/2026, JFD) : bandeau agrandi avec pourcentage et jauge d'ensemble, et une jauge sous chaque onglet.
    Phase 0 = appellations et surfaces, puis les étapes ci-dessus ; dans une étape, l'avancée « fait / total » de sa ligne d'état. */
 /* envoi 41 (03/12/2026) : poids de chaque étape dans le pourcentage et le temps restant = durée relevée sur Lascombes (277 parcelles,
    136 s : appellations 20 s, protections 88 s, urbanisme 16 s, le reste quelques secondes). Étape inconnue : poids 2. */
 const POIDS_ETAPE = {"appellations et surfaces": 20, "protections réglementaires": 88, "supposées louées": 3, "valorisation des vignes": 1, "valorisation des terres": 1,
-  "ventes enregistrées (DVF)": 4, "groupe et société mère": 2, "actes et comptes au RNE": 2, "marques, dessins et modèles": 2, "sociétés liées (BODACC)": 3, "urbanisme": 16, "accès et enclavement": 4, "bâtiments et autorisations": 4};
+  "ventes enregistrées (DVF)": 4, "groupe et société mère": 2, "actes et comptes au RNE": 2, "marques, dessins et modèles": 2, "sociétés liées (BODACC)": 3, "urbanisme": 16, "accès et enclavement": 4, "bâtiments et autorisations": 4, "filiation cadastrale (HISTO)": 4};
 const ONGLETS_ETAPE = {"protections réglementaires": ["protections"], "supposées louées": ["louees"], "valorisation des vignes": ["valeur"],
   "valorisation des terres": ["valeur"], "ventes enregistrées (DVF)": ["valeur"], "groupe et société mère": ["groupe"], "actes et comptes au RNE": ["groupe"],
-  "marques, dessins et modèles": ["groupe"], "sociétés liées (BODACC)": ["groupe"], "urbanisme": ["urbanisme"], "accès et enclavement": ["urbanisme"], "bâtiments et autorisations": ["batiments"]};
+  "marques, dessins et modèles": ["groupe"], "sociétés liées (BODACC)": ["groupe"], "urbanisme": ["urbanisme"], "accès et enclavement": ["urbanisme"], "bâtiments et autorisations": ["batiments"], "filiation cadastrale (HISTO)": ["filiation"]};
 /* niveau du vin en unités du dessin (attribut SVG : un « px » en style CSS est mis à l'échelle et faussait le niveau une fois le verre agrandi) */
 function niveauVin(y){ $("vin").setAttribute("transform", "translate(0 " + Number(y).toFixed(1) + ")"); }
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
@@ -864,7 +936,7 @@ function afficherReste(){
 async function suiteAnalyse(){
   const texte = $("encours-texte"), enErreur = [];
   const attente = (cles, oui) => cles.forEach((k) => { const n = $("n-" + k); if(!n) return; n.classList.toggle("attente", oui); if(oui) n.textContent = "…"; });
-  attente(["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"], true);
+  attente(["protections", "louees", "valeur", "groupe", "urbanisme", "batiments", "filiation"], true);
   if(!PROG.actif) progDebut();
   const cases = [...$("encours-cases").children];
   if(cases[0]) cases[0].className = "faite";
@@ -875,7 +947,7 @@ async function suiteAnalyse(){
     attente(cles, false);
     if(nom === "sociétés liées (BODACC)") attente(["groupe"], false);
   }
-  ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
+  ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments", "filiation"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
   PROG.actif = false; majJauges();
   niveauVin(2); $("encours").classList.add("fini"); document.title = PROG.titre;
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
@@ -1182,6 +1254,7 @@ const NIVEAUX_RISQUE = [
   [44, "societe", "Mutation récente d’une parcelle de la société (DVF)", "faible"],
   [45, "societe", "SAFER et contrôle des structures (éléments d’appréciation)", "moyen"],
   [46, "societe", "Marque de la société expirant dans les 12 mois", "faible"],   /* envoi 59 (04/12/2026, choix de JFD) */
+  [47, "propriete", "Parcelle issue d’un mouvement cadastral dans les trente ans (HISTO)", "faible"],   /* envoi 73 : jaune et jamais plus, comme MARTEAU */
 ].map(([n, famille, lib, niveau, client]) => ({n, famille, lib, niveau, client}));
 const LIB_NIVEAU = {faible: "faible", moyen: "moyen", eleve: "élevé"}, COULEUR_NIVEAU = {eleve: "carmin", moyen: "orange", faible: "jaune"};
 const RANG_NIVEAU = {faible: 1, moyen: 2, eleve: 3};
@@ -1246,6 +1319,7 @@ function alertesDossier(){
   ajoute(46, compte(propres, dans12));
   const DV = ETAT.dvf; if(DV && DV.historique) ajoute(44, DV.historique.length);
   if(ETAT.appreciation && (ETAT.appreciation.regles || []).length) ajoute(45, 1);
+  const H = ETAT.histo; if(H && H.lignes) ajoute(47, compte(H.lignes, (x) => x.mouvements.length));
   return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null}));
 }
 function voyants(){
@@ -1260,9 +1334,12 @@ function voyants(){
   ETAT.voyants = {alertes, familles, eleves: alertes.filter((x) => x.niveau === "eleve")};
   const z = $("voyants"); if(!z) return;
   z.hidden = false;
-  z.innerHTML = '<h3 style="margin-top:0">Voyants par famille</h3><div class="voyants">' + ETAT.voyants.familles.map((f) => '<div class="voyant v-' + f.couleur + '"><div class="v-t"><span class="v-rond"></span>' + echap(f.nom) + "</div><p>" + echap(f.phrase) + "</p>"
-    + (f.alertes.length ? '<ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul>" : "") + "</div>").join("") + "</div>"
-    + '<p class="aide">Niveaux fixés par une liste préconfigurée (46 types d’alerte), modifiable par l’administrateur général seulement. Seuls les risques élevés passent sur la note client, en points à vérifier' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
+  /* envoi 74 : sept familles en lignes (rond, nom, phrase, niveau) ; le détail des alertes se déplie */
+  const NIV_FAM = {canard: "rien", jaune: "faible", orange: "moyen", carmin: "élevé"};
+  z.innerHTML = '<div class="syn-t">Les sept familles<small>voyants</small></div>' + ETAT.voyants.familles.map((f) => '<div class="fam v-' + f.couleur + '"><span class="v-rond"></span><div class="fam-c"><b>' + echap(f.nom) + "</b><p>" + echap(f.phrase) + "</p>"
+    + (f.alertes.length ? "<details><summary>" + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") + '</summary><ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul></details>" : "")
+    + '</div><span class="fam-niv">' + NIV_FAM[f.couleur] + "</span></div>").join("")
+    + '<p class="aide" style="margin:10px 0 0">Seuls les risques élevés passent sur la note client' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
 }
 
 /* ---------- envoi 51 (04/12/2026, arbitrage JFD du 03/12) : CONTRÔLE DES SURFACES par parcelle ----------
@@ -1507,6 +1584,12 @@ function piecesAReclamer(){
   { const L = ETAT.liens, al = L ? L.societes_liees.filter((l) => l.parcelles) : [];   /* envoi 53 */
     if(al.length) pieces.push("Périmètre : actes de fusion, d’apport ou de cession et justificatifs de publication au fichier immobilier pour les parcelles encore inscrites au nom de " + al.map((l) => (l.denomination || l.siren) + " (" + l.parcelles + " parcelle" + (l.parcelles > 1 ? "s" : "") + ")").join(", ") + " ; à défaut, confirmation qu’elles sont hors de l’opération.");
     if(L && L.procedure_collective && L.procedure_collective.en_cours) pieces.push("Procédure collective (" + L.procedure_collective.nature + ") : jugement d’ouverture, plan arrêté et accord du mandataire ou de l’administrateur pour l’opération."); }
+  /* envoi 73 : besoins remontés par HISTO (contrat 1.2), versés aux pièces existantes */
+  if(ETAT.histo && ETAT.histo.lignes){ const H = ETAT.histo.lignes;
+    const hyp = H.filter((x) => x.besoins.some((b) => b.type === "etat-hypothecaire"));
+    if(hyp.length) pieces.push("État hypothécaire couvrant au moins trente ans pour " + (hyp.length > 1 ? "les " + hyp.length + " parcelles" : "la parcelle") + " dont la filiation cadastrale n’atteint pas trente ans selon HISTO (onglet Filiation) : " + hyp.slice(0, 12).map((x) => (x.ref.slice(8, 10).replace(/^0/, "") + " " + x.ref.slice(10).replace(/^0+/, "")) + (x.commune ? " (" + x.commune + ")" : "")).join(", ") + (hyp.length > 12 ? "…" : "") + ".");
+    const dmpc = [...new Map(H.flatMap((x) => x.besoins.filter((b) => b.type === "document-arpentage" && b.document).map((b) => [b.document.id_dfi + "|" + (b.document.lot || ""), Object.assign({commune: x.commune}, b)]))).values()];
+    if(dmpc.length) pieces.push("Copies des documents d’arpentage, à demander par écrit au service du cadastre avec les extraits de matrice, pour reconstituer la filiation au-delà de l’arrêt relevé par HISTO : " + dmpc.slice(0, 12).map((b) => "document n° " + b.document.id_dfi + (b.document.lot ? " lot " + b.document.lot : "") + (b.document.date_effet ? " du " + dateFr(b.document.date_effet) : "") + (b.commune ? " (" + b.commune + ")" : "")).join(" ; ") + (dmpc.length > 12 ? "…" : "") + "."); }
   ETAT.piecesTexte = pieces.slice();
   $("pieces").innerHTML = pieces.map((t) => "<li>" + echap(t) + "</li>").join("");
   $("n-pieces").textContent = pieces.length;
@@ -1681,7 +1764,46 @@ function majDemandes(){
     + recues.map((x) => "<li>" + echap(x.libelle) + ' <span class="aide">(reçue le ' + dateCourte(x.recue_le) + ')</span> <button type="button" class="lien" data-annuler="' + echap(x.cle) + '">annuler</button></li>').join("") + "</ul></details>" : "";
   $("dem-recues").querySelectorAll("[data-annuler]").forEach((b) => b.addEventListener("click", () => {
     const e = D.pieces[b.dataset.annuler]; if(e){ e.statut = e.demandee_le ? "demandee" : null; delete e.recue_le; } sauverDossier(); majDemandes(); }));
-  majPaniers(); majEtatDossier();
+  majPaniers(); majEtatDossier(); majSynthese();
+}
+/* ---------- envoi 74 (07/12/2026, arbitrages JFD du 06/12) : onglet SYNTHÈSE ----------
+   Barre du dossier : anneau des pièces reçues, société, chiffres. À gauche, les pièces qu'on n'a pas encore, ligne entière
+   colorée : JAUNE = demandée (date et destinataire) ; ORANGE = pas demandée, dossier ouvert depuis 15 jours ; ROUGE = pas
+   demandée, dossier ouvert depuis 3 semaines ; sans couleur avant 15 jours. Le triangle « À demander » ouvre la demande de
+   la pièce (onglet Demande de pièces, pièce sélectionnée). Choix de Claude, à arbitrer : le triangle figure aussi sur les
+   lignes orange et rouges. */
+const SYN_ORANGE = 15, SYN_ROUGE = 21;
+const SYN_TRI = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z"/></svg>';
+function majSynthese(){
+  const z = $("syn-pieces"); if(!z) return;
+  const D = ETAT.dossier || dossierVide(), soc = ETAT.societe || {}, C = D.contacts || {};
+  const toutes = ETAT.dossier && ETAT.piecesTexte ? piecesDuDossier() : [], manque = toutes.filter((x) => x.statut !== "recue"), recues = toutes.length - manque.length;
+  const ouvert = jours(D.ouvert_le), R = 31, P = 2 * Math.PI * R, part = toutes.length ? recues / toutes.length : 0;
+  $("syn-anneau").innerHTML = '<svg viewBox="0 0 76 76" role="img" aria-label="' + recues + " pièce" + (recues > 1 ? "s" : "") + " reçue" + (recues > 1 ? "s" : "") + " sur " + toutes.length + '">'
+    + '<circle cx="38" cy="38" r="' + R + '" fill="none" stroke="var(--trait)" stroke-width="8"/>'
+    + (part ? '<circle cx="38" cy="38" r="' + R + '" fill="none" stroke="var(--vert)" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + (part * P).toFixed(1) + " " + P.toFixed(1) + '" transform="rotate(-90 38 38)"/>' : "")
+    + '<text x="38" y="43" text-anchor="middle" font-family="Georgia, serif" font-size="' + (toutes.length > 99 ? 13 : 17) + '" fill="currentColor">' + (toutes.length ? recues + "/" + toutes.length : "—") + "</text></svg><small>pièces<br>reçues</small>";
+  const col = C.collaborateur || {}, ligne = [D.mode === "express" ? "Note express" : "Audit complet", D.ouvert_le ? "dossier ouvert le " + dateCourte(D.ouvert_le) : "",
+    nomContact(C.notaire || {}) ? "notaire " + nomContact(C.notaire) : "", col.sans ? "sans collaborateur" : nomContact(col) ? "collaborateur " + nomContact(col) : ""].filter(Boolean);
+  $("syn-soc").innerHTML = "<b>" + echap(soc.denomination || "") + "</b><span>" + echap(ligne.join(" · ")) + "</span>";
+  if(!ETAT.piecesTexte){ z.innerHTML = '<div class="syn-t">Pièces qu’on n’a pas encore</div><p class="aide" style="margin:0">Lancez l’analyse pour établir la liste des pièces.</p>'; return; }
+  const panierDe = (k) => { const d = DESTS.find((x) => (D.paniers[x.k] || []).includes(k)); return d ? d.nom : ""; };
+  const rang = (x) => (x.statut === "demandee" ? 1 : 0);
+  manque.sort((a, b) => rang(a) - rang(b) || String(a.demandee_le || "").localeCompare(String(b.demandee_le || "")));
+  const couleurAttente = ouvert != null && ouvert >= SYN_ROUGE ? "rouge" : ouvert != null && ouvert >= SYN_ORANGE ? "orange" : "";
+  z.innerHTML = '<div class="syn-t">Pièces qu’on n’a pas encore<small>' + manque.length + " sur " + toutes.length + "</small></div>"
+    + (manque.length ? '<ul class="syn-l">' + manque.map((x) => {
+        const dem = x.statut === "demandee", pan = dem ? "" : panierDe(x.cle);
+        const note = dem ? "Demandée le " + dateCourte(x.demandee_le) + " à " + (x.dest_nom || x.dest) + (x.relances ? " ; " + x.relances + " relance" + (x.relances > 1 ? "s" : "") : "")
+          : couleurAttente ? "Pas encore demandée (" + ouvert + " jours)" : pan ? "Dans le panier « " + pan + " »" : "";
+        return '<li class="' + (dem ? "jaune" : couleurAttente) + '"><span class="sp-t" title="' + echap(x.libelle) + '">' + echap(x.libelle) + '</span><span class="sp-f">' + (note ? '<span class="sp-n">' + echap(note) + "</span>" : "")
+          + (dem ? "" : '<button type="button" class="sp-b" data-demander="' + echap(x.cle) + '" aria-label="Demander la pièce : ' + echap(x.libelle) + '">' + SYN_TRI + "À demander</button>") + "</span></li>"; }).join("") + "</ul>"
+      : '<p class="aide" style="margin:0">' + (toutes.length ? "Toutes les pièces sont reçues." : "Aucune pièce à réclamer.") + "</p>")
+    + '<div class="syn-leg"><span><i style="background:rgba(224,185,58,.45)"></i>demandée</span><span><i style="background:rgba(229,138,60,.5)"></i>pas demandée à ' + SYN_ORANGE + ' jours</span><span><i style="background:rgba(214,69,80,.5)"></i>pas demandée à 3 semaines</span></div>';
+  z.querySelectorAll("[data-demander]").forEach((b) => b.addEventListener("click", () => {
+    const k = b.dataset.demander; SEL.clear(); SEL.add(k); onglet("demandes"); majDemandes();
+    const li = [...$("dem-liste").querySelectorAll("li[data-cle]")].find((x) => x.dataset.cle === k);
+    if(li){ li.scrollIntoView({block: "center"}); li.focus({preventScroll: true}); } }));
 }
 /* ---------- envoi 52 (04/12/2026, arbitrage JFD du 03/12) : RELANCE réservée au RESPONSABLE DU DOSSIER (toujours le
    notaire choisi à l'ouverture) et à l'ADMINISTRATEUR GÉNÉRAL ; la consultation du dossier reste libre. En attendant CARNET,
@@ -1976,12 +2098,15 @@ function ouvrirNouveau(){
    VERSION, À USAGE INTERNE SEULEMENT ». Conservation sans limite ; suppression réservée à l'administrateur général (non
    proposée à l'écran). */
 const VERS = {liste: [], siren: null};
-const PANNEAUX_VERSION = [["synthese", "Synthèse"], ["ecarts", "Écarts"], ["valeur", "Valorisation"], ["pieces", "Pièces à réclamer"]];
+/* envoi 74 : onglet Filiation gardé dans chaque version (arbitrage du 06/12) ; les blocs sortis de la synthèse (appellations,
+   SAFER et structures) y restent aussi, pris dans leurs nouveaux onglets — une clé qui commence par # désigne un bloc. */
+const PANNEAUX_VERSION = [["synthese", "Synthèse"], ["#bloc-appellations", "Appellations"], ["#bloc-appreciation", "SAFER et contrôle des structures"], ["ecarts", "Écarts"], ["valeur", "Valorisation"], ["filiation", "Filiation"], ["pieces", "Pièces à réclamer"]];
 function figerEcran(){
   return PANNEAUX_VERSION.map(([k, titre]) => {
-    const p = document.querySelector('[data-panneau="' + k + '"]'); if(!p) return "";
+    const p = document.querySelector(k[0] === "#" ? k : '[data-panneau="' + k + '"]'); if(!p) return "";
+    if(k[0] === "#" && p.hidden) return "";
     const c = p.cloneNode(true);
-    c.querySelectorAll("button, input, select, textarea, script, canvas, .replier-tout").forEach((x) => x.remove());
+    c.querySelectorAll("button, input, select, textarea, script, canvas, .replier-tout, .tout-deplier").forEach((x) => x.remove());
     c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.removeAttribute("id"); c.removeAttribute("hidden");
     c.querySelectorAll("[hidden]").forEach((x) => x.removeAttribute("hidden"));
     c.querySelectorAll("details").forEach((x) => x.setAttribute("open", ""));
@@ -2059,7 +2184,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=34");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=35");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -2082,7 +2207,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=34");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=35");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -2708,6 +2833,81 @@ function afficherBatiments(){
 }
 $("b-batiments-tout").addEventListener("click", () => batiments(true));
 
+/* ---------- envoi 73 (05/12/2026, JFD « ok ça et tout le reste ») : HISTO branché comme dans MARTEAU ----------
+   Appel d'office en fin d'analyse sur toutes les parcelles détenues : POST histo-sand /api/filiation, lots de 100, trois à la
+   fois, avec le jeton Google de la connexion du matin (FidalAcces.jeton). Jamais bloquant : sans jeton ou sans HISTO,
+   l'onglet le dit et propose la connexion. Voyant de la famille « Propriété et périmètre » (alerte 47, jaune et jamais plus)
+   pour toute parcelle issue d'un mouvement cadastral dans les trente ans (premier niveau, comme MARTEAU), avec la phrase
+   « vérifier que le titre la vise sous sa référence actuelle, l'état hypothécaire faisant foi ». Les besoins de HISTO
+   (état hypothécaire, document d'arpentage) passent dans les pièces à réclamer. */
+const HISTO_URL = "https://histo-sand.vercel.app/api/filiation";
+const LIB_MOTIF_HISTO = {"trentenaire": "trentenaire atteinte", "trentenaire-informatisation": "trentenaire (commune informatisée depuis plus de trente ans)",
+  "aucun-mouvement-depuis-informatisation": "aucun mouvement depuis l’informatisation, il y a plus de trente ans", "arret-avant-30-ans": "filiation arrêtée avant trente ans",
+  "aucun-mouvement": "aucun mouvement connu, informatisation de moins de trente ans", "commune-non-chargee": "commune non chargée dans HISTO", "introuvable": "parcelle introuvable au DFI"};
+const refHistoVitis = (p) => ({insee: p.ref.slice(0, 5), prefixe: p.ref.slice(5, 8), section: p.ref.slice(8, 10), numero: p.ref.slice(10, 14), identifiant: p.ref});
+async function jetonGoogle(interactif){
+  if(!window.FidalAcces || !FidalAcces.jeton) return null;
+  try{ return await FidalAcces.jeton(interactif ? {interactif: true} : undefined); }catch(e){ return null; }
+}
+async function filiation(interactif){
+  const parcelles = (ETAT.parcelles || []).filter((p) => /^\w{14}$/.test(p.ref || ""));
+  $("b-filiation-connexion").hidden = true;
+  if(!parcelles.length){ etat("etat-filiation", "Aucune parcelle détenue à interroger."); $("n-filiation").textContent = "0"; return; }
+  const jeton = await jetonGoogle(interactif);
+  if(!jeton){ etat("etat-filiation", (window.FidalAcces ? "Pas de jeton Google : ouvrez la connexion du matin, ou cliquez ci-dessous." : "Connexion Google indisponible sur ce poste.") + " Analyse sans HISTO.", true);
+    $("b-filiation-connexion").hidden = !window.FidalAcces; $("n-filiation").textContent = "—"; return; }
+  const parRef = new Map(parcelles.map((p) => [p.ref, p])), lots = [];
+  for(let i = 0; i < parcelles.length; i += 100) lots.push(parcelles.slice(i, i + 100).map(refHistoVitis));
+  const resultats = [], echecs = []; let faits = 0, situation = null;
+  const unLot = async (lot) => {
+    try{ const r = await fetch(HISTO_URL, {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + jeton}, body: JSON.stringify({appelant: "vitis", references: lot})});
+      const j = await r.json(); if(!r.ok) throw new Error((j.erreur && j.erreur.message) || "HISTO " + r.status);
+      situation = (j.histo && j.histo.situation_dfi) || situation; resultats.push(...(j.resultats || []));
+    }catch(e){ echecs.push(e.message || String(e)); }
+    faits++; etat("etat-filiation", "Filiation cadastrale (HISTO) : lot " + faits + " sur " + lots.length + "…"); };
+  for(let i = 0; i < lots.length; i += 3) await Promise.all(lots.slice(i, i + 3).map(unLot));
+  if(!resultats.length){ etat("etat-filiation", "HISTO sans réponse : " + [...new Set(echecs)].join(" ; ") + ". Analyse sans HISTO.", true);
+    $("b-filiation-connexion").hidden = !/jeton|connexion/i.test(echecs.join(" ")); $("n-filiation").textContent = "!"; return; }
+  const lignes = resultats.map((x) => {
+    const ref = x.identifiant || "", p = parRef.get(ref) || {}, arbre = Array.isArray(x.arbre) ? x.arbre : [];
+    const erreur = x.statut !== "traite", e = x.etat_dfi || {};
+    const mouvements = arbre.filter((m) => m.profondeur === 0 && !m.au_dela_30_ans && ((m.parcelles_origine || []).length || /extraction/i.test(m.nature || "")))
+      .map((m) => ({nature: m.nature || "mouvement", origines: (m.parcelles_origine || []).map((o) => o.libelle), annee: m.document && m.document.annee}));
+    /* envoi 74 (arbitrage du 06/12) : filiation non retrouvée (commune absente, parcelle introuvable, erreur) = jaune, avec mention claire */
+    const sansInfo = erreur || e.motif === "commune-non-chargee" || e.motif === "introuvable" || e.couleur === "carmin";
+    return {ref, commune: p.commune || "", sansInfo, couleur: !erreur && e.couleur === "vert" ? "vert" : "jaune",
+      motif: erreur ? "erreur : " + ((x.erreur || {}).message || x.statut) : LIB_MOTIF_HISTO[e.motif] || e.motif || "—",
+      remonte: x.plus_ancien_mouvement || null, informatisation: x.informatisation ? x.informatisation.annee_debut : null,
+      mouvements, besoins: Array.isArray(x.besoins) ? x.besoins : [], maillons: x.nombre_maillons || 0};
+  }).filter((x) => x.ref).sort((a, b) => (b.sansInfo ? 1 : 0) - (a.sansInfo ? 1 : 0) || (a.couleur === b.couleur ? 0 : a.couleur === "jaune" ? -1 : 1) || b.mouvements.length - a.mouvements.length || a.ref.localeCompare(b.ref));
+  ETAT.histo = {lignes, situation, lu_le: new Date().toISOString()};
+  afficherFiliation();
+  const nm = lignes.filter((x) => x.mouvements.length).length;
+  etat("etat-filiation", lignes.length + " parcelle" + (lignes.length > 1 ? "s" : "") + " lue" + (lignes.length > 1 ? "s" : "") + " par HISTO, dont " + nm + " issue" + (nm > 1 ? "s" : "") + " d’un mouvement cadastral dans les trente ans"
+    + (echecs.length ? " ; " + echecs.length + " lot" + (echecs.length > 1 ? "s" : "") + " sans réponse (" + [...new Set(echecs)].join(" ; ") + ")" : "") + ".", echecs.length > 0);
+  piecesAReclamer();
+  if(interactif) voyants();
+}
+function afficherFiliation(){
+  const H = ETAT.histo; if(!H) return;
+  const L = H.lignes, nv = L.filter((x) => x.couleur === "vert").length, nm = L.filter((x) => x.mouvements.length).length;
+  const nh = L.filter((x) => x.besoins.some((b) => b.type === "etat-hypothecaire")).length, nd = L.reduce((t, x) => t + x.besoins.filter((b) => b.type === "document-arpentage").length, 0);
+  $("chiffres-filiation").innerHTML = chiffre(nf.format(nv), "filiation trentenaire (vert)") + chiffre(nf.format(L.length - nv), "à compléter (jaune)")
+    + chiffre(nf.format(L.filter((x) => x.sansInfo).length), "sans information : filiation à rechercher") + chiffre(nf.format(nm), "issues d’un mouvement dans les trente ans") + chiffre(nf.format(nh), "état hypothécaire signalé") + chiffre(nf.format(nd), "documents d’arpentage signalés");
+  $("t-filiation").tBodies[0].innerHTML = L.map((x) => {
+    const regarder = [];
+    if(x.sansInfo) regarder.push("filiation à rechercher : état hypothécaire et service du cadastre");
+    if(x.mouvements.length) regarder.push("vérifier que le titre la vise sous sa référence actuelle, l’état hypothécaire faisant foi");
+    x.besoins.forEach((b) => regarder.push(b.type === "etat-hypothecaire" ? "état hypothécaire à obtenir" : "document d’arpentage n° " + ((b.document || {}).id_dfi || "?") + ((b.document || {}).date_effet ? " du " + dateFr(b.document.date_effet) : "") + " à obtenir"));
+    return '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td><span class="fil fil-' + x.couleur + '">' + x.couleur + "</span> " + (x.sansInfo ? '<span class="fil-manque">Information manquante</span> — HISTO n’a pas retrouvé la filiation de cette parcelle (' + echap(x.motif) + ") ; recherche à mener." : echap(x.motif)) + '</td><td class="n">'
+      + (x.remonte || (x.informatisation ? "inform. " + x.informatisation : "—")) + "</td><td>" + (x.mouvements.map((m) => echap(m.nature + (m.origines.length ? " de " + m.origines.join(", ") : "") + (m.annee ? " (" + m.annee + ")" : ""))).join("<br>") || "—")
+      + '</td><td class="' + (regarder.length ? "ecart" : "") + '">' + (regarder.map(echap).join("<br>") || "—") + "</td></tr>"; }).join("")
+    || '<tr><td colspan="6" class="aide">Aucune réponse de HISTO.</td></tr>';
+  $("n-filiation").textContent = L.length - nv;
+}
+$("b-filiation-connexion").addEventListener("click", () => filiation(true));
+
+
 /* ---------- envoi 11 (30/11/2026) : branchement de RISQUES (portefeuille en mode différé) ----------
    POST https://risques.vercel.app/api/portefeuille { societe, appelant, dossier, groupes } → 202 { travail, interroger } ;
    chaque GET ?travail=… fait avancer le travail d'une tranche (≈ 40 s) ; à la fin { statut: "termine", rapport, erps, biens }.
@@ -3325,7 +3525,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=34");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=35");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
