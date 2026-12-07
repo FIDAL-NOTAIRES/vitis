@@ -438,6 +438,21 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       });
     }
 
+    /* annexe : filiation cadastrale lue par HISTO (envoi 74, arbitrage JFD du 06/12 : dans le rapport de l'étude, jamais dans la note client) */
+    const H9 = ETAT.histo;
+    if (H9 && H9.lignes && H9.lignes.length) {
+      corps.push(new Paragraph({ children: [new PageBreak()] }));
+      corps.push(titre("Annexe — filiation cadastrale (HISTO)"));
+      corps.push(p("Filiation de chaque parcelle détenue, lue par HISTO dans les documents de filiation informatisés de la DGFiP" + (H9.situation ? " (situation " + H9.situation + ")" : "") + ". Le voyant est vert quand la filiation couvre trente ans, jaune dans les autres cas. La mention « information manquante » signale une parcelle dont HISTO n’a pas retrouvé la filiation : la recherche reste à mener. L’état hypothécaire fait seul foi.", { size: 18, color: GRIS }));
+      corps.push(tableau(["Parcelle", "Commune", "Filiation", "Remonte jusqu’à", "Mouvement dans les trente ans", "À regarder"],
+        H9.lignes.map((x) => [x.ref, x.commune, (x.sansInfo ? "jaune — information manquante (" + x.motif + ")" : x.couleur + " — " + x.motif),
+          String(x.remonte || (x.informatisation ? "inform. " + x.informatisation : "—")),
+          x.mouvements.map((m) => m.nature + (m.origines.length ? " de " + m.origines.join(", ") : "") + (m.annee ? " (" + m.annee + ")" : "")).join(" ; ") || "—",
+          [x.sansInfo ? "filiation à rechercher" : "", x.mouvements.length ? "vérifier que le titre vise la parcelle sous sa référence actuelle" : ""]
+            .concat((x.besoins || []).map((b) => b.type === "etat-hypothecaire" ? "état hypothécaire à obtenir" : "document d’arpentage n° " + ((b.document || {}).id_dfi || "?") + " à obtenir")).filter(Boolean).join(" ; ") || "—"]),
+        [3], [15, 13, 22, 10, 20, 20]));
+    }
+
     /* annexe : toutes les parcelles analysées */
     corps.push(new Paragraph({ children: [new PageBreak()] }));
     corps.push(titre("Annexe — parcelles analysées"));
