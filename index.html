@@ -841,7 +841,7 @@ $("f-recherche").addEventListener("submit", async (e) => {
   const q = $("q").value.trim(); if(q.length < 2) return;
   etat("etat-recherche", "Recherche dans l’annuaire des entreprises…"); $("cartes").innerHTML = "";
   try{
-    const r = await fetch("/api/entreprises?q=" + encodeURIComponent(q)); const d = await r.json();
+    const r = await accesAppel("/api/entreprises?q=" + encodeURIComponent(q)); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     if(!d.entreprises.length){ etat("etat-recherche", "Aucune société trouvée."); return; }
     etat("etat-recherche", d.total + " résultat" + (d.total > 1 ? "s" : "") + " : choisissez la bonne société.");
@@ -1680,7 +1680,7 @@ function dossierVide(){ return {ouvert_le: null, contacts: {}, pieces: {}, panie
 async function chargerDossier(soc, init){
   ETAT.dossier = dossierVide(); ETAT.dossierSource = null; SEL.clear(); BR.clear(); majDemandes();
   try{
-    const r = await fetch("/api/entreprises?dossier=" + encodeURIComponent(soc.siren)); const d = await r.json();
+    const r = await accesAppel("/api/entreprises?dossier=" + encodeURIComponent(soc.siren)); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     if(ETAT.societe !== soc) return;
     if(d.dossier){ ETAT.dossier = Object.assign(dossierVide(), d.dossier.donnees || {}); ETAT.dossier.ouvert_le = d.dossier.ouvert_le; }
@@ -1708,7 +1708,7 @@ function sauverDossier(){
     try{ localStorage.setItem("vitis-dossier-" + soc.siren, JSON.stringify(ETAT.dossier)); }catch(e){}
     if(ETAT.dossierSource === "navigateur") { majEtatDossier(); return; }
     try{
-      const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+      const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({action: "dossier", siren: soc.siren, denomination: soc.denomination, donnees: ETAT.dossier})});
       const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
       if(d.dossier && d.dossier.ouvert_le && !ETAT.dossier.ouvertEnBase){ ETAT.dossier.ouvert_le = d.dossier.ouvert_le; ETAT.dossier.ouvertEnBase = true; }
@@ -1995,7 +1995,7 @@ async function routageMatrice(b, z){
   if(!parCommune.size){ z.innerHTML = '<p class="etat erreur">Aucune parcelle : lancez d’abord le relevé des parcelles.</p>'; return; }
   b.disabled = true; z.innerHTML = '<p class="aide">Routage par MATRICE…</p>';
   let d, ok = false;
-  try{ const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+  try{ const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action: "matrice", societe: soc.denomination, siren: soc.siren, communes: [...parCommune.values()], auteur: initiales(moi())})});
     d = await r.json(); ok = r.ok; }
   catch(x){ d = {erreur: x.message || String(x)}; }
@@ -2120,7 +2120,7 @@ function copies(sig, destinataire){
 }
 async function chargerHistorique(){
   try{
-    const r = await fetch("/api/entreprises?dossier=liste"); const d = await r.json();
+    const r = await accesAppel("/api/entreprises?dossier=liste"); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     HIST.liste = d.dossiers || []; HIST.erreur = null;
   }catch(x){ HIST.erreur = x.message || String(x); }
@@ -2233,7 +2233,7 @@ async function enregistrerVersion(){
   const resume = {parcelles: ETAT.resultats ? ETAT.resultats.size : 0, ecarts: (ETAT.aRegarder || []).length, pieces,
     valeur: ($("chiffres-valeur") || {}).textContent ? $("chiffres-valeur").textContent.replace(/\s+/g, " ").trim().slice(0, 160) : ""};
   try{
-    const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+    const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action: "version", siren: soc.siren, auteur: moi(), mode: (ETAT.dossier || {}).mode || "audit", resume, contenu: figerEcran()})});
     const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     VERS.courante = d.version.n; await chargerVersions(soc);
@@ -2241,8 +2241,8 @@ async function enregistrerVersion(){
 }
 async function chargerVersions(soc){
   VERS.siren = soc.siren; VERS.liste = []; VERS.notes = [];
-  try{ const r = await fetch("/api/entreprises?versions=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.liste = d.versions || []; }catch(e){}
-  try{ const r = await fetch("/api/entreprises?notes=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.notes = d.notes || []; }catch(e){}
+  try{ const r = await accesAppel("/api/entreprises?versions=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.liste = d.versions || []; }catch(e){}
+  try{ const r = await accesAppel("/api/entreprises?notes=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.notes = d.notes || []; }catch(e){}
   if(VERS.siren === (ETAT.societe || {}).siren) afficherVersions();
 }
 function afficherVersions(){
@@ -2286,7 +2286,7 @@ function listeNotes(){
 function brancherNotes(z){ z.querySelectorAll("[data-note]").forEach((b) => b.addEventListener("click", () => telechargerNote(b.dataset.note))); }
 async function telechargerNote(id){
   try{
-    const r = await fetch("/api/entreprises?note=" + encodeURIComponent(id)); const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    const r = await accesAppel("/api/entreprises?note=" + encodeURIComponent(id)); const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     const b = atob(d.note.contenu), o = new Uint8Array(b.length); for(let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
     const type = d.note.nature === "client" ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([o], {type})); a.download = d.note.nom; a.click();
@@ -2307,7 +2307,7 @@ $("b-client").addEventListener("click", async () => {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
     const soc = ETAT.societe, version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     if(soc && ETAT.dossierSource === "base"){
-      const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+      const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({action: "note", siren: soc.siren, nature: "client", version_n: version, auteur: moi(), nom, contenu: await enBase64(blob)})});
       const d = await r.json(); if(!r.ok) throw new Error("note téléchargée mais non conservée dans le dossier : " + (d.erreur || "erreur " + r.status));
       await chargerVersions(soc);
@@ -2329,7 +2329,7 @@ $("b-note").addEventListener("click", async () => {
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
     const soc = ETAT.societe;
     if(soc && ETAT.dossierSource === "base"){
-      const r = await fetch("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+      const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
         body: JSON.stringify({action: "note", siren: soc.siren, nature: "interne", version_n: version, auteur: moi(), nom, contenu: await enBase64(blob)})});
       const d = await r.json(); if(!r.ok) throw new Error("note téléchargée mais non conservée dans le dossier : " + (d.erreur || "erreur " + r.status));
       await chargerVersions(soc);
@@ -2341,7 +2341,7 @@ async function voirVersion(id, ancienne){
   const o = $("voir-version"), c = $("voir-version-corps");
   c.innerHTML = '<p class="aide">Lecture de la version…</p>'; o.hidden = false; document.body.classList.add("sans-defile");
   try{
-    const r = await fetch("/api/entreprises?version=" + encodeURIComponent(id)); const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    const r = await accesAppel("/api/entreprises?version=" + encodeURIComponent(id)); const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     const v = d.version;
     $("voir-version-titre").textContent = "Version n° " + v.n + " du " + new Date(v.cree_le).toLocaleString("fr-FR", {dateStyle: "long", timeStyle: "short"}) + (v.auteur ? " — " + v.auteur : "");
     c.innerHTML = v.contenu || '<p class="aide">Version vide.</p>';
@@ -2366,7 +2366,7 @@ const optionsN = (choix, vide) => '<option value="">' + vide + "</option>" + NOT
 function trouverN(nom){ const m = sansAcc(nom); return m ? NOTAIRES.liste.findIndex((n) => sansAcc(nomN(n)) === m || sansAcc(n.nom + " " + n.prenom) === m) : -1; }
 async function chargerNotaires(){
   try{
-    const r = await fetch("/api/entreprises?notaires=1"); const d = await r.json().catch(() => ({}));
+    const r = await accesAppel("/api/entreprises?notaires=1"); const d = await r.json().catch(() => ({}));
     if(!r.ok || !Array.isArray(d.notaires) || !d.notaires.length) throw new Error(d.erreur || "liste vide");
     NOTAIRES.liste = d.notaires;
     NOTAIRES.collabs = Array.isArray(d.collaborateurs) && d.collaborateurs.length ? d.collaborateurs : null;
@@ -3726,7 +3726,7 @@ window.VITIS_ESSAI = { suiteAnalyse, afficherCVI, ETAT, choisir, afficher, ferma
    Voile repris de FUSION (étape 3 de PLATEFORME) : identifiant (initiales) et mot de passe tenus dans CARNET ; outil non
    ouvert = « En attente d'ouverture d'accès » ; CARNET muet = derniers droits connus du poste, valables sept jours.
    En plus de FUSION : l'écran sait demander le code du téléphone (double authentification) et retient le poste reconnu.
-   Le voile protège l'ÉCRAN et dit à VITIS qui écrit ; les fonctions du serveur de VITIS ne vérifient pas encore la personne. */
+   Le voile protège l'ÉCRAN et dit à VITIS qui écrit ; depuis l'envoi 87, /api/entreprises vérifie aussi la personne (voir accesAppel). */
 const ACCES = { CARNET: "https://carnet-ivory.vercel.app/api/carnet", OUTIL: "vitis", PLATEFORME: "https://phare-ashy.vercel.app/", CLE: "vitis.acces", POSTE: "vitis.poste", REPLI_MS: 7 * 864e5 };
 window.ACCES_VITIS = { verifie: false, niveau: 0, personne: null };
 function accesEchap(t){ return String(t == null ? "" : t).replace(/[&<>"]/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -3741,9 +3741,44 @@ async function accesCarnet(action, corps){
   if(!r.ok){ const x = new Error(d.erreur || ("Erreur " + r.status)); x.code = r.status; if(r.status >= 500) x.muet = true; throw x; }
   return d;
 }
+/* envoi 87 (07/12/2026) : appels au serveur sous la garde de CARNET (repris de FUSION). /api/entreprises (dossiers, versions,
+   notes, listes, annuaire) vérifie désormais la personne : chaque appel porte sa connexion (en-tête X-Carnet-Jeton) et attend
+   que le voile soit levé ; connexion expirée en cours de travail : l'écran de connexion revient par-dessus la page, rien n'est
+   perdu, et l'appel repart seul une fois la personne reconnectée. */
+function accesAttendre(){
+  if(window.ACCES_OUVERT) return Promise.resolve();
+  if(!window.ACCES_PRET) window.ACCES_PRET = new Promise((r) => { window.ACCES_PRET_OK = r; });
+  return window.ACCES_PRET;
+}
+function accesMarquerOuvert(){
+  window.ACCES_OUVERT = true;
+  const ok = window.ACCES_PRET_OK; window.ACCES_PRET = null; window.ACCES_PRET_OK = null;
+  if(ok) ok();
+}
+function accesJeton(){ const g = accesLire(); return g && g.jeton ? g.jeton : ""; }
+async function accesAppel(url, options){
+  let jeton = "";
+  const envoi = async () => {
+    await accesAttendre();
+    const o = Object.assign({}, options || {}); o.headers = Object.assign({}, o.headers || {});
+    jeton = accesJeton(); if(jeton) o.headers["X-Carnet-Jeton"] = jeton;
+    return fetch(url, o);
+  };
+  let r = await envoi();
+  if(r.status === 401 && r.headers.get("X-Acces") === "carnet"){
+    /* la connexion refusée est encore celle du poste : on redemande les initiales ; sinon un autre appel l'a déjà fait */
+    if(window.ACCES_OUVERT && accesJeton() === jeton){
+      window.ACCES_OUVERT = false; window.ACCES_PRET = null; window.ACCES_PRET_OK = null;
+      accesGarder(null); accesEcranConnexion("Connexion expirée, reconnectez-vous.");
+    }
+    r = await envoi();
+  }
+  return r;
+}
 function accesCarte(html){ const v = document.getElementById("acces-voile"); v.hidden = false; document.getElementById("acces-carte").innerHTML = "<h2>VITIS</h2>" + html; }
 function accesOuvrir(niveau, personne, repli){
   window.ACCES_VITIS = { verifie: true, niveau, personne: personne || null };
+  accesMarquerOuvert();   /* les appels au serveur en attente partent */
   document.getElementById("acces-voile").hidden = true;
   const b = document.getElementById("acces-bandeau"); if(b) b.remove();
   if(repli){ const z = document.createElement("div"); z.id = "acces-bandeau"; z.textContent = "CARNET ne répond pas : accès ouvert sur vos derniers droits connus (valables sept jours)."; document.body.appendChild(z); }
@@ -3790,7 +3825,7 @@ function accesDecider(d, jeton){
 }
 async function accesVerifier(){
   /* en local (fichier ouvert hors ligne) le voile ne joue pas : aucune fonction du serveur n'y est joignable */
-  if(location.protocol === "file:" && !window.ACCES_ESSAI){ document.getElementById("acces-voile").hidden = true; return; }
+  if(location.protocol === "file:" && !window.ACCES_ESSAI){ document.getElementById("acces-voile").hidden = true; accesMarquerOuvert(); return; }
   let jeton = null; const m = /[#&]acces=([^&]+)/.exec(location.hash || "");
   if(m){ try{ jeton = decodeURIComponent(m[1]); }catch(e){ jeton = null; }
     try{ history.replaceState(null, "", location.pathname + location.search); }catch(e){} }
