@@ -5616,6 +5616,17 @@ function e94Infos(){
   const R = ETAT.cviRapprochement; if(R && R.lignes) E94_CONTRADICTIONS.forEach(([motif, lib], i) => { const n = R.lignes.filter((x) => (x.m || []).some((t) => motif.test(t))).length;
     if(n) div("d:cvi" + i, lib + " (" + n + ")", false, "le casier viticole et le fichier public se contredisent : à expliquer"); });
   const B = ETAT.bauxRapprochement; if(B && B.autrePreneur) B.autrePreneur.forEach((b) => div("d:preneur:" + (b.fichier || ""), "Bail « " + (b.fichier || "") + " » consenti à un autre preneur que la société" + (b.preneur ? " (" + b.preneur + ")" : ""), false, "transmission du bail à justifier"));
+  /* envoi 146 (07/12/2026, JFD « ok pour ta proposition », 23 h 43) : le compteur compte aussi chaque TYPE D'ALERTE relevé par
+     l'analyse — risque faible = sans pièce (à valider à la main), moyen = divergence (à lever), élevé = divergence grave (levée par
+     le notaire du dossier seulement) — et chaque FAMILLE SANS ALERTE comme une information justifiée. Les alertes déjà comptées
+     ci-dessus ne sont pas doublées : procédure collective (5), contradictions du casier viticole (2, 24, 25). */
+  const VY = ETAT.voyants;
+  if(VY && VY.alertes){ const DEJA = new Set([5, 2, 24, 25]);
+    VY.alertes.forEach((x) => { if(DEJA.has(x.n)) return; const id = "a:" + x.n, lib = x.lib + " (" + x.nb + ")";
+      if(x.niveau === "faible"){ const m = main[id];
+        infos.push({id, libelle: lib, etat: m ? "main" : "sans", note: m ? "validée à la main par " + (m.par || "?") + " : " + m.motif : "alerte de risque faible : à justifier par une pièce ou à valider à la main", validable: !m}); }
+      else div(id, lib, x.niveau === "eleve", x.niveau === "eleve" ? "risque élevé : divergence grave, à lever par le notaire du dossier, motif à l’appui" : "risque moyen : à lever, motif à l’appui"); });
+    (VY.familles || []).filter((f) => !f.alertes.length).forEach((f) => infos.push({id: "f:" + f.k, libelle: f.nom + " : rien relevé", etat: "justifie", note: "aucune alerte dans cette famille au vu des sources interrogées"})); }
   return infos;
 }
 function e94Compte(){
