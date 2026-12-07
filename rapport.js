@@ -86,10 +86,10 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     versPng: (cv) => { const b = atob(cv.toDataURL("image/png").split(",")[1]), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; },
   };
 
-  function construire(ETAT, d, outils) {
+  function construire(ETAT, d, outils, annexes) {
     outils = outils || (typeof document !== "undefined" ? OUTILS_NAVIGATEUR : null);
     const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType,
-            Header, Footer, PageNumber, PageBreak, HeadingLevel, ImageRun } = d;
+            Header, Footer, PageNumber, PageBreak, HeadingLevel, ImageRun, PageOrientation } = d;
     const t = (texte, o = {}) => new TextRun({ text: String(texte == null ? "" : texte), font: POLICE, size: o.size || 20, bold: o.bold, italics: o.italics, color: o.color });
     const p = (texte, o = {}) => new Paragraph({ children: Array.isArray(texte) ? texte : [t(texte, o)], spacing: { after: o.after == null ? 120 : o.after, before: o.before || 0 }, alignment: o.align });
     /* envoi 79 (JFD : « j'aimerais qu'on mette un sommaire ») : chaque titre porte un signet ; le sommaire, placé après la garde,
@@ -477,6 +477,21 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
         return [r.ref, x.commune || "", nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—",
           r.erreur ? "sans réponse" : ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(", ")]; }), [2, 3], [17, 15, 12, 12, 44]));
 
+    /* envoi 137 (07/12/2026, JFD : « ok pour 2 ») : les plans colorisés A3 produits par PAINT, en annexe, une page à l'italienne par plan
+       (image tirée du PDF par VITIS avant la construction). Sans plan produit : une ligne qui le dit, pour qu'on sache où les trouver. */
+    const corpsPlans = [], A = annexes || {}, plansImg = (A.plans || []).filter((x) => x && x.data && x.l && x.h);
+    if (plansImg.length && ImageRun) {
+      plansImg.forEach((x, i) => {
+        if (i) corpsPlans.push(new Paragraph({ children: [new PageBreak()] }));
+        corpsPlans.push(titre((i ? "Plan A3 — " : "Annexe — plans colorisés A3 — ") + x.titre));
+        const k = Math.min(900 / x.l, 540 / x.h);
+        corpsPlans.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: x.data, transformation: { width: Math.round(x.l * k), height: Math.round(x.h * k) } })] }));
+        corpsPlans.push(p((x.valide ? "Plan repris et validé dans PAINT. " : "") + "Réduction du plan A3 en couleur (PDF joint à l’archive du dossier, à imprimer en taille réelle pour l’échelle indiquée).", { size: 16, italics: true, color: GRIS, before: 80 }));
+      });
+    } else if (A.plansAFaire) {
+      corps.push(p("Plans colorisés A3 : non produits pour ce dossier. Ils se produisent depuis l’onglet Plans de VITIS, puis figurent en annexe de ce rapport.", { size: 18, italics: true, color: GRIS, before: 200 }));
+    }
+
     /* envoi 79 : sommaire, une ligne par titre, chacune étant un lien vers son titre (JFD, 07/12 5 h 01 : « ok lien cliquable dans le sommaire » ;
        pas de numéro de page : Word ne calcule pas ce champ à l'ouverture) */
     if (plan.length) {
@@ -497,7 +512,9 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       : [t("FIDAL Notaires", { size: 16, bold: true, color: ACCENT })] })] });
     return new Document({ creator: "FIDAL Notaires — VITIS", title: "VITIS — " + (soc.denomination || ""),
       styles: { default: { document: { run: { font: POLICE, size: 20 } } } },
-      sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }] });
+      sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }]
+        .concat(corpsPlans.length ? [{ properties: { page: { size: { orientation: PageOrientation ? PageOrientation.LANDSCAPE : "landscape" }, margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } },
+          headers: { default: tete }, footers: { default: pied }, children: corpsPlans }] : []) });
   }
   /* ---------- envoi 50 (04/12/2026, arbitrages de JFD du 03/12) : NOTE EXPRESS — NOTE INTERNE (Word) ----------
      Usage interne de l'étude seulement : synthèse, FOURCHETTE DE VALEUR (jamais sur la note client), TOUTES les alertes
