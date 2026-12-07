@@ -7,7 +7,9 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
    marques, supposées louées). Envoi 13 : logo FIDAL Notaires (garde et en-tête). Envoi 7 : plans de cadastre par commune. Envoi 5 : section valorisation (barème des vignes 2025). Construit dans le navigateur avec la bibliothèque docx 8.5.0, à partir de l'état de la page.
    Exposé : window.VITIS_RAPPORT(ETAT, docx) → Document. */
 (function (racine) {
-  const BORDEAUX = "5E1224", BORDEAUX_CLAIR = "F4E8EB", GRIS = "6B6266", ORANGE = "B8650F", POLICE = "Arial";
+  /* envoi 81 (07/12/2026, JFD « 2 ») : rapport d'audit et note interne au BLEU NUIT du nouveau logo (titres, filets, en-têtes de
+     tableau), fonds et bordures de tableau en gris neutre ; le bordeaux ne reste que pour les vignes sur les plans (VIGNE) */
+  const ACCENT = "0F2238", VIGNE = "5E1224", ACCENT_CLAIR = "ECEFF2", GRIS = "5C6670", ORANGE = "B8650F", POLICE = "Arial";
   const nf = new Intl.NumberFormat("fr-FR");
   const ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const auj = () => new Date().toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
@@ -100,11 +102,11 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       try { b.start.root[0].root.id = 100 + n; b.end.root[0].root.id = 100 + n; } catch (e) {}
       return b; };
     const titre = (texte) => { const id = "vitis_t" + (plan.length + 1); plan.push({ id, texte });
-      return new Paragraph({ children: Bookmark ? [signet(id, plan.length, [t(texte, { size: 28, bold: true, color: BORDEAUX })])] : [t(texte, { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 140 }, keepNext: true,
-        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } }); };
-    const sous = (texte) => new Paragraph({ children: [t(texte, { size: 22, bold: true, color: BORDEAUX })], spacing: { before: 200, after: 100 } });
+      return new Paragraph({ children: Bookmark ? [signet(id, plan.length, [t(texte, { size: 28, bold: true, color: ACCENT })])] : [t(texte, { size: 28, bold: true, color: ACCENT })], spacing: { before: 320, after: 140 }, keepNext: true,
+        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: ACCENT, space: 4 } } }); };
+    const sous = (texte) => new Paragraph({ children: [t(texte, { size: 22, bold: true, color: ACCENT })], spacing: { before: 200, after: 100 } });
     const puce = (texte) => new Paragraph({ children: [t(texte)], bullet: { level: 0 }, spacing: { after: 80 } });
-    const bord = { style: BorderStyle.SINGLE, size: 4, color: "D9CDD0" };
+    const bord = { style: BorderStyle.SINGLE, size: 4, color: "DADFE4" };
     const cell = (texte, o = {}) => new TableCell({
       children: [new Paragraph({ children: [t(texte, { size: o.size || 18, bold: o.bold, color: o.color })], alignment: o.droite ? AlignmentType.RIGHT : AlignmentType.LEFT })],
       shading: o.fond ? { type: ShadingType.CLEAR, color: "auto", fill: o.fond } : undefined,
@@ -112,8 +114,8 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       width: o.largeur ? { size: o.largeur, type: WidthType.PERCENTAGE } : undefined });
     const tableau = (entetes, lignes, droites = [], largeurs = []) => new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [new TableRow({ tableHeader: true, children: entetes.map((e, i) => cell(e, { bold: true, color: "FFFFFF", fond: BORDEAUX, droite: droites.includes(i), largeur: largeurs[i] })) })]
-        .concat(lignes.map((l, j) => new TableRow({ children: l.map((v, i) => cell(v, { droite: droites.includes(i), fond: j % 2 ? "FAF6F7" : undefined, largeur: largeurs[i] })) }))) });
+      rows: [new TableRow({ tableHeader: true, children: entetes.map((e, i) => cell(e, { bold: true, color: "FFFFFF", fond: ACCENT, droite: droites.includes(i), largeur: largeurs[i] })) })]
+        .concat(lignes.map((l, j) => new TableRow({ children: l.map((v, i) => cell(v, { droite: droites.includes(i), fond: j % 2 ? "F4F5F7" : undefined, largeur: largeurs[i] })) }))) });
 
     const soc = ETAT.societe || {}, parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
     const lignes = [...(ETAT.resultats || new Map()).values()];
@@ -138,7 +140,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     corps.push(p("", { after: 600 }));
     if (ImageRun) corps.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { after: 900 }, children: [new ImageRun({ data: octets(LOGO_REUNI), transformation: { width: 300, height: Math.round(300 * LOGO_REUNI_H / LOGO_REUNI_L) } })] }));
     /* envoi 79 (JFD, « 2 ») : le nom de l'outil ne figure plus sur la garde ; il reste en petit dans le pied de page */
-    corps.push(p([t("Audit du patrimoine viticole", { size: 48, bold: true, color: BORDEAUX })], { align: AlignmentType.CENTER, after: 600 }));
+    corps.push(p([t("Audit du patrimoine viticole", { size: 48, bold: true, color: ACCENT })], { align: AlignmentType.CENTER, after: 600 }));
     corps.push(p([t(soc.denomination || "", { size: 36, bold: true })], { align: AlignmentType.CENTER, after: 80 }));
     corps.push(p([t("SIREN " + (soc.siren || ""), { size: 22, color: GRIS })], { align: AlignmentType.CENTER, after: 80 }));
     if (soc.siege) corps.push(p([t(soc.siege, { size: 22, color: GRIS })], { align: AlignmentType.CENTER, after: 600 }));
@@ -446,7 +448,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
         corps.push(new Paragraph({ children: [new PageBreak()] }));
         corps.push(titre("Plan — " + nomCommune));
         corps.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: img.png, transformation: { width: 640, height: Math.round(640 * H_IMG / L_IMG) } })] }));
-        corps.push(p([t("■ ", { color: BORDEAUX }), t("parcelle détenue en vigne   "), t("■ ", { color: "A9A3A5" }), t("autre parcelle détenue   "), t("□ ", { color: ORANGE, bold: true }), t("parcelle à regarder   "),
+        corps.push(p([t("■ ", { color: VIGNE }), t("parcelle détenue en vigne   "), t("■ ", { color: "A9A3A5" }), t("autre parcelle détenue   "), t("□ ", { color: ORANGE, bold: true }), t("parcelle à regarder   "),
           t("■ ", { color: "1F5F9E" }), t("supposée louée   "), t("┅ ", { color: "1E9E4F", bold: true }), t("vigne déclarée au registre")], { before: 120 }));
         corps.push(p(nf.format(img.nb) + " parcelle(s) analysée(s)" + (img.nbLouees ? ", " + nf.format(img.nbLouees) + " supposée(s) louée(s)" : "") + ". Dessin établi à partir de la géométrie cadastrale (API Carto de l’IGN), sans valeur d’extrait officiel : le plan cadastral officiel se commande sur cadastre.gouv.fr.", { size: 17, italics: true, color: GRIS }));
       });
@@ -479,10 +481,10 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
        pas de numéro de page : Word ne calcule pas ce champ à l'ouverture) */
     if (plan.length) {
       const lignesSommaire = plan.map((x) => { const annexe = /^(Annexe|Plan) /.test(x.texte);
-        const libelle = new TextRun({ text: x.texte, font: POLICE, size: annexe ? 19 : 21, color: annexe ? GRIS : BORDEAUX, underline: InternalHyperlink ? {} : undefined });
+        const libelle = new TextRun({ text: x.texte, font: POLICE, size: annexe ? 19 : 21, color: annexe ? GRIS : ACCENT, underline: InternalHyperlink ? {} : undefined });
         return new Paragraph({ spacing: { after: annexe ? 60 : 110 }, children: [InternalHyperlink ? new InternalHyperlink({ anchor: x.id, children: [libelle] }) : libelle] }); });
-      corps.splice(rangSommaire, 0, new Paragraph({ children: [t("Sommaire", { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 240 },
-        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } }), ...lignesSommaire,
+      corps.splice(rangSommaire, 0, new Paragraph({ children: [t("Sommaire", { size: 28, bold: true, color: ACCENT })], spacing: { before: 320, after: 240 },
+        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: ACCENT, space: 4 } } }), ...lignesSommaire,
         p("Un clic sur un titre (Ctrl + clic dans Word) mène à la partie correspondante.", { size: 16, italics: true, color: GRIS, before: 160 }), new Paragraph({ children: [new PageBreak()] }));
     }
 
@@ -492,7 +494,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       new TextRun({ children: [PageNumber.TOTAL_PAGES], font: POLICE, size: 16, color: GRIS })] })] });
     const tete = new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: ImageRun
       ? [new ImageRun({ data: octets(LOGO_REUNI), transformation: { width: 118, height: Math.round(118 * LOGO_REUNI_H / LOGO_REUNI_L) } })]
-      : [t("FIDAL Notaires", { size: 16, bold: true, color: BORDEAUX })] })] });
+      : [t("FIDAL Notaires", { size: 16, bold: true, color: ACCENT })] })] });
     return new Document({ creator: "FIDAL Notaires — VITIS", title: "VITIS — " + (soc.denomination || ""),
       styles: { default: { document: { run: { font: POLICE, size: 20 } } } },
       sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }] });
@@ -508,12 +510,12 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
             Header, Footer, PageNumber, ImageRun } = d;
     const t = (texte, o = {}) => new TextRun({ text: String(texte == null ? "" : texte), font: POLICE, size: o.size || 20, bold: o.bold, italics: o.italics, color: o.color });
     const p = (texte, o = {}) => new Paragraph({ children: Array.isArray(texte) ? texte : [t(texte, o)], spacing: { after: o.after == null ? 120 : o.after, before: o.before || 0 }, alignment: o.align });
-    const titre = (texte) => new Paragraph({ children: [t(texte, { size: 26, bold: true, color: BORDEAUX })], spacing: { before: 300, after: 120 },
-      border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } });
-    const sous = (texte) => new Paragraph({ children: [t(texte, { size: 21, bold: true, color: BORDEAUX })], spacing: { before: 180, after: 80 } });
+    const titre = (texte) => new Paragraph({ children: [t(texte, { size: 26, bold: true, color: ACCENT })], spacing: { before: 300, after: 120 },
+      border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: ACCENT, space: 4 } } });
+    const sous = (texte) => new Paragraph({ children: [t(texte, { size: 21, bold: true, color: ACCENT })], spacing: { before: 180, after: 80 } });
     const puce = (texte) => new Paragraph({ children: [t(texte)], bullet: { level: 0 }, spacing: { after: 60 } });
     const note = (texte) => p(texte, { size: 17, italics: true, color: GRIS, before: 60 });
-    const bord = { style: BorderStyle.SINGLE, size: 4, color: "D9CDD0" };
+    const bord = { style: BorderStyle.SINGLE, size: 4, color: "DADFE4" };
     const cell = (texte, o = {}) => new TableCell({
       children: [new Paragraph({ children: [t(texte, { size: o.size || 17, bold: o.bold, color: o.color })], alignment: o.droite ? AlignmentType.RIGHT : AlignmentType.LEFT })],
       shading: o.fond ? { type: ShadingType.CLEAR, color: "auto", fill: o.fond } : undefined,
@@ -521,8 +523,8 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       width: o.largeur ? { size: o.largeur, type: WidthType.PERCENTAGE } : undefined });
     const tableau = (entetes, lignes, droites = [], largeurs = []) => new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [new TableRow({ tableHeader: true, children: entetes.map((e, i) => cell(e, { bold: true, color: "FFFFFF", fond: BORDEAUX, droite: droites.includes(i), largeur: largeurs[i] })) })]
-        .concat(lignes.map((l, j) => new TableRow({ children: l.map((v, i) => cell(v, { droite: droites.includes(i), fond: j % 2 ? "FAF6F7" : undefined, largeur: largeurs[i] })) }))) });
+      rows: [new TableRow({ tableHeader: true, children: entetes.map((e, i) => cell(e, { bold: true, color: "FFFFFF", fond: ACCENT, droite: droites.includes(i), largeur: largeurs[i] })) })]
+        .concat(lignes.map((l, j) => new TableRow({ children: l.map((v, i) => cell(v, { droite: droites.includes(i), fond: j % 2 ? "F4F5F7" : undefined, largeur: largeurs[i] })) }))) });
     const dfr = (x) => x ? new Date(x).toLocaleDateString("fr-FR") : "—";
     const eur = (x) => nf.format(Math.round(x || 0));
 
@@ -545,7 +547,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
 
     const corps = [];
     /* en-tête de la note */
-    corps.push(p([t("NOTE EXPRESS — NOTE INTERNE", { size: 30, bold: true, color: BORDEAUX })], { after: 60 }));
+    corps.push(p([t("NOTE EXPRESS — NOTE INTERNE", { size: 30, bold: true, color: ACCENT })], { after: 60 }));
     corps.push(p([t("Document interne à l’étude : ne pas transmettre au client (il comporte une fourchette de valeur et le détail des alertes).", { size: 18, bold: true, color: ORANGE })], { after: 200 }));
     corps.push(tableau(["Dossier", ""], [
       ["Société", (soc.denomination || "") + (soc.siren ? " — SIREN " + soc.siren : "")],
@@ -692,7 +694,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       new TextRun({ children: [PageNumber.TOTAL_PAGES], font: POLICE, size: 16, color: GRIS })] })] });
     const tete = new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: ImageRun
       ? [new ImageRun({ data: octets(LOGO_FIDAL), transformation: { width: 73, height: 36 } })]
-      : [t("FIDAL Notaires", { size: 16, bold: true, color: BORDEAUX })] })] });
+      : [t("FIDAL Notaires", { size: 16, bold: true, color: ACCENT })] })] });
     return new Document({ creator: "FIDAL Notaires — VITIS", title: "VITIS — note interne — " + (soc.denomination || ""),
       styles: { default: { document: { run: { font: POLICE, size: 20 } } } },
       sections: [{ properties: { page: { margin: { top: 1134, bottom: 1134, left: 1134, right: 1134 } } }, headers: { default: tete }, footers: { default: pied }, children: corps }] });
