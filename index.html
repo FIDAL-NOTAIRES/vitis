@@ -442,6 +442,9 @@
   .ecart{color:var(--orange);font-weight:600}
   .grave{color:var(--carmin);font-weight:600}
   .aide{color:var(--gris);font-size:13px;margin:6px 0 0}
+  .source-r{margin:8px 0 0}
+  .source-r>summary{cursor:pointer;color:var(--gris);font-size:13px;width:max-content}
+  .source-r>summary:hover{color:var(--texte)}
   .etat{margin-top:8px;font-size:13.5px}
   .etat.erreur{color:var(--carmin)}
   .explication{background:var(--bordeaux-clair);border-left:3px solid var(--bordeaux);padding:8px 12px;border-radius:6px;font-size:13.5px;margin-bottom:10px}
@@ -664,10 +667,11 @@
 
   <!-- ② Parcelles -->
   <section id="v2" hidden>
-    <h2 id="titre-parcelles">② Parcelles détenues</h2>
+    <h2 id="titre-parcelles">Parcelles détenues</h2>
     <div class="chiffres" id="chiffres-parcelles"></div>
     <div class="etat" id="etat-parcelles" aria-live="polite"></div>
-    <p class="aide" id="aide-parcelles"></p>
+    <!-- envoi 112 (07/12/2026, JFD) : la source est repliée sous le seul mot « Source » -->
+    <details class="source-r" id="source-parcelles" hidden><summary>Source</summary><p class="aide" id="aide-parcelles"></p></details>
     <!-- envoi 98 (07/12/2026, JFD : « j'ai deux fois le même bouton ») : le second bouton d'analyse est retiré de l'écran ; celui de la barre du dossier suffit et reste visible en défilant -->
     <div class="ligne" hidden><button type="button" class="b" id="b-analyser-2" disabled>Analyser les appellations et les surfaces</button></div>
     <div class="versions" id="versions" hidden></div>
@@ -675,7 +679,7 @@
 
   <!-- ③ Analyse -->
   <section id="v3" hidden>
-    <h2>③ Analyse</h2>
+    <h2>Analyse</h2>
     <div class="etat" id="etat-analyse" aria-live="polite"></div>
     <div class="controle" id="controle-pieces" hidden aria-live="polite"></div>
     <div class="onglets" role="tablist">
@@ -1165,8 +1169,8 @@ async function choisir(soc, init){
   ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
-  $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
-  $("chiffres-parcelles").innerHTML = ""; $("aide-parcelles").textContent = ""; etat("etat-parcelles", "Lecture des parcelles (REDPAR)…");
+  $("titre-parcelles").textContent = "Parcelles détenues par " + soc.denomination;
+  $("chiffres-parcelles").innerHTML = ""; $("aide-parcelles").textContent = ""; $("source-parcelles").hidden = true; $("source-parcelles").open = false; etat("etat-parcelles", "Lecture des parcelles (REDPAR)…");
   allerA(2);
   try{
     const r = await fetch("/api/parcelles?siren=" + soc.siren); const d = await r.json();
@@ -1176,6 +1180,7 @@ async function choisir(soc, init){
       + chiffre(nf.format(d.vignes), "parcelles en nature de vigne") + chiffre(ha(d.contenance_vigne_m2) + " ha", "surface en vigne au cadastre");
     const nonPleine = d.parcelles.filter((p) => droitsAutres(p).length);
     if(nonPleine.length) $("chiffres-parcelles").innerHTML += chiffre(nf.format(nonPleine.length), "parcelles où la société n’est pas pleine propriétaire (usufruit, nue-propriété, emphytéose…)");
+    $("source-parcelles").hidden = false;
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
       + " Le fichier ne connaît que la propriété et les droits réels ou de gestion (usufruit, nue-propriété, emphytéose, bail à construction, gestionnaire…) : le preneur à bail rural, qui n’a qu’un droit personnel, n’y figure jamais. Les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées ») et par le relevé du casier.";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
@@ -2709,7 +2714,7 @@ function nomNote(nature, ext){
 function listeNotes(){
   const N = VERS.notes || []; if(!N.length) return "";
   const derniere = (VERS.liste[0] || {}).n, dt = (v) => new Date(v.cree_le).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"});
-  return '<details' + (N.length <= 3 ? " open" : "") + '><summary class="petit">Notes tirées (' + N.length + ")</summary><ul class=\"petit\">"
+  return '<details><summary class="petit">Notes tirées (' + N.length + ")</summary><ul class=\"petit\">"
     + N.map((x) => "<li>" + (LIB_NOTE[x.nature] || x.nature) + (x.version_n ? ", version n° " + x.version_n : "") + ", le " + dt(x) + (x.auteur ? " (" + echap(x.auteur) + ")" : "")
       + (x.version_n && x.version_n === derniere ? ' <button type="button" class="lien" data-note="' + x.id + '">télécharger</button>' : ' <span class="aide">— ancienne version, non téléchargeable</span>') + "</li>").join("")
     + "</ul></details>";
