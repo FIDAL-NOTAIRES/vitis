@@ -2370,7 +2370,8 @@ $("encours-durees").addEventListener("click", (e) => e.stopPropagation());   /* 
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
 $("encours-risques").addEventListener("click", (ev) => { ev.stopPropagation(); const R = ETAT.risques;
   onglet("protections"); const c = $("b-risques"), bloc = c && c.closest("details"); if(bloc) bloc.open = true; if(c) setTimeout(() => c.scrollIntoView({behavior: "smooth", block: "center"}), 60);
-  if(R && R.interrompu && R.interroger && !R.fin){ c.disabled = true; lancerSuiviRisques(); } });
+  if(R && R.interrompu && R.interroger && !R.fin){ c.disabled = true; lancerSuiviRisques(); }
+  else if((!R || (!R.fin && !R.travail && !R.envoi)) && c && !c.disabled && ETAT.resultats && ETAT.resultats.size) commanderRisques(false); });   /* envoi 133 : la pastille commande l'état des risques à la demande */
 /* ---------- envoi 108 : contrôle des pièces du dossier, à la demande, une fois l'analyse terminée ----------
    Quatre questions : chaque pièce déposée a-t-elle été lue ; sa lecture est-elle enregistrée en base (la base est relue) ; a-t-elle été
    déposée avant la fin de la dernière analyse (sinon la version enregistrée ne la reprend pas) ; que reste-t-il à recevoir. */
@@ -4609,7 +4610,7 @@ var RISQUES_GARDE = null;
 const cleRisques = () => (ETAT.societe ? ETAT.societe.siren : "") + "|" + [...ETAT.resultats.keys()].sort().join(",");
 function majRisquesBandeau(){
   const z = $("encours-risques"); if(!z) return; const R = ETAT.risques;
-  let t = "État des risques : à commander dans l’onglet Protections", cl = "";
+  let t = "État des risques : sur demande — le commander", cl = "";   /* envoi 133 */
   if(R && R.fin){ t = "✓ État des risques prêt — l’ouvrir"; cl = "pret"; }
   else if(R && R.interrompu){ t = "État des risques : suivi interrompu — le reprendre"; cl = "alerte"; }
   else if(R && (R.travail || R.envoi)){ cl = "encours-r";   /* envoi 131 (JFD : « on peut pas mettre un pourcentage ? ») : avancée annoncée par RISQUES (phase, fait / total) */
@@ -4625,8 +4626,11 @@ function risquesAuto(){
       ETAT.risques = RISQUES_GARDE.R; ETAT.risques.interrompu = false;
       if(ETAT.risques.fin) afficherRisques(); else if(ETAT.risques.interroger){ $("b-risques").disabled = true; lancerSuiviRisques(); }
       majRisquesBandeau(); return; }
-    commanderRisques(true);
-  }catch(e){ console.error("VITIS, état des risques d'office :", e); }
+    /* envoi 133 (07/12/2026, JFD : « l'état des risques on va bien prévoir que c'est que sur demande, sinon ça va prendre un temps
+       fou ») : plus de commande d'office ; seul un état déjà commandé pour les mêmes parcelles est repris. Commande par la pastille
+       du bandeau ou par le bouton de l'onglet Protections. */
+    ETAT.risques = null; majRisquesBandeau();
+  }catch(e){ console.error("VITIS, état des risques :", e); }
 }
 $("b-risques").addEventListener("click", () => { const R = ETAT.risques;
   if(R && R.interrompu && R.interroger && !R.fin){ $("b-risques").disabled = true; lancerSuiviRisques(); } else commanderRisques(false); });
