@@ -104,7 +104,13 @@
   /* envoi 46 : demande de pièces (orange = non demandée, jaune = demandée en attente, pas de vert) */
   .dem-titre{font:600 15px Georgia,serif;color:var(--accent-texte);margin:14px 0 6px}
   .dem-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
-  .dem-contacts fieldset{border:1px solid var(--trait);border-radius:10px;padding:8px 10px;margin:0;display:grid;gap:6px}
+  /* envoi 78 (07/12/2026, capture de JFD : « les champs se chevauchent ») : un cadre ne déborde plus de sa colonne (la liste
+     déroulante l'élargissait) ; coordonnées du notaire et du collaborateur repliées par défaut */
+  .dem-contacts fieldset{border:1px solid var(--trait);border-radius:10px;padding:8px 10px;margin:0;display:grid;gap:6px;min-width:0;align-content:start}
+  .dem-contacts select{width:100%;min-width:0}
+  .dem-contacts details{min-width:0}
+  .dem-contacts details > summary{cursor:pointer;font-size:13px;color:var(--gris);padding:2px 2px;overflow-wrap:anywhere}
+  .dem-contacts details > div{display:grid;gap:6px;margin-top:6px}
   .dem-contacts legend{font-weight:600;font-size:13.5px;padding:0 4px}
   .dem-contacts input{width:100%;padding:7px 9px;border:1px solid var(--trait);border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:14px}
   .dem-grille{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
@@ -452,9 +458,7 @@
 
     <div data-panneau="parcelles" hidden>
       <div class="explication">Pourquoi cette comparaison : la surface du cadastre, celle de la parcelle dessinée et celle déclarée en vigne au registre parcellaire graphique doivent concorder. Un écart peut signaler une vigne arrachée ou non plantée, une déclaration erronée, ou une parcelle exploitée en partie seulement. Le relevé du casier viticole, réclamé au client, permettra de trancher.</div>
-      <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="b second" id="b-export">Exporter le tableau</button></div>
-      <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide" id="aide-rpg"></p>
+      <!-- envoi 78 (JFD, 07/12/2026) : la répartition par appellation passe en tête de l'onglet, au-dessus de la liste des parcelles -->
       <div id="bloc-appellations">
       <h3>Répartition par appellation</h3>
       <div class="anneau" id="anneau-aoc" hidden></div>
@@ -462,6 +466,9 @@
       <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
       </div>
+      <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="b second" id="b-export">Exporter le tableau</button></div>
+      <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="aide-rpg"></p>
     </div>
 
     <div data-panneau="valeur" hidden>
@@ -1703,8 +1710,12 @@ function remplirContacts(){
       + (liste ? '<select class="nv-choix" data-choix-notaire="1" aria-label="Notaire du dossier">' + optionsN(nomContact(v), "Choisir le notaire…") + "</select>" : "")
       + (listeC ? '<select class="nv-choix" data-choix-collab="1" aria-label="Collaborateur du dossier">' + optionsC(nomContact(v)) + "</select>" : "")
       + (c.k === "collaborateur" && !listeC ? '<label class="petit"><input type="checkbox" data-sans-collab> Sans collaborateur</label>' : "")
-      + ["prenom", "nom", "courriel"].concat(c.k === "notaire" || c.k === "collaborateur" ? ["fonction", "telephone"] : []).map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
-        + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("") + "</fieldset>"; }).join("");
+      + (() => { const champs = ["prenom", "nom", "courriel"].concat(c.k === "notaire" || c.k === "collaborateur" ? ["fonction", "telephone"] : []).map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="' + c.k + '" data-champ="' + f + '" placeholder="'
+        + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("");
+        /* envoi 78 : notaire et collaborateur choisis dans la liste CARNET → coordonnées repliées (ouvertes s'il manque le nom ou l'adresse) */
+        if(!(liste || listeC)) return champs;
+        return "<details" + (v.nom && v.courriel ? "" : " open") + "><summary>Coordonnées" + (v.courriel ? " — " + echap(v.courriel) : " à compléter") + "</summary><div>" + champs + "</div></details>"; })()
+      + "</fieldset>"; }).join("");
   $("dem-contacts").querySelectorAll("input").forEach((i) => i.addEventListener("input", () => {
     const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {}; C2[i.dataset.contact] = C2[i.dataset.contact] || {};
     C2[i.dataset.contact][i.dataset.champ] = i.value.trim(); sauverDossier(); majPaniers(); }));
@@ -2189,7 +2200,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=35");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=36");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -2212,7 +2223,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=35");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=36");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -3591,7 +3602,7 @@ $("b-rapport").addEventListener("click", async () => {
   const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=35");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=36");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx);
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
