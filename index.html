@@ -101,7 +101,7 @@
   .nv-mode{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--trait);border-radius:10px;padding:10px;cursor:pointer}
   .nv-mode:has(input:checked){border-color:var(--bordeaux);background:var(--bordeaux-clair)}
   .nv-mode small{display:block;font-size:12.5px;color:var(--gris);margin-top:2px}
-  /* envoi 46 : demande de pièces (orange = non demandée, jaune = demandée en attente, pas de vert) */
+  /* envoi 46 : demande de pièces (jaune = demandée en attente, pas de vert) ; couleurs des pièces non demandées : envoi 82 */
   .dem-titre{font:600 15px Georgia,serif;color:var(--accent-texte);margin:14px 0 6px}
   .dem-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
   /* envoi 78 (07/12/2026, capture de JFD : « les champs se chevauchent ») : un cadre ne déborde plus de sa colonne (la liste
@@ -116,7 +116,13 @@
   .dem-grille{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
   @media (max-width:820px){.dem-grille{grid-template-columns:minmax(0,1fr)}}
   .dem-liste{list-style:none;margin:0;padding:0;display:grid;gap:6px}
-  .piece-d{position:relative;border:1px solid var(--trait);border-left:6px solid #B25F00;border-radius:8px;padding:7px 64px 7px 10px;cursor:pointer;font-size:13.5px;background:rgba(255,152,45,.07)}
+  /* envoi 82 (07/12/2026, JFD « 2 ») : mêmes quatre états que la Synthèse — sans couleur avant 15 jours, orange à 15 jours,
+     rouge à 3 semaines, jaune une fois demandée */
+  .piece-d{position:relative;border:1px solid var(--trait);border-left:6px solid var(--trait);border-radius:8px;padding:7px 64px 7px 10px;cursor:pointer;font-size:13.5px;background:transparent}
+  .piece-d.orange{border-left-color:#B25F00;background:rgba(229,138,60,.16)}
+  .piece-d.rouge{border-left-color:#B3261E;background:rgba(214,69,80,.16)}
+  .piece-d.rouge .piece-n{color:#B3261E}
+  @media (prefers-color-scheme:dark){.piece-d.rouge .piece-n{color:#FF9A9A}}
   .piece-d.jaune{border-left-color:#C9A000;background:rgba(255,201,0,.09)}
   .piece-d.choisie{outline:2px solid var(--bordeaux);background:var(--bordeaux-clair)}
   .piece-d.au-panier{opacity:.55;cursor:default}
@@ -632,7 +638,7 @@
     </div>
 
     <div data-panneau="demandes" hidden>
-      <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, en orange tant qu’elle n’est pas demandée, en jaune une fois demandée. Sélectionnez une ou plusieurs pièces, puis « Ajouter » sous le panier du destinataire ; un clic sur une pièce d’un panier la ressort. Sous chaque panier, le brouillon de courriel regroupe toutes ses pièces ; une fois le courriel envoyé depuis votre messagerie, répondez « Oui » : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
+      <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Sélectionnez une ou plusieurs pièces, puis « Ajouter » sous le panier du destinataire ; un clic sur une pièce d’un panier la ressort. Sous chaque panier, le brouillon de courriel regroupe toutes ses pièces ; une fois le courriel envoyé depuis votre messagerie, répondez « Oui » : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
       <p class="etat" id="dem-etat"></p>
       <div class="dem-alerte" id="dem-alerte" hidden></div>
       <div class="dem-titre">Destinataires du dossier</div>
@@ -1758,11 +1764,12 @@ function majDemandes(){
   if(relance.length) alertes.push(relance.length + " pièce" + (relance.length > 1 ? "s" : "") + " demandée" + (relance.length > 1 ? "s" : "") + " sans réponse depuis " + RAPPEL_RELANCE + " jours ou plus : brouillon de relance à préparer sous le panier du destinataire.");
   $("dem-alerte").hidden = !alertes.length; $("dem-alerte").innerHTML = alertes.map((a) => "<div>" + echap(a) + "</div>").join("");
   const p = $("n-demandes"); p.textContent = nf.format(visibles.length); p.classList.toggle("alerte", !!alertes.length);
+  const attente = ouvert != null && ouvert >= SYN_ROUGE ? "rouge" : ouvert != null && ouvert >= SYN_ORANGE ? "orange" : "";   /* envoi 82 : comme la Synthèse */
   $("dem-liste").innerHTML = visibles.length ? visibles.map((x) => {
     const dem = x.statut === "demandee", panier = dansPanier.has(x.cle), dj = dem ? jours(x.derniere_relance || x.demandee_le) : null;
     const note = dem ? "Demandée le " + dateCourte(x.demandee_le) + " à " + (x.dest_nom || x.dest) + (x.relances ? " ; " + x.relances + " relance" + (x.relances > 1 ? "s" : "") + ", la dernière le " + dateCourte(x.derniere_relance) : "")
-      + (dj >= RAPPEL_RELANCE ? " — relance due" : "") : "Non demandée";
-    return '<li class="piece-d ' + (dem ? "jaune" : "orange") + (SEL.has(x.cle) ? " choisie" : "") + (panier ? " au-panier" : "") + '" data-cle="' + echap(x.cle) + '" tabindex="0">'
+      + (dj >= RAPPEL_RELANCE ? " — relance due" : "") : attente ? "Pas encore demandée (" + ouvert + " jours)" : "Non demandée";
+    return '<li class="piece-d ' + (dem ? "jaune" : attente) + (SEL.has(x.cle) ? " choisie" : "") + (panier ? " au-panier" : "") + '" data-cle="' + echap(x.cle) + '" tabindex="0">'
       + '<div class="piece-t">' + echap(x.libelle) + '</div><div class="piece-n">' + echap(note) + (panier ? " — dans un panier" : "")
       + '</div><button type="button" class="lien" data-recue="' + echap(x.cle) + '">reçue</button></li>'; }).join("")
     : '<li class="aide">Aucune pièce en attente.' + (ETAT.piecesTexte ? "" : " Lancez l’analyse pour générer la liste.") + "</li>";
