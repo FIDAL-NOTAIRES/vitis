@@ -91,11 +91,16 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     const t = (texte, o = {}) => new TextRun({ text: String(texte == null ? "" : texte), font: POLICE, size: o.size || 20, bold: o.bold, italics: o.italics, color: o.color });
     const p = (texte, o = {}) => new Paragraph({ children: Array.isArray(texte) ? texte : [t(texte, o)], spacing: { after: o.after == null ? 120 : o.after, before: o.before || 0 }, alignment: o.align });
     /* envoi 79 (JFD : « j'aimerais qu'on mette un sommaire ») : chaque titre porte un signet ; le sommaire, placé après la garde,
-       renvoie à chaque titre par un lien et donne sa page (champ que Word calcule) */
-    const { Bookmark, InternalHyperlink, PageReference, TabStopType, LeaderType } = d;
+       renvoie à chaque titre par un lien */
+    const { Bookmark, InternalHyperlink } = d;
     const plan = [];
+    /* la bibliothèque docx 8.5.0 donne le même numéro interne (1) à tous les signets : Word peut alors n'en garder qu'un.
+       Chaque signet reçoit donc ici son propre numéro. */
+    const signet = (id, n, enfants) => { const b = new Bookmark({ id, children: enfants });
+      try { b.start.root[0].root.id = 100 + n; b.end.root[0].root.id = 100 + n; } catch (e) {}
+      return b; };
     const titre = (texte) => { const id = "vitis_t" + (plan.length + 1); plan.push({ id, texte });
-      return new Paragraph({ children: Bookmark ? [new Bookmark({ id, children: [t(texte, { size: 28, bold: true, color: BORDEAUX })] })] : [t(texte, { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 140 }, keepNext: true,
+      return new Paragraph({ children: Bookmark ? [signet(id, plan.length, [t(texte, { size: 28, bold: true, color: BORDEAUX })])] : [t(texte, { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 140 }, keepNext: true,
         border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } }); };
     const sous = (texte) => new Paragraph({ children: [t(texte, { size: 22, bold: true, color: BORDEAUX })], spacing: { before: 200, after: 100 } });
     const puce = (texte) => new Paragraph({ children: [t(texte)], bullet: { level: 0 }, spacing: { after: 80 } });
@@ -470,16 +475,15 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
         return [r.ref, x.commune || "", nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—",
           r.erreur ? "sans réponse" : ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(", ")]; }), [2, 3], [17, 15, 12, 12, 44]));
 
-    /* envoi 79 : sommaire, une ligne par titre (lien vers le titre, points de conduite, page) */
+    /* envoi 79 : sommaire, une ligne par titre, chacune étant un lien vers son titre (JFD, 07/12 5 h 01 : « ok lien cliquable dans le sommaire » ;
+       pas de numéro de page : Word ne calcule pas ce champ à l'ouverture) */
     if (plan.length) {
-      const largeur = 9638;   /* largeur utile d'une page A4 aux marges de 2 cm, en vingtièmes de point */
       const lignesSommaire = plan.map((x) => { const annexe = /^(Annexe|Plan) /.test(x.texte);
-        const libelle = t(x.texte, { size: annexe ? 19 : 21, color: annexe ? GRIS : undefined });
-        return new Paragraph({ spacing: { after: annexe ? 50 : 90 }, tabStops: TabStopType ? [{ type: TabStopType.RIGHT, position: largeur, leader: LeaderType ? LeaderType.DOT : undefined }] : undefined,
-          children: [InternalHyperlink ? new InternalHyperlink({ anchor: x.id, children: [libelle] }) : libelle]
-            .concat(PageReference && TabStopType ? [new TextRun({ text: "\t", font: POLICE, size: 20 }), new TextRun({ children: [new PageReference(x.id)], font: POLICE, size: 20, color: GRIS })] : []) }); });
+        const libelle = new TextRun({ text: x.texte, font: POLICE, size: annexe ? 19 : 21, color: annexe ? GRIS : BORDEAUX, underline: InternalHyperlink ? {} : undefined });
+        return new Paragraph({ spacing: { after: annexe ? 60 : 110 }, children: [InternalHyperlink ? new InternalHyperlink({ anchor: x.id, children: [libelle] }) : libelle] }); });
       corps.splice(rangSommaire, 0, new Paragraph({ children: [t("Sommaire", { size: 28, bold: true, color: BORDEAUX })], spacing: { before: 320, after: 240 },
-        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } }), ...lignesSommaire, new Paragraph({ children: [new PageBreak()] }));
+        border: { bottom: { style: BorderStyle.SINGLE, size: 8, color: BORDEAUX, space: 4 } } }), ...lignesSommaire,
+        p("Un clic sur un titre (Ctrl + clic dans Word) mène à la partie correspondante.", { size: 16, italics: true, color: GRIS, before: 160 }), new Paragraph({ children: [new PageBreak()] }));
     }
 
     const pied = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
