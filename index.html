@@ -4290,9 +4290,11 @@ async function ventesDvf(){
    (zone dont le code ne commence pas par A), toute parcelle en zone d'urbanisation (U, AU), ZAC, servitude ou prescription. */
 const PROTEGE_VIGNE = /vigne|vignoble|viticole|\bAOC\b|\bAOP\b|appellation|terroir/i;
 async function urbanisme(){
-  const refs = [...ETAT.resultats.keys()];
+  /* envoi 139 (07/12/2026, JFD : « ok » pour accélérer l'urbanisme, devenu l'étape la plus lente : 27 s sur Lascombes) : lots de 20
+     parcelles voisines (triées par référence) au lieu de 40, CINQ à la fois au lieu de deux, comme les protections (envoi 137) */
+  const refs = [...ETAT.resultats.keys()].sort();
   if(!refs.length) return;
-  const lots = []; for(let i = 0; i < refs.length; i += 40) lots.push(refs.slice(i, i + 40));
+  const lots = []; for(let i = 0; i < refs.length; i += 20) lots.push(refs.slice(i, i + 20));
   const releve = new Map(); let fait = 0, echecs = 0;
   const ouvrier = async () => { while(lots.length){ const lot = lots.shift();
     etat("etat-urbanisme", "Urbanisme par URBA : " + fait + " / " + refs.length + " parcelles…");
@@ -4301,7 +4303,7 @@ async function urbanisme(){
       Object.entries(d.parcelles || {}).forEach(([ref, x]) => releve.set(ref, x));
     }catch(x){ lot.forEach((ref) => releve.set(ref, {statut: "erreur", raison: x.message || String(x)})); echecs += lot.length; }
     fait += lot.length; } };
-  await Promise.all([ouvrier(), ouvrier()]);
+  await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier(), ouvrier()]);
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), zones = new Map(), lignes = [], memoire = [], libMemoire = new Set();
   let docs = new Set(), rnu = 0;
   releve.forEach((x, ref) => {
