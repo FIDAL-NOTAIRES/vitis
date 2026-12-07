@@ -2429,13 +2429,20 @@ async function controlerPieces(){
     else{ aVoir++; li("non", apres.length + " pièce" + (apres.length > 1 ? "s déposées" : " déposée") + " après la fin de la dernière analyse (" + heure(fin) + "). L’écran a été recalculé pour le casier viticole et l’attestation de l’INAO, mais la version enregistrée du dossier ne " + (apres.length > 1 ? "les" : "la") + " reprend pas : relancez l’analyse.", noms(apres)); z.dataset.relancer = "1"; }
   }
   /* 4) ce qui reste à recevoir */
-  try{ const toutes = ETAT.dossier && ETAT.piecesTexte ? piecesDuDossier() : [], recues = toutes.filter((x) => x.statut === "recue"), reste = toutes.length - recues.length;
-    if(toutes.length) li(reste ? "info" : "ok", reste ? recues.length + " pièce" + (recues.length > 1 ? "s reçues" : " reçue") + " sur " + toutes.length + " attendues : " + reste + " reste" + (reste > 1 ? "nt" : "") + " à recevoir (onglet Demande de pièces)." : "Les " + toutes.length + " pièces attendues sont reçues.");
+  /* envoi 138 (07/12/2026, JFD : « comment on peut passer en vert alors qu'on n'a pas toutes les pièces ? ») : une pièce attendue
+     non reçue est désormais un point à voir ; le verdict ne passe au vert que si toutes les pièces attendues sont reçues, avec la
+     liste de celles qui manquent */
+  try{ const toutes = ETAT.dossier && ETAT.piecesTexte ? piecesDuDossier() : [], recues = toutes.filter((x) => x.statut === "recue"), manquent = toutes.filter((x) => x.statut !== "recue"), reste = manquent.length;
+    if(toutes.length){
+      if(reste){ aVoir++; li("non", recues.length + " pièce" + (recues.length > 1 ? "s reçues" : " reçue") + " sur " + toutes.length + " attendues : " + reste + " manque" + (reste > 1 ? "nt" : "") + " encore (onglet Demande de pièces).",
+        manquent.map((x) => (x.libelle || x.cle) + (x.statut === "demandee" ? " (demandée" + (x.demandee_le ? " le " + new Date(x.demandee_le).toLocaleDateString("fr-FR") : "") + ")" : " (jamais demandée)")).join(" ; ")); }
+      else li("ok", "Les " + toutes.length + " pièces attendues sont reçues.");
+    }
   }catch(e){}
   const bon = dep.length > 0 && !aVoir, maintenant = hm(new Date());
   const relancer = z.dataset.relancer === "1", reenr = z.dataset.reenregistrer === "1"; delete z.dataset.relancer; delete z.dataset.reenregistrer;
   z.className = "controle " + (bon ? "bon" : aVoir ? "a-voir" : "");
-  z.innerHTML = "<h3>" + (bon ? "✓ Toutes les pièces déposées ont été lues et le dossier est à jour" : aVoir ? "Pièces du dossier : " + aVoir + " point" + (aVoir > 1 ? "s" : "") + " à voir" : "Pièces du dossier") + "</h3><ul>" + L.join("") + "</ul>"
+  z.innerHTML = "<h3>" + (bon ? "✓ Toutes les pièces attendues sont reçues, lues, et le dossier est à jour" : aVoir ? "Pièces du dossier : " + aVoir + " point" + (aVoir > 1 ? "s" : "") + " à voir" : "Pièces du dossier") + "</h3><ul>" + L.join("") + "</ul>"
     + '<div class="ligne"><span class="petit">Contrôle fait à ' + maintenant + " par lecture de la base.</span>"
     + (reenr ? '<button type="button" class="b second petit-b" data-ctl="enregistrer">Enregistrer de nouveau</button>' : "")
     + (relancer ? '<button type="button" class="b petit-b" data-ctl="relancer">Relancer l’analyse</button>' : "")
