@@ -400,6 +400,29 @@
   .perimetre .per-note{flex-basis:100%;font-size:12.5px;color:var(--orange)}
   @media (max-width:560px){.accord.perimetre{flex:1 1 100%;flex-wrap:wrap}}
   .fil-manque{font-weight:700}
+  /* envoi 94 : fiche d'ouverture, alertes, compteur de justificatifs, journal, clauses */
+  .e94-fiche{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:13px;color:var(--gris)}
+  .e94-fiche b{color:var(--texte)}
+  .e94-fiche input,.e94-fiche select,.e94-ouv input,.e94-ouv select{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte)}
+  .e94-ouv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+  .e94-ouv label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--gris)}
+  .e94-lien{background:none;border:0;padding:0;font:inherit;color:var(--accent-texte);text-decoration:underline;cursor:pointer}
+  .e94-alerte{border:1px solid var(--trait);border-left:4px solid var(--orange);border-radius:10px;background:var(--papier);padding:9px 14px;margin:0 0 10px;font-size:14px}
+  .e94-alerte.grave{border-left-color:var(--carmin)}.e94-alerte.grave b{color:var(--carmin)}
+  .e94-cpt{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+  .e94-cpt svg{flex:none}
+  .e94-leg{font-size:13px;line-height:1.6}
+  .e94-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .e94-liste{list-style:none;margin:8px 0 0;padding:0;font-size:13.5px}
+  .e94-liste li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:5px 0;border-top:1px dotted var(--trait)}
+  .e94-liste li .lib{flex:1 1 260px;min-width:0}
+  .e94-liste small{display:block;color:var(--gris)}
+  .e94-motif{flex-basis:100%;display:flex;gap:6px}
+  .e94-motif input{flex:1;min-width:0;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte)}
+  .e94-bloc{margin-top:14px}
+  .e94-bloc pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--fond);border:1px solid var(--trait);border-radius:8px;padding:8px 10px;margin:6px 0 0;max-height:260px;overflow:auto}
+  .e94-j{width:100%;border-collapse:collapse;font-size:13px}.e94-j td{border-top:1px dotted var(--trait);padding:4px 6px;vertical-align:top}
+  .hist-pastilles .p-delai{background:var(--carmin)}.hist-pastilles .p-delai.j15{background:#B25F00}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
 </style>
@@ -439,7 +462,10 @@
     </nav>
     <div class="qui" id="qui" hidden>
       <div class="nom" id="qui-societe"></div>
+      <div class="e94-fiche" id="e94-fiche" hidden></div>
       <button type="button" class="b" id="b-analyser" disabled>Analyser les appellations et les surfaces</button>
+      <button type="button" class="b second" id="b-excel" hidden title="Classeur Excel : parcelles, supposées louées, locaux, pièces, justificatifs, journal">Excel</button>
+      <button type="button" class="b second" id="b-zip" hidden title="Archive du dossier : classeur Excel, rapport Word s’il peut sortir, lectures des pièces, journal">Dossier (ZIP)</button>
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bleu nuit)">Rapport Word</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
@@ -454,6 +480,7 @@
     <aside class="hist">
       <div class="hist-t">Historique des dossiers</div>
       <p class="aide" id="listes-aide" hidden></p>
+      <div class="ligne" style="justify-content:flex-end;margin:0 0 6px"><button type="button" class="b second" id="b-reunion" title="Note du point d’équipe : une liste par dossier, pièces en attente depuis moins ou plus de quinze jours, alertes de délai">Note de réunion</button></div>
       <div id="historique"></div>
     </aside>
     <div class="centre">
@@ -475,6 +502,14 @@
         <select id="nv-collab" class="nv-choix" hidden aria-label="Collaborateur du dossier"></select>
         <input type="text" id="nv-c-prenom" placeholder="Prénom"><input type="text" id="nv-c-nom" placeholder="Nom"><input type="email" id="nv-c-courriel" placeholder="Adresse électronique">
         <label class="petit" id="nv-c-sans-l"><input type="checkbox" id="nv-c-sans"> Sans collaborateur (les courriels prévus pour le collaborateur iront au notaire)</label>
+      </fieldset>
+      <fieldset class="contact"><legend>Références et calendrier</legend>
+        <div class="e94-ouv">
+          <label>Numéro du dossier dans Kivia<input type="text" id="nv-kivia" maxlength="40" autocomplete="off"></label>
+          <label>Opération envisagée<select id="nv-operation"></select></label>
+          <label>Délai de l’audit<select id="nv-delai"></select></label>
+          <label>Signature prévue (facultatif)<input type="date" id="nv-signature"></label>
+        </div>
       </fieldset>
       <div class="nv-modes">
         <label class="nv-mode"><input type="radio" name="nv-mode" value="express"><span><b>Note express</b><small>Toutes les sources de l’audit, restitution courte : note interne (Word) et note client (PDF).</small></span></label>
@@ -519,6 +554,7 @@
     </div>
 
     <div data-panneau="synthese">
+      <div id="e94-alertes"></div>
       <!-- envoi 74 : barre du dossier ; à gauche les pièces qu'on n'a pas encore ; à droite les sept familles -->
       <div class="syn-barre">
         <div class="syn-anneau" id="syn-anneau"></div>
@@ -529,7 +565,10 @@
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
         <div class="syn-carte" id="voyants" hidden></div>
+        <div class="syn-carte" id="e94-compteur" hidden></div>
       </div>
+      <div class="e94-bloc" id="e94-clauses" hidden></div>
+      <details class="e94-bloc" id="e94-journal"><summary>Journal du dossier</summary><div id="e94-journal-corps" class="aide">Ouvrez pour lire le journal.</div></details>
     </div>
 
     <div data-panneau="parcelles" hidden>
@@ -603,7 +642,8 @@
       <div class="explication">Pourquoi ce relevé : le registre parcellaire graphique est anonyme, mais une vigne déclarée d’un seul tenant l’est par un seul exploitant. Quand elle couvre à la fois des parcelles de la société et des parcelles qui ne sont pas à son nom, ces dernières sont exploitées par le même exploitant. Si la société exploite elle-même ses vignes, elles sont probablement prises à bail ou mises à disposition. Fait relevé, sans conclusion : les baux sont réclamés pour ces parcelles précises.</div>
       <div class="etat" id="etat-louees" aria-live="polite"></div>
       <div class="chiffres" id="chiffres-louees" style="margin:10px 0"></div>
-      <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th></tr></thead><tbody></tbody></table></div>
+      <div class="defile"><table id="t-louees"><thead><tr><th>Parcelle non détenue</th><th>Commune</th><th class="n">Contenance (m²)</th><th class="n">Vigne déclarée dessus (m²)</th><th>Déclarée d’un seul tenant avec</th><th>Titulaire au fichier (personnes morales)</th><th>Plan</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide" id="e94-titulaires"></p>
       <p class="aide" id="aide-louees">Ne ressortent que les vignes déclarées situées en partie sur les parcelles analysées. Une vigne louée séparée des parcelles de la société n’apparaît pas ici : le relevé du casier viticole la fera apparaître.</p>
     </div>
 
@@ -629,6 +669,11 @@
       <div class="etat" id="etat-batiments" aria-live="polite"></div>
       <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-batiments-tout" hidden>Relever aussi les autres parcelles</button></div>
       <div class="defile"><table id="t-batiments"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Bâti au cadastre (m²)</th><th class="n">Bâti IGN (m²)</th><th>Autorisations depuis 2013</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
+      <h3 style="margin-top:18px">Locaux bâtis au nom de la société (fichier de la DGFiP)</h3>
+      <div class="etat" id="e94-etat-locaux" aria-live="polite"></div>
+      <div class="chiffres" id="e94-chiffres-locaux" style="margin:10px 0"></div>
+      <div class="defile"><table id="e94-t-locaux"><thead><tr><th>Parcelle</th><th>Commune</th><th>Adresse</th><th class="n">Locaux</th><th>Bâtiment · entrée · niveau · porte</th><th>À regarder</th></tr></thead><tbody></tbody></table></div>
+      <p class="aide">Source : REDPAR, fichier des locaux des personnes morales de la DGFiP. Ce fichier ne donne ni la surface ni la nature du local : il dit seulement qu’un local bâti existe, sur quelle parcelle et à quel titre.</p>
       <p class="aide">Source : TRAVAUX (base Sitadel par le portail Koumoul ; plan cadastral et BD TOPO de l’IGN). Sitadel ne remonte pas avant 2013.</p>
     </div>
 
@@ -919,7 +964,7 @@ function sonderVues(){
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
   $("titre-parcelles").textContent = "② Parcelles détenues par " + soc.denomination;
@@ -960,11 +1005,12 @@ $("per-tout").addEventListener("click", () => choisirPerimetre(false));
 /* ---------- ③ appellations et surfaces, par lots de 30 ---------- */
 async function analyser(){
   $("per-note").hidden = true;
+  if(!e94OuvertureOk()){ e94Fiche(true); etat("etat-parcelles", "Complétez d’abord la fiche du dossier (numéro Kivia, opération, délai de l’audit), en haut de la page.", true); return; }
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
-  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = true;
+  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   let fait = 0, erreurs = 0;
   for(let i = 0; i < liste.length; i += 30){
@@ -984,7 +1030,7 @@ async function analyser(){
   ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
-  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
+  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
 /* ---------- 01/12/2026 (demande de JFD) : enchaînement visible des étapes après l'analyse ----------
@@ -1083,6 +1129,7 @@ async function suiteAnalyse(){
   /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
      un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
   $("encours").classList.toggle("replie", !enErreur.length); $("encours").title = "Cliquer pour déplier ou replier";
+  e94FinAnalyse();
 }
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
 
@@ -1764,7 +1811,7 @@ async function chargerDossier(soc, init){
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
     if(ETAT.societe !== soc) return;
     if(d.dossier){ ETAT.dossier = Object.assign(dossierVide(), d.dossier.donnees || {}); ETAT.dossier.ouvert_le = d.dossier.ouvert_le; }
-    else if(init){ ETAT.dossier.contacts = Object.assign({}, init.contacts || {}); ETAT.dossier.mode = init.mode || "audit"; }
+    else if(init){ ETAT.dossier.contacts = Object.assign({}, init.contacts || {}); ETAT.dossier.mode = init.mode || "audit"; if(init.ouverture) ETAT.dossier.ouverture = init.ouverture; }
     ETAT.dossierSource = "base";
   }catch(x){
     if(ETAT.societe !== soc) return;
@@ -1793,7 +1840,7 @@ function sauverDossier(){
       const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
       if(d.dossier && d.dossier.ouvert_le && !ETAT.dossier.ouvertEnBase){ ETAT.dossier.ouvert_le = d.dossier.ouvert_le; ETAT.dossier.ouvertEnBase = true; }
       ETAT.dossierSource = "base"; ETAT.dossierMaj = new Date();
-      { const D = ETAT.dossier, e = {siren: soc.siren, denomination: soc.denomination, ouvert_le: D.ouvert_le, maj_le: new Date().toISOString(), contacts: D.contacts, compte: D.compte, dernier_acces: D.dernier_acces, siege: D.siege};
+      { const D = ETAT.dossier, e = {siren: soc.siren, denomination: soc.denomination, ouvert_le: D.ouvert_le, maj_le: new Date().toISOString(), contacts: D.contacts, compte: D.compte, dernier_acces: D.dernier_acces, siege: D.siege, ouverture: D.ouverture};
         HIST.liste = [e].concat(HIST.liste.filter((x) => x.siren !== soc.siren)); afficherHistorique(); }
     }catch(x){ ETAT.dossierSource = "navigateur"; ETAT.dossierMotif = x.message || String(x); }
     majEtatDossier();
@@ -2211,7 +2258,7 @@ function ligneDossier(d){
   const c = d.compte || {}, n = (d.contacts || {}).notaire || {}, quand = d.dernier_acces || d.maj_le;
   return '<li><button type="button" class="hist-d" data-siren="' + echap(d.siren) + '"><span class="hist-nom">' + echap(d.denomination || d.siren) + "</span>"
     + '<span class="hist-info">' + (quand ? "ouvert le " + new Date(quand).toLocaleDateString("fr-FR") : "") + ([n.prenom, n.nom].filter(Boolean).length ? " · " + echap([n.prenom, n.nom].filter(Boolean).join(" ")) : "") + "</span>"
-    + '<span class="hist-pastilles">' + (c.orange ? '<i class="p-orange" title="pièces non demandées">' + c.orange + "</i>" : "") + (c.jaune ? '<i class="p-jaune" title="pièces demandées en attente">' + c.jaune + "</i>" : "") + "</span></button></li>";
+    + '<span class="hist-pastilles">' + (c.orange ? '<i class="p-orange" title="pièces non demandées">' + c.orange + "</i>" : "") + (c.jaune ? '<i class="p-jaune" title="pièces demandées en attente">' + c.jaune + "</i>" : "") + e94PastilleDelai(d) + "</span></button></li>";
 }
 function afficherHistorique(){
   const z = $("historique"); if(!z) return;
@@ -2282,8 +2329,11 @@ function ouvrirNouveau(){
   else if($("nv-c-nom").value.trim()) collaborateur = {prenom: $("nv-c-prenom").value.trim(), nom: $("nv-c-nom").value.trim(), courriel: $("nv-c-courriel").value.trim()};
   if(!collaborateur){ etat("etat-nouveau", "Indiquez le collaborateur du dossier, ou « Sans collaborateur ».", true); (NOTAIRES.collabs ? $("nv-collab") : $("nv-c-nom")).focus(); return; }
   const mode = (document.querySelector('input[name="nv-mode"]:checked') || {}).value || "audit";
+  /* envoi 94 : comme dans MARTEAU, pas d'ouverture sans le numéro Kivia, le type d'opération et le délai de l'audit */
+  const ouverture = e94LireOuverture("nv-");
+  if(ouverture.manque){ etat("etat-nouveau", ouverture.manque, true); $(ouverture.champ).focus(); return; }
   $("nouveau").hidden = true; ETAT.nouvelle = null;
-  choisir(soc, {contacts: {notaire, collaborateur}, mode});
+  choisir(soc, {contacts: {notaire, collaborateur}, mode, ouverture});
 }
 
 /* ---------- envoi 49 (04/12/2026, arbitrages de JFD du 03/12) : VERSIONS DU DOSSIER ----------
@@ -3233,7 +3283,7 @@ async function lirePieces(fichiers){
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
-    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=4");
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=5");
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
@@ -3293,14 +3343,15 @@ async function sauverLectures(){
   const soc = ETAT.societe; if(!soc) return;
   const d = lecturesGardees();
   try{ localStorage.setItem("vitis-lectures-" + soc.siren, JSON.stringify(d)); }catch(e){}
-  try{ const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "lectures", siren: soc.siren, donnees: d})});
-    if(!r.ok){ const x = await r.json().catch(() => ({})); throw new Error(x.erreur || "erreur " + r.status); } ETAT.lecturesErreur = null;
+  try{ const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "lectures", siren: soc.siren, donnees: d, avant: ETAT.depotsConnus || undefined})});
+    if(!r.ok){ const x = await r.json().catch(() => ({})); throw new Error(x.erreur || "erreur " + r.status); } ETAT.lecturesErreur = null; ETAT.depotsConnus = (d.depots || []).map((x) => x.fichier);
   }catch(e){ ETAT.lecturesErreur = "Lecture gardée sur ce poste seulement (base injoignable : " + (e.message || e) + ")."; }
   majDepots();
 }
 async function chargerLectures(soc){
-  let d = null;
+  let d = null; ETAT.depotsConnus = null;   /* envoi 94 : liste des dépôts connus de la base — le serveur ne consigne au journal que les nouveaux */
   try{ const r = await accesAppel("/api/entreprises?lectures=" + encodeURIComponent(soc.siren)); const x = await r.json(); if(r.ok) d = x.lectures; else throw new Error(x.erreur || "erreur " + r.status); ETAT.lecturesErreur = null;
+    if(ETAT.societe === soc) ETAT.depotsConnus = ((d && d.depots) || []).map((y) => y.fichier);
   }catch(e){ try{ d = JSON.parse(localStorage.getItem("vitis-lectures-" + soc.siren) || "null"); }catch(e2){} }
   if(ETAT.societe !== soc) return;
   if(!d){ majDepots(); return; }
@@ -3935,6 +3986,442 @@ $("b-export").addEventListener("click", () => {
   const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv;charset=utf-8"}));
   a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.siren : "societe") + "_surfaces.csv"; a.click();
 });
+
+/* =====================================================================================================================
+   ENVOI 94 (07/12/2026, JFD : « ok pour les 8, code tout ») — huit reprises de MARTEAU, FUSION et REDPAR, après revue du code :
+   1) OUVERTURE DU DOSSIER à la MARTEAU : numéro Kivia, opération envisagée, délai de l'audit (10 à 180 jours), signature
+      prévue ; alertes à quinze jours (audits de trente jours ou plus), à 48 heures et « dépassée » ;
+   2) TITULAIRE des parcelles « supposées louées » par la recherche inverse de REDPAR (personnes morales seulement) ;
+   3) COMPTEUR DE JUSTIFICATIFS (FUSION, MARTEAU) : on compte chaque information, une source publique seule ne justifie
+      rien ; seuil de 85 %, accord du notaire avant toute sortie destinée au client ;
+   4) PROCÉDURE COLLECTIVE publiée au BODACC : divergence GRAVE, à lever par le notaire avec son motif ;
+   5) LOCAUX BÂTIS au fichier de la DGFiP (REDPAR) ; 6) classeur EXCEL, archive ZIP, extraits de plan (PAINT) ;
+   7) SENS DES CLAUSES des baux par Claude, après anonymisation dans ce navigateur, sur le geste de la personne habilitée ;
+   8) JOURNAL CHAÎNÉ par empreinte (tenu par le serveur) et NOTE DE RÉUNION.
+   CHOIX DE CLAUDE, non arbitrés par JFD : liste des opérations ; règles du compteur (une information = une pièce attendue,
+   plus les contradictions entre une pièce et une source publique) ; sous 85 %, c'est le notaire du dossier qui lève le
+   blocage, motif obligatoire ; le rapport Word et la note client sont les deux « sorties client ».
+   ===================================================================================================================== */
+const E94 = {
+  OPS: [["vente_biens", "Vente des biens"], ["cession_titres", "Cession des parts ou actions"], ["fusion_apport", "Fusion, apport ou scission"], ["transmission", "Transmission à titre gratuit"], ["autre", "Autre ou non arrêtée"]],
+  DELAIS: [10, 20, 30, 60, 90, 120, 180], SEUIL: 85,
+  COUL: {justifie: "#33838B", main: "#7FB8BD", sans: "#C9CED6", incomplet: "#C9A000", divergence: "#FF982D", grave: "#A01040"},
+  PAINT: "https://paint-blue.vercel.app", ANONYMISATION: "https://anonymisation-olive.vercel.app/anonymisation.js",
+  fiche: false, detail: false, clauses: {}
+};
+const e94Jour = (iso) => { try{ return new Date(iso).toLocaleDateString("fr-FR"); }catch(e){ return ""; } };
+const e94LibOp = (k) => (E94.OPS.find((x) => x[0] === k) || [null, ""])[1];
+
+/* ---------- 1) fiche d'ouverture et alertes de délai ---------- */
+function e94Options(prefixe, o){
+  $(prefixe + "operation").innerHTML = '<option value="">Choisir…</option>' + E94.OPS.map(([k, t]) => '<option value="' + k + '"' + (o && o.operation === k ? " selected" : "") + ">" + t + "</option>").join("");
+  $(prefixe + "delai").innerHTML = '<option value="">Choisir…</option>' + E94.DELAIS.map((n) => '<option value="' + n + '"' + (o && +o.delai === n ? " selected" : "") + ">" + n + " jours</option>").join("");
+}
+function e94LireOuverture(prefixe){
+  const kivia = $(prefixe + "kivia").value.trim().slice(0, 40), operation = $(prefixe + "operation").value, delai = +$(prefixe + "delai").value || null, signature = $(prefixe + "signature").value || null;
+  if(!kivia) return {manque: "Indiquez le numéro du dossier dans Kivia.", champ: prefixe + "kivia"};
+  if(!operation) return {manque: "Indiquez l’opération envisagée.", champ: prefixe + "operation"};
+  if(!delai) return {manque: "Indiquez le délai de l’audit.", champ: prefixe + "delai"};
+  return {kivia, operation, delai, signature};
+}
+function e94Ouv(){ return (ETAT.dossier || {}).ouverture || {}; }
+function e94OuvertureOk(){ const o = e94Ouv(); return !!(o.kivia && o.operation && o.delai); }
+/* dates calendaires, à l'heure de Paris (comme lib/delais.js de MARTEAU) : « à 48 heures » veut dire aujourd'hui, demain ou après-demain */
+function e94Paris(d){ return new Intl.DateTimeFormat("en-CA", {timeZone: "Europe/Paris"}).format(d || new Date()); }
+function e94Echeance(ouvert_le, delai){
+  if(!ouvert_le || !delai) return null;
+  const d = new Date(e94Paris(new Date(ouvert_le)) + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + Number(delai)); return d.toISOString().slice(0, 10);
+}
+function e94Alerte(ouvert_le, delai, enAttente){
+  const ech = e94Echeance(ouvert_le, delai); if(!ech) return null;
+  const jours = Math.round((Date.parse(ech + "T12:00:00Z") - Date.parse(e94Paris() + "T12:00:00Z")) / 864e5), le = ech.slice(8, 10) + "/" + ech.slice(5, 7) + "/" + ech.slice(0, 4);
+  const att = enAttente ? " ; " + enAttente + " pièce" + (enAttente > 1 ? "s" : "") + " encore attendue" + (enAttente > 1 ? "s" : "") : "";
+  if(jours < 0) return {niveau: "depassee", jours, le, texte: "Échéance de l’audit dépassée depuis " + (-jours) + " jour" + (jours < -1 ? "s" : "") + " (" + le + ")" + att + "."};
+  if(jours <= 2) return {niveau: "h48", jours, le, texte: "Échéance de l’audit " + (jours === 0 ? "aujourd’hui" : jours === 1 ? "demain" : "après-demain") + " (" + le + ") : générer, signer et adresser la version définitive" + att + "."};
+  if(Number(delai) >= 30 && jours <= 15) return {niveau: "j15", jours, le, texte: "Échéance de l’audit dans " + jours + " jours (" + le + ")" + att + "."};
+  return {niveau: null, jours, le, texte: ""};
+}
+function e94PastilleDelai(d){
+  const o = d.ouverture || {}, a = e94Alerte(d.ouvert_le, o.delai, 0);
+  if(!a || !a.niveau) return "";
+  return '<i class="p-delai' + (a.niveau === "j15" ? " j15" : "") + '" title="' + echap(a.texte) + '">' + (a.jours < 0 ? "J+" + (-a.jours) : "J-" + a.jours) + "</i>";
+}
+function e94Fiche(forcer){
+  const z = $("e94-fiche"); if(!z) return; const D = ETAT.dossier;
+  if(!ETAT.societe || !D || !ETAT.dossierSource){ z.hidden = true; z.dataset.mode = ""; E94.fiche = false; return; }
+  z.hidden = false; const o = e94Ouv(), complet = e94OuvertureOk();
+  if(forcer) E94.fiche = true;
+  if(!complet || E94.fiche){
+    if(z.dataset.mode === "saisie" && !forcer) return;   /* ne pas effacer une saisie en cours */
+    z.dataset.mode = "saisie";
+    z.innerHTML = (complet ? "" : '<b style="color:var(--carmin)">Fiche du dossier à compléter</b>')
+      + '<input type="text" id="e94-kivia" maxlength="40" placeholder="N° Kivia" value="' + echap(o.kivia || "") + '" aria-label="Numéro du dossier dans Kivia" style="width:120px">'
+      + '<select id="e94-operation" aria-label="Opération envisagée"></select><select id="e94-delai" aria-label="Délai de l’audit"></select>'
+      + '<label>Signature prévue <input type="date" id="e94-signature" value="' + echap(o.signature || "") + '"></label>'
+      + '<button type="button" class="b second" id="e94-ouv-ok">Enregistrer</button>' + (complet ? '<button type="button" class="e94-lien" id="e94-ouv-non">Annuler</button>' : "") + '<span id="e94-ouv-etat" style="color:var(--carmin)"></span>';
+    e94Options("e94-", o);
+    $("e94-ouv-ok").addEventListener("click", () => { const n = e94LireOuverture("e94-");
+      if(n.manque){ $("e94-ouv-etat").textContent = n.manque; $(n.champ).focus(); return; }
+      D.ouverture = n; E94.fiche = false; z.dataset.mode = ""; sauverDossier(); etat("etat-parcelles", ""); e94Maj(); });
+    const non = $("e94-ouv-non"); if(non) non.addEventListener("click", () => { E94.fiche = false; z.dataset.mode = ""; e94Fiche(); });
+    return;
+  }
+  z.dataset.mode = "";
+  const a = e94Alerte(D.ouvert_le, o.delai, 0);
+  z.innerHTML = "<span>Kivia n° <b>" + echap(o.kivia) + "</b></span><span>" + echap(e94LibOp(o.operation)) + "</span>"
+    + (a ? "<span>échéance de l’audit le <b" + (a.niveau ? ' style="color:var(--' + (a.niveau === "j15" ? "orange" : "carmin") + ')"' : "") + ">" + a.le + "</b> (" + (a.jours < 0 ? "dépassée" : a.jours + " j") + ")</span>" : "")
+    + (o.signature ? "<span>signature prévue le " + e94Jour(o.signature + "T12:00:00Z") + "</span>" : "") + '<button type="button" class="e94-lien" id="e94-ouv-modif">Modifier</button>';
+  $("e94-ouv-modif").addEventListener("click", () => e94Fiche(true));
+}
+
+/* ---------- 3) et 4) compteur de justificatifs ---------- */
+const E94_CONTRADICTIONS = [
+  [/déclarée en fermage au CVI alors que/, "Parcelles déclarées en fermage au casier viticole alors que la société en est propriétaire au fichier"],
+  [/déclarée en propriété au CVI, absente du fichier/, "Parcelles déclarées en propriété au casier viticole, absentes du fichier des propriétaires"],
+  [/plantée sur plus que la contenance cadastrale/, "Parcelles plantées, selon le casier, sur plus que leur contenance cadastrale"],
+  [/absente du relevé du casier/, "Parcelles en vigne au cadastre, absentes du relevé du casier viticole"]];
+function e94Infos(){
+  const D = ETAT.dossier || {}, C = D.compteur || {}, main = C.main || {}, levees = C.levees || {}, infos = [];
+  piecesDuDossier().forEach((x) => { const id = "p:" + x.cle; let et = "sans", note = "";
+    if(x.statut === "recue"){ const dep = x.par_depot ? (ETAT.depots || []).find((d) => d.fichier === x.par_depot) : null;
+      et = x.par_depot ? (dep && dep.etat === "partiel" ? "incomplet" : "justifie") : "main";
+      note = x.par_depot ? "pièce déposée : " + x.par_depot + (et === "incomplet" ? " (lue en partie)" : "") : "marquée reçue à la main le " + e94Jour(x.recue_le); }
+    else if(main[id]){ et = "main"; note = "validée à la main par " + (main[id].par || "?") + " : " + main[id].motif; }
+    else if(x.statut === "demandee") note = "demandée le " + e94Jour(x.demandee_le);
+    infos.push({id, libelle: x.libelle, etat: et, note, validable: et === "sans"}); });
+  const div = (id, libelle, grave, note) => { const l = levees[id];
+    infos.push({id, libelle, etat: l ? "main" : (grave ? "grave" : "divergence"), grave: !!grave, note: l ? "levée par " + (l.par || "?") + " : " + l.motif : note, levable: !l}); };
+  const L = ETAT.liens; if(L && L.procedure_collective && L.procedure_collective.en_cours)
+    div("g:procedure", "Procédure collective publiée au BODACC : " + L.procedure_collective.nature, true, "divergence grave : à lever par le notaire, pièces à l’appui (jugement, plan, accord du mandataire)");
+  const R = ETAT.cviRapprochement; if(R && R.lignes) E94_CONTRADICTIONS.forEach(([motif, lib], i) => { const n = R.lignes.filter((x) => (x.m || []).some((t) => motif.test(t))).length;
+    if(n) div("d:cvi" + i, lib + " (" + n + ")", false, "le casier viticole et le fichier public se contredisent : à expliquer"); });
+  const B = ETAT.bauxRapprochement; if(B && B.autrePreneur) B.autrePreneur.forEach((b) => div("d:preneur:" + (b.fichier || ""), "Bail « " + (b.fichier || "") + " » consenti à un autre preneur que la société" + (b.preneur ? " (" + b.preneur + ")" : ""), false, "transmission du bail à justifier"));
+  return infos;
+}
+function e94Compte(){
+  const infos = e94Infos(), n = {justifie: 0, main: 0, sans: 0, incomplet: 0, divergence: 0, grave: 0};
+  infos.forEach((x) => { n[x.etat]++; });
+  const total = infos.length, taux = total ? Math.floor((n.justifie + n.main) * 100 / total) : null;
+  return {infos, n, total, taux};
+}
+function e94EstNotaire(){ const s = signataire(); return !!(s && s.connecte && s.role === "notaire"); }
+/* La sortie destinée au client (rapport Word, note client) peut-elle partir ? */
+function e94Sortie(){
+  const c = e94Compte(), acc = ((ETAT.dossier || {}).compteur || {}).accord;
+  if(c.total === 0) return {ok: true, c};
+  if(c.n.grave) return {ok: false, c, motif: c.n.grave + " divergence" + (c.n.grave > 1 ? "s" : "") + " grave" + (c.n.grave > 1 ? "s" : "") + " non levée" + (c.n.grave > 1 ? "s" : "") + " : le notaire du dossier doit la lever, avec son motif."};
+  if(c.taux >= 100 && !c.n.divergence) return {ok: true, c};
+  if(acc && !acc.refus && c.taux >= acc.taux) return {ok: true, c, accord: acc};
+  return {ok: false, c, accord: true, motif: c.taux < E94.SEUIL
+    ? "Justificatifs à " + c.taux + " %, sous le seuil de " + E94.SEUIL + " % : la sortie est bloquée tant que le notaire du dossier ne l’a pas autorisée, avec son motif."
+    : "Justificatifs à " + c.taux + " % : la sortie demande l’accord du notaire du dossier."};
+}
+function e94Camembert(c){
+  const ordre = ["justifie", "main", "incomplet", "sans", "divergence", "grave"], R = 34, P = 2 * Math.PI * R; let dec = 0;
+  const arcs = c.total ? ordre.map((k) => { const part = c.n[k] / c.total * P, a = '<circle cx="45" cy="45" r="' + R + '" fill="none" stroke="' + E94.COUL[k] + '" stroke-width="14" stroke-dasharray="' + part.toFixed(2) + " " + (P - part).toFixed(2) + '" stroke-dashoffset="' + (-dec).toFixed(2) + '" transform="rotate(-90 45 45)"/>'; dec += part; return c.n[k] ? a : ""; }).join("")
+    : '<circle cx="45" cy="45" r="' + R + '" fill="none" stroke="' + E94.COUL.sans + '" stroke-width="14"/>';
+  return '<svg width="90" height="90" viewBox="0 0 90 90" role="img" aria-label="Justificatifs : ' + (c.taux == null ? "sans objet" : c.taux + " %") + '">' + arcs
+    + '<text x="45" y="50" text-anchor="middle" font-size="17" font-weight="700" fill="currentColor">' + (c.taux == null ? "—" : c.taux + " %") + "</text></svg>";
+}
+function e94Compteur(){
+  const z = $("e94-compteur"); if(!z) return;
+  if(!ETAT.societe || !ETAT.dossier || !ETAT.piecesTexte){ z.hidden = true; return; }
+  if(z.querySelector(".e94-motif input") && z.querySelector(".e94-motif input").value) return;   /* un motif est en cours de saisie */
+  z.hidden = false; const S = e94Sortie(), c = S.c, notaire = e94EstNotaire(), acc = ((ETAT.dossier || {}).compteur || {}).accord;
+  const leg = [["justifie", "appuyées par une pièce lue"], ["main", "validées à la main"], ["incomplet", "pièce lue en partie"], ["sans", "sans pièce"], ["divergence", "contradictions"], ["grave", "divergences graves"]]
+    .filter(([k]) => c.n[k]).map(([k, t]) => '<div><i style="background:' + E94.COUL[k] + '"></i>' + c.n[k] + " " + t + "</div>").join("");
+  const ligne = (x) => '<li data-info="' + echap(x.id) + '"><span class="lib"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + E94.COUL[x.etat] + '"></i>' + echap(x.libelle)
+    + (x.note ? "<small>" + echap(x.note) + "</small>" : "") + "</span>"
+    + (x.validable ? '<button type="button" class="e94-lien" data-main="' + echap(x.id) + '">Valider à la main</button>' : "")
+    + (x.levable ? (x.grave && !notaire ? '<span class="petit">à lever par le notaire du dossier</span>' : '<button type="button" class="e94-lien" data-lever="' + echap(x.id) + '">Lever</button>') : "") + "</li>";
+  const tri = {grave: 0, divergence: 1, incomplet: 2, sans: 3, main: 4, justifie: 5};
+  z.innerHTML = "<h3 style=\"margin:0 0 10px\">Justificatifs</h3>"
+    + '<div class="e94-cpt">' + e94Camembert(c) + '<div class="e94-leg">' + (c.total ? leg : "Aucune information à justifier pour l’instant.") + "</div></div>"
+    + '<p class="aide" style="margin:10px 0 0">' + (S.ok ? (S.accord ? "Sortie client autorisée par " + echap(S.accord.par || "le notaire") + " le " + e94Jour(S.accord.le) + (S.accord.motif ? " : " + echap(S.accord.motif) : "") + "." : "Rapport et note client peuvent sortir.")
+      : "<b>Rapport Word et note client bloqués.</b> " + echap(S.motif)) + "</p>"
+    + (!S.ok && S.accord ? (notaire ? '<div class="e94-motif" style="margin-top:6px"><input type="text" id="e94-acc-motif" placeholder="Motif' + (c.taux < E94.SEUIL ? " (obligatoire)" : " (facultatif)") + '"><button type="button" class="b second" id="e94-acc-oui">J’autorise la sortie</button></div>'
+      : '<p class="aide" style="margin:6px 0 0">L’accord se donne par le notaire du dossier, connecté à VITIS avec son compte.</p>') : "")
+    + (acc && !acc.refus && S.ok && notaire ? '<p style="margin:6px 0 0"><button type="button" class="e94-lien" id="e94-acc-retirer">Retirer mon accord</button></p>' : "")
+    + '<p style="margin:8px 0 0"><button type="button" class="e94-lien" id="e94-detail">' + (E94.detail ? "Fermer le détail" : "Détail (" + c.total + ")") + "</button></p>"
+    + (E94.detail ? '<ul class="e94-liste">' + c.infos.slice().sort((a, b) => tri[a.etat] - tri[b.etat]).map(ligne).join("") + "</ul>" : "");
+  $("e94-detail").addEventListener("click", () => { E94.detail = !E94.detail; e94Compteur(); });
+  const geste = (id, cle, libBouton) => { const li = z.querySelector('li[data-info="' + CSS.escape(id) + '"]'); if(!li || li.querySelector(".e94-motif")) return;
+    const d = document.createElement("div"); d.className = "e94-motif"; d.innerHTML = '<input type="text" placeholder="Motif (obligatoire)"><button type="button" class="b second">' + libBouton + "</button>"; li.appendChild(d);
+    const champ = d.querySelector("input"); champ.focus();
+    d.querySelector("button").addEventListener("click", () => { const motif = champ.value.trim(); if(motif.length < 4){ champ.style.borderColor = "#FF982D"; champ.focus(); return; }
+      const D = ETAT.dossier, info = c.infos.find((x) => x.id === id); D.compteur = D.compteur || {}; D.compteur[cle] = D.compteur[cle] || {};
+      D.compteur[cle][id] = {motif, par: moi() || "", le: new Date().toISOString(), libelle: info ? info.libelle : id}; champ.value = ""; sauverDossier(); e94Maj(); }); };
+  z.querySelectorAll("[data-main]").forEach((b) => b.addEventListener("click", () => geste(b.dataset.main, "main", "Valider")));
+  z.querySelectorAll("[data-lever]").forEach((b) => b.addEventListener("click", () => geste(b.dataset.lever, "levees", "Lever")));
+  const oui = $("e94-acc-oui"); if(oui) oui.addEventListener("click", () => { const champ = $("e94-acc-motif"), motif = champ.value.trim();
+    if(c.taux < E94.SEUIL && motif.length < 4){ champ.style.borderColor = "#FF982D"; champ.focus(); return; }
+    const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif}; champ.value = ""; sauverDossier(); e94Maj(); });
+  const ret = $("e94-acc-retirer"); if(ret) ret.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif: "accord retiré", refus: true}; sauverDossier(); e94Maj(); });
+}
+function e94Alertes(){
+  const z = $("e94-alertes"); if(!z) return; const D = ETAT.dossier; if(!ETAT.societe || !D){ z.innerHTML = ""; return; }
+  const h = [], o = e94Ouv(), att = ETAT.piecesTexte ? piecesDuDossier().filter((x) => x.statut !== "recue").length : 0, a = e94Alerte(D.ouvert_le, o.delai, att);
+  if(a && a.niveau) h.push('<div class="e94-alerte' + (a.niveau === "j15" ? "" : " grave") + '"><b>Délai de l’audit.</b> ' + echap(a.texte) + "</div>");
+  const L = ETAT.liens, levee = ((D.compteur || {}).levees || {})["g:procedure"];
+  if(L && L.procedure_collective && L.procedure_collective.en_cours) h.push('<div class="e94-alerte grave"><b>Divergence grave — procédure collective.</b> Le BODACC publie : ' + echap(L.procedure_collective.nature)
+    + (L.procedure_collective.date ? " (" + e94Jour(L.procedure_collective.date) + ")" : "") + ". " + (levee ? "Levée par " + echap(levee.par || "?") + " : " + echap(levee.motif) + "." : "Tant qu’elle n’est pas levée par le notaire, le rapport et la note client ne sortent pas.") + "</div>");
+  z.innerHTML = h.join("");
+}
+/* porte des sorties client : les deux boutons existants ne sont pas touchés, le clic est arrêté avant eux s'il le faut */
+["b-rapport", "b-client"].forEach((id) => $(id).addEventListener("click", (ev) => {
+  const S = e94Sortie(); if(S.ok) return;
+  ev.stopImmediatePropagation(); ev.preventDefault(); E94.detail = true; onglet("synthese"); e94Compteur();
+  const z = $("e94-compteur"); if(z){ z.scrollIntoView({behavior: "smooth", block: "center"}); z.style.outline = "2px solid var(--carmin)"; setTimeout(() => { z.style.outline = ""; }, 2500); }
+}, true));
+
+/* ---------- 2) titulaires des parcelles supposées louées ; extraits de plan ---------- */
+function e94LienPlan(ref){
+  const r = String(ref || ""); if(r.length !== 14) return "";
+  const q = new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"});
+  return E94.PAINT + "/api/extrait?" + q.toString();
+}
+function e94CellulesLouees(){
+  const T = ETAT.loueesTitulaires || new Map(), corps = $("t-louees").tBodies[0];
+  [...corps.rows].forEach((tr) => { if(tr.cells.length < 5 || tr.cells[0].colSpan > 1){ if(tr.cells[0]) tr.cells[0].colSpan = 7; return; }
+    while(tr.cells.length > 5) tr.deleteCell(5);
+    const ref = tr.cells[0].textContent.trim(), t = T.get(ref), c = tr.insertCell(5), p = tr.insertCell(6);
+    c.style.whiteSpace = "normal";
+    c.innerHTML = t === undefined ? '<span class="petit">' + (ETAT.loueesTitulairesEtat || "…") + "</span>" : !t.length ? '<span class="petit">aucune personne morale (personne physique, le plus souvent)</span>'
+      : t.map((x) => echap(x.denomination || x.siren || "?") + (x.siren ? ' <span class="petit">' + echap(x.siren) + "</span>" : "") + (x.droit && x.droit !== "P" ? ' <span class="petit">(' + echap(DROITS[x.droit] || x.droit) + ")</span>" : "")).join("<br>");
+    const u = e94LienPlan(ref); p.innerHTML = u ? '<a href="' + echap(u) + '" target="_blank" rel="noopener">extrait</a>' : ""; });
+}
+async function e94Titulaires(){
+  const soc = ETAT.societe, refs = [...new Set((ETAT.louees || []).map((x) => x.ref))].filter((r) => /^[0-9A-Z]{14}$/.test(r));
+  const z = $("e94-titulaires"), cle = (soc ? soc.siren : "") + "|" + refs.join(",");
+  if(ETAT.loueesTitulairesCle === cle && ETAT.loueesTitulaires){ e94CellulesLouees(); return; }   /* même liste : on ne réinterroge pas REDPAR */
+  ETAT.loueesTitulairesCle = cle; ETAT.loueesTitulaires = new Map(); ETAT.loueesTitulairesEtat = "recherche…"; e94CellulesLouees();
+  if(!refs.length){ if(z) z.textContent = ""; return; }
+  try{
+    for(let i = 0; i < refs.length; i += 100){ const lot = refs.slice(i, i + 100);
+      const r = await fetch("/api/parcelles?proprietaires=" + lot.join(",")), d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+      if(ETAT.societe !== soc) return;
+      (d.parcelles || []).forEach((p) => ETAT.loueesTitulaires.set(p.ref, p.titulaires || [])); lot.forEach((x) => { if(!ETAT.loueesTitulaires.has(x)) ETAT.loueesTitulaires.set(x, []); }); e94CellulesLouees(); }
+    const par = new Map(); ETAT.loueesTitulaires.forEach((t) => t.forEach((x) => { const k = x.denomination || x.siren; par.set(k, (par.get(k) || 0) + 1); }));
+    const sans = [...ETAT.loueesTitulaires.values()].filter((t) => !t.length).length;
+    if(z) z.textContent = "Titulaires au fichier des personnes morales : " + ([...par.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => k + " (" + n + " parcelle" + (n > 1 ? "s" : "") + ")").join(" ; ") || "aucun")
+      + ". " + sans + " parcelle" + (sans > 1 ? "s" : "") + " sans personne morale titulaire : le propriétaire est alors, le plus souvent, une personne physique, que ce fichier ne connaît pas. Source : REDPAR, fichier des propriétaires des personnes morales de la DGFiP.";
+  }catch(x){ ETAT.loueesTitulairesEtat = "indisponible"; ETAT.loueesTitulairesCle = null; e94CellulesLouees(); if(z) z.textContent = "Titulaires indisponibles : " + (x.message || x); }
+}
+
+/* ---------- 5) locaux bâtis ---------- */
+async function e94Locaux(){
+  const soc = ETAT.societe; if(!soc) return; ETAT.locaux = null;
+  etat("e94-etat-locaux", "Relevé des locaux…"); $("e94-t-locaux").tBodies[0].innerHTML = ""; $("e94-chiffres-locaux").innerHTML = "";
+  try{
+    const r = await fetch("/api/parcelles?locaux=" + encodeURIComponent(soc.siren)), d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    if(ETAT.societe !== soc) return; ETAT.locaux = d; e94AfficherLocaux();
+  }catch(x){ etat("e94-etat-locaux", "Locaux indisponibles : " + (x.message || x), true); }
+}
+function e94AfficherLocaux(){
+  const d = ETAT.locaux; if(!d) return;
+  const par = new Map(); (d.locaux || []).forEach((l) => { const e = par.get(l.ref) || {ref: l.ref, commune: l.commune, adresse: l.adresse, lots: new Set(), droits: new Set()};
+    e.lots.add([l.batiment, l.entree, l.niveau, l.porte].map((x) => x || "–").join(" · ")); if(l.droit) e.droits.add(l.droit); par.set(l.ref, e); });
+  const detenues = new Map((ETAT.parcelles || []).map((p) => [p.ref, p])), releve = ETAT.batiments ? ETAT.batiments.releve : new Map();
+  const lignes = [...par.values()].sort((a, b) => a.ref.localeCompare(b.ref));
+  $("e94-t-locaux").tBodies[0].innerHTML = lignes.map((e) => { const p = detenues.get(e.ref), m = [];
+    if(!p) m.push("parcelle absente des parcelles détenues : local sur le sol d’un tiers ou lot de copropriété");
+    else if(p.vigne) m.push("parcelle en nature de vigne au cadastre : bâti à situer");
+    if(p && releve.size && !releve.has(e.ref)) m.push("non relevée par TRAVAUX");
+    [...e.droits].filter((x) => x !== "P").forEach((x) => m.push("droit : " + (DROITS[x] || x)));
+    const lots = [...e.lots];
+    return '<tr><td class="ref">' + echap(e.ref) + "</td><td>" + echap(e.commune) + "</td><td>" + echap(e.adresse) + '</td><td class="n">' + lots.length + '</td><td style="white-space:normal">' + lots.slice(0, 6).map(echap).join(" ; ") + (lots.length > 6 ? " ; …" : "") + '</td><td style="white-space:normal">' + m.map(echap).join(" ; ") + "</td></tr>"; }).join("")
+    || '<tr><td colspan="6" class="aide">Aucun local bâti au nom de cette société au fichier.</td></tr>';
+  $("e94-chiffres-locaux").innerHTML = chiffre(nf.format(d.total || (d.locaux || []).length), "locaux au fichier") + chiffre(nf.format(lignes.length), "parcelles portant un local")
+    + chiffre(nf.format(lignes.filter((e) => !detenues.has(e.ref)).length), "hors des parcelles détenues");
+  etat("e94-etat-locaux", d.tronque ? "Liste tronquée par REDPAR." : "");
+}
+
+/* ---------- 6) classeur Excel et archive ZIP ---------- */
+async function e94Zip(){ if(!window.JSZip) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"); return new window.JSZip(); }
+const e94Xml = (t) => String(t == null ? "" : t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function e94Col(i){ let s = ""; i++; while(i){ s = String.fromCharCode(65 + (i - 1) % 26) + s; i = Math.floor((i - 1) / 26); } return s; }
+/* classeur .xlsx minimal (un fichier ZIP de XML), sans bibliothèque de tableur : chaînes en ligne, nombres, en-tête en gras */
+async function e94Classeur(feuilles){
+  const z = await e94Zip(), N = "http://schemas.openxmlformats.org/";
+  z.file("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="' + N + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'
+    + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+    + feuilles.map((f, i) => '<Override PartName="/xl/worksheets/sheet' + (i + 1) + '.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>').join("") + "</Types>");
+  z.file("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="' + N + 'package/2006/relationships"><Relationship Id="rId1" Type="' + N + 'officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
+  z.file("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="' + N + 'spreadsheetml/2006/main" xmlns:r="' + N + 'officeDocument/2006/relationships"><sheets>'
+    + feuilles.map((f, i) => '<sheet name="' + e94Xml(f.nom.replace(/[\\\/?*\[\]:]/g, " ").slice(0, 31)) + '" sheetId="' + (i + 1) + '" r:id="rId' + (i + 1) + '"/>').join("") + "</sheets></workbook>");
+  z.file("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="' + N + 'package/2006/relationships">'
+    + feuilles.map((f, i) => '<Relationship Id="rId' + (i + 1) + '" Type="' + N + 'officeDocument/2006/relationships/worksheet" Target="worksheets/sheet' + (i + 1) + '.xml"/>').join("")
+    + '<Relationship Id="rId' + (feuilles.length + 1) + '" Type="' + N + 'officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+  z.file("xl/styles.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="' + N + 'spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>'
+    + '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
+    + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs></styleSheet>');
+  feuilles.forEach((f, i) => {
+    const larg = []; f.lignes.forEach((l) => l.forEach((v, c) => { larg[c] = Math.min(60, Math.max(larg[c] || 8, String(v == null ? "" : v).length + 2)); }));
+    z.file("xl/worksheets/sheet" + (i + 1) + ".xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' + N + 'spreadsheetml/2006/main">'
+      + (larg.length ? "<cols>" + larg.map((w, c) => '<col min="' + (c + 1) + '" max="' + (c + 1) + '" width="' + w + '" customWidth="1"/>').join("") + "</cols>" : "") + "<sheetData>"
+      + f.lignes.map((l, r) => '<row r="' + (r + 1) + '">' + l.map((v, c) => { const a = e94Col(c) + (r + 1);
+          if(v == null || v === "") return "";
+          if(typeof v === "number" && isFinite(v)) return '<c r="' + a + '"><v>' + v + "</v></c>";
+          return '<c r="' + a + '" t="inlineStr"' + (r === 0 ? ' s="1"' : "") + '><is><t xml:space="preserve">' + e94Xml(v) + "</t></is></c>"; }).join("") + "</row>").join("")
+      + "</sheetData></worksheet>"); });
+  return z.generateAsync({type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+function e94Feuilles(journal){
+  const soc = ETAT.societe || {}, D = ETAT.dossier || {}, o = e94Ouv(), c = e94Compte(), f = [];
+  const n = (D.contacts || {}).notaire || {}, col = (D.contacts || {}).collaborateur || {};
+  f.push({nom: "Dossier", lignes: [["Rubrique", "Valeur"], ["Société", soc.denomination || ""], ["SIREN", soc.siren || ""], ["Numéro Kivia", o.kivia || ""], ["Opération envisagée", e94LibOp(o.operation)],
+    ["Dossier ouvert le", D.ouvert_le ? e94Jour(D.ouvert_le) : ""], ["Délai de l’audit (jours)", o.delai || ""], ["Échéance de l’audit", (e94Alerte(D.ouvert_le, o.delai, 0) || {}).le || ""], ["Signature prévue", o.signature ? e94Jour(o.signature + "T12:00:00Z") : ""],
+    ["Notaire", nomContact(n)], ["Collaborateur", col.sans ? "sans collaborateur" : nomContact(col)], ["Justificatifs (%)", c.taux == null ? "" : c.taux], ["Classeur tiré le", new Date().toLocaleString("fr-FR")], ["Tiré par", moi() || ""]]});
+  const res = ETAT.resultats || new Map();
+  f.push({nom: "Parcelles", lignes: [["Parcelle", "Commune", "Adresse", "Contenance (m²)", "Vigne au cadastre", "Natures", "Droits", "Surface dessinée (m²)", "Vigne au registre (m²)", "Appellations (part)", "Extrait de plan"]].concat(
+    (ETAT.parcelles || []).map((p) => { const r = res.get(p.ref) || {};
+      return [p.ref, p.commune || "", p.adresse || "", p.contenance_m2 || 0, p.vigne ? "oui" : "non", (p.natures || []).join(", "), (p.droits || []).map((x) => DROITS[x] || x).join(", "),
+        r.surface_calculee_m2 || "", r.rpg && r.rpg.vigne_m2 != null ? r.rpg.vigne_m2 : "", ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(" ; "), e94LienPlan(p.ref)]; }))});
+  const T = ETAT.loueesTitulaires || new Map();
+  f.push({nom: "Supposées louées", lignes: [["Parcelle non détenue", "Commune", "Contenance (m²)", "Vigne déclarée dessus (m²)", "D’un seul tenant avec", "Titulaire au fichier (personnes morales)", "Extrait de plan"]].concat(
+    (ETAT.louees || []).map((x) => [x.ref, x.commune || "", x.contenance_m2 || 0, Math.round(x.recouvre_m2 || 0), (x.avec || []).join(", "),
+      T.has(x.ref) ? (T.get(x.ref).map((t) => (t.denomination || "") + (t.siren ? " (" + t.siren + ")" : "")).join(" ; ") || "aucune personne morale") : "", e94LienPlan(x.ref)]))});
+  f.push({nom: "Locaux", lignes: [["Parcelle", "Commune", "Adresse", "Bâtiment", "Entrée", "Niveau", "Porte", "Droit"]].concat(((ETAT.locaux || {}).locaux || []).map((l) => [l.ref, l.commune, l.adresse, l.batiment, l.entree, l.niveau, l.porte, DROITS[l.droit] || l.droit || ""]))});
+  f.push({nom: "Pièces", lignes: [["Pièce", "État", "Demandée le", "À", "Relances", "Reçue le", "Fichier déposé"]].concat(piecesDuDossier().map((x) => [x.libelle, x.statut === "recue" ? "reçue" : x.statut === "demandee" ? "demandée" : "à demander",
+    x.demandee_le ? e94Jour(x.demandee_le) : "", x.dest_nom || "", x.relances || "", x.recue_le ? e94Jour(x.recue_le) : "", x.par_depot || ""]))});
+  const lib = {justifie: "appuyée par une pièce lue", main: "validée à la main", sans: "sans pièce", incomplet: "pièce lue en partie", divergence: "contradiction", grave: "divergence grave"};
+  f.push({nom: "Justificatifs", lignes: [["Information", "État", "Précision"]].concat(c.infos.map((x) => [x.libelle, lib[x.etat], x.note || ""]))});
+  if(journal) f.push({nom: "Journal", lignes: [["Date", "Qui", "Geste", "Détail", "Empreinte"]].concat(journal.map((j) => [new Date(j.le).toLocaleString("fr-FR"), j.qui, j.geste, j.detail, j.empreinte]))});
+  return f;
+}
+async function e94LireJournal(){
+  const soc = ETAT.societe; if(!soc) return null;
+  const r = await accesAppel("/api/entreprises?journal=" + encodeURIComponent(soc.siren)), d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); return d;
+}
+const e94Nom = (ext) => "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + e94Paris() + "." + ext;
+function e94Telecharger(blob, nom){ const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+async function e94Exporter(quoi, bouton){
+  const avant = bouton.textContent; bouton.disabled = true; bouton.textContent = "Préparation…";
+  try{
+    let J = null; try{ J = await e94LireJournal(); }catch(e){}
+    const classeur = await e94Classeur(e94Feuilles(J && J.journal ? J.journal.slice().reverse() : null));
+    if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
+    const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
+    z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=37");
+        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
+      }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
+    else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
+    z.file("lectures_des_pieces.json", JSON.stringify(lecturesGardees(), null, 1)); notes.push("- lectures_des_pieces.json : ce que VITIS a tiré des pièces déposées (les PDF ne sont pas conservés).");
+    z.file("pieces_a_reclamer.txt", piecesDuDossier().map((x) => (x.statut === "recue" ? "[reçue]    " : x.statut === "demandee" ? "[demandée] " : "[à demander] ") + x.libelle).join("\r\n"));
+    notes.push("- pieces_a_reclamer.txt : la liste des pièces et leur état.");
+    if(J){ z.file("journal.json", JSON.stringify(J, null, 1)); notes.push("- journal.json : journal chaîné du dossier ; tête de chaîne " + ((J.chaine || {}).tete || "?") + (J.chaine && (J.chaine.fausses || J.chaine.rompues) ? " — CHAÎNE ROMPUE" : " — chaîne intègre") + "."); }
+    z.file("LISEZ-MOI.txt", notes.join("\r\n"));
+    e94Telecharger(await z.generateAsync({type: "blob"}), e94Nom("zip"));
+  }catch(x){ alerteDouce("Export impossible : " + (x.message || x)); }
+  finally{ bouton.disabled = false; bouton.textContent = avant; }
+}
+function alerteDouce(t){ const z = $("e94-alertes"); if(!z) return; const d = document.createElement("div"); d.className = "e94-alerte"; d.textContent = t; z.prepend(d); setTimeout(() => d.remove(), 9000); }
+$("b-excel").addEventListener("click", (e) => e94Exporter("excel", e.currentTarget));
+$("b-zip").addEventListener("click", (e) => e94Exporter("zip", e.currentTarget));
+
+/* ---------- 7) sens des clauses des baux, par Claude ---------- */
+const E94_LIB_CLAUSE = {cession_sous_location: "cession et sous-location", apport_mise_a_disposition: "apport et mise à disposition", preemption_preneur: "préemption du preneur", reprise: "reprise",
+  duree_renouvellement: "durée et renouvellement", fermage: "fermage", plantations: "plantations"};
+let e94AnonPrete = null;
+function e94Anonymisation(){
+  if(window.FidalAnonymisation) return Promise.resolve(window.FidalAnonymisation);
+  if(!e94AnonPrete) e94AnonPrete = chargerScript(E94.ANONYMISATION).then(() => { if(!window.FidalAnonymisation) throw new Error("bibliothèque d’anonymisation illisible"); return window.FidalAnonymisation; }).catch((e) => { e94AnonPrete = null; throw e; });
+  return e94AnonPrete;
+}
+async function e94Anonymiser(b){
+  const A = await e94Anonymisation(), joint = b._extraits.map((x) => "@@" + x.clause + "@@\n" + x.texte).join("\n");
+  /* pas de fiche de règles « bail rural » dans la bibliothèque : type « non défini », donc traitement maximal (arbitrage du 01/10/2026) */
+  const r = A.anonymiser(joint, "non_defini", {outil: "VITIS", fichier: b.fichier});
+  if(!r.ok) return r;
+  const m = r.texte.split(/@@([a-z_]+)@@\n/).slice(1), extraits = [];
+  for(let k = 0; k < m.length; k += 2) extraits.push({clause: m[k], texte: (m[k + 1] || "").trim()});
+  return Object.assign({}, r, {extraits});
+}
+function e94Clauses(){
+  const z = $("e94-clauses"); if(!z) return; const baux = ETAT.baux || [];
+  if(!baux.length){ z.hidden = true; return; }
+  z.hidden = false;
+  z.innerHTML = '<div class="syn-carte"><h3 style="margin:0 0 6px">Clauses des baux</h3><p class="aide" style="margin:0 0 6px">Seuls les passages des clauses repérées partent, après anonymisation dans ce navigateur ; l’envoi est réservé à la personne habilitée de l’étude et inscrit au journal.</p>'
+    + baux.map((b, i) => { const a = b.clauses_analyse, ex = b._extraits || [], E = E94.clauses[b.fichier] || {};
+      const car = ex.reduce((n, x) => n + x.texte.length, 0), entree = Math.round(car / 3.5) + 700, cout = (entree * 2 + 500 * 10) / 1e6;
+      return '<div style="border-top:1px dotted var(--trait);padding:8px 0"><b>' + echap(b.fichier || "bail") + "</b>" + (b.bailleur ? ' <span class="petit">' + echap(b.bailleur) + "</span>" : "")
+        + (a ? '<ul class="e94-liste">' + Object.keys(E94_LIB_CLAUSE).map((k) => '<li><span class="lib">' + E94_LIB_CLAUSE[k] + " : " + (a[k] && a[k].present ? echap(a[k].resume || "présente") : '<span class="petit">absente des extraits</span>') + "</span></li>").join("")
+            + '</ul><p class="petit" style="margin:4px 0 0">Lu par Claude le ' + e94Jour(a.le) + (a.par ? ", à la demande de " + echap(a.par) : "") + " ; anonymisation " + echap((a.anonymisation || {}).version || "?") + " ; coût " + (a.cout_dollars || 0).toLocaleString("fr-FR", {maximumFractionDigits: 4}) + " $. Lecture à confirmer sur la pièce.</p>"
+          : ex.length ? '<p class="aide" style="margin:4px 0">' + ex.map((x) => E94_LIB_CLAUSE[x.clause] || x.clause).join(", ") + " — " + nf.format(car) + " caractères, environ " + nf.format(entree) + " jetons ; coût estimé ≈ " + cout.toLocaleString("fr-FR", {maximumFractionDigits: 3}) + ' $.</p>'
+              + '<div class="ligne"><button type="button" class="b second" data-voir="' + i + '">Voir ce qui partirait</button><button type="button" class="b second" data-envoyer="' + i + '">Envoyer à Claude</button></div>'
+          : '<p class="aide" style="margin:4px 0">' + (b._extraits ? "Aucune clause repérée dans ce bail." : "Redéposez ce bail pour faire lire ses clauses : son texte n’est pas conservé.") + "</p>")
+        + (E.texte ? "<pre>" + echap(E.texte) + "</pre>" : "") + "</div>"; }).join("") + "</div>";
+  z.querySelectorAll("[data-voir]").forEach((bt) => bt.addEventListener("click", async () => { const b = baux[+bt.dataset.voir];
+    try{ const r = await e94Anonymiser(b);
+      E94.clauses[b.fichier] = {texte: r.ok ? "Éléments retirés : " + (Object.entries(r.retires).map(([k, v]) => v + " × " + k.toLowerCase()).join(", ") || "aucun") + " (anonymisation " + r.version + ")\n\n" + r.extraits.map((x) => "— " + (E94_LIB_CLAUSE[x.clause] || x.clause) + " —\n" + x.texte).join("\n\n")
+        : "Envoi bloqué — " + r.motif + ". " + r.geste};
+    }catch(x){ E94.clauses[b.fichier] = {texte: "Anonymisation impossible : " + (x.message || x) + ". Rien ne part."}; }
+    e94Clauses(); }));
+  z.querySelectorAll("[data-envoyer]").forEach((bt) => bt.addEventListener("click", async () => { const b = baux[+bt.dataset.envoyer], soc = ETAT.societe; bt.disabled = true; bt.textContent = "Envoi…";
+    try{ const r = await e94Anonymiser(b); if(!r.ok) throw new Error(r.motif + ". " + r.geste);
+      const q = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "clauses", siren: soc.siren, fichier: b.fichier, extraits: r.extraits,
+        anonymisation: {version: r.version, type: r.type, retires: Object.values(r.retires || {}).reduce((n, v) => n + v, 0)}})});
+      const d = await q.json(); if(!q.ok) throw new Error(d.erreur || "envoi refusé");
+      b.clauses_analyse = d.analyse; delete E94.clauses[b.fichier]; sauverLectures();
+    }catch(x){ E94.clauses[b.fichier] = {texte: "Échec : " + (x.message || x)}; }
+    e94Clauses(); }));
+}
+
+/* ---------- 8) journal chaîné et note de réunion ---------- */
+async function e94Journal(){
+  const z = $("e94-journal-corps"); if(!z || !$("e94-journal").open) return;
+  z.textContent = "Lecture du journal…";
+  try{ const d = await e94LireJournal(), c = d.chaine || {}, rompue = c.fausses || c.rompues;
+    z.className = ""; z.innerHTML = '<p class="aide" style="margin:6px 0">' + (rompue ? '<b style="color:var(--carmin)">Chaîne rompue</b> : ' + (c.fausses || 0) + " ligne(s) modifiée(s), " + (c.rompues || 0) + " rupture(s) d’enchaînement, sur " + c.lignes + " lignes de tous les dossiers."
+        : "Chaîne intègre : " + (c.lignes || 0) + " lignes, tous dossiers confondus, chacune scellée par l’empreinte de la précédente.") + (c.tete ? " Tête de chaîne : <code>" + echap(String(c.tete).slice(0, 16)) + "…</code>" : "") + "</p>"
+      + (d.journal.length ? '<table class="e94-j"><tbody>' + d.journal.map((j) => { let det = ""; try{ det = Object.entries(JSON.parse(j.detail)).filter(([, v]) => v != null && v !== "").map(([k, v]) => k + " : " + (typeof v === "object" ? JSON.stringify(v) : v)).join(" ; "); }catch(e){ det = j.detail; }
+          return "<tr><td style=\"white-space:nowrap\">" + new Date(j.le).toLocaleString("fr-FR", {dateStyle: "short", timeStyle: "short"}) + "</td><td>" + echap(j.qui || "") + "</td><td><b>" + echap(j.geste) + "</b>" + (det ? '<div class="petit">' + echap(det) + "</div>" : "") + "</td></tr>"; }).join("") + "</tbody></table>"
+        : '<p class="aide">Aucune ligne pour ce dossier : le journal commence avec cet envoi.</p>');
+  }catch(x){ z.textContent = "Journal indisponible : " + (x.message || x); }
+}
+$("e94-journal").addEventListener("toggle", e94Journal);
+/* prochain mardi ou jeudi, strictement après aujourd'hui (même règle que la note de réunion de MARTEAU) */
+function e94ProchaineReunion(){ const d = new Date(); d.setHours(12, 0, 0, 0); for(let i = 1; i <= 7; i++){ const c = new Date(d); c.setDate(d.getDate() + i); if(c.getDay() === 2 || c.getDay() === 4) return c; } return d; }
+function e94NoteReunion(d){
+  const E = (t) => String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"), auj = Date.now();
+  const blocs = (d.dossiers || []).map((x) => { const o = x.ouverture || {}, P = Object.values(x.pieces || {}), dem = P.filter((p) => p.statut === "demandee");
+    const age = (p) => Math.floor((auj - Date.parse(p.demandee_le || 0)) / 864e5), vieux = dem.filter((p) => age(p) > 15), jeunes = dem.filter((p) => age(p) <= 15);
+    const a = e94Alerte(x.ouvert_le, o.delai, dem.length), nonDem = (x.compte || {}).orange || 0, gestes = (d.gestes || []).filter((g) => g.siren === x.siren);
+    const points = dem.length + (a && a.niveau ? 1 : 0) + (nonDem ? 1 : 0) + (!o.kivia ? 1 : 0);
+    const n = (x.contacts || {}).notaire || {}, c = (x.contacts || {}).collaborateur || {};
+    const liste = (l) => "<ul>" + l.map((p) => "<li>" + E(p.libelle || "pièce") + " — demandée le " + e94Jour(p.demandee_le) + (p.dest_nom ? ", destinataire : " + E(p.dest_nom) : "") + " (" + age(p) + " j)" + (p.relances ? ", " + p.relances + " relance" + (p.relances > 1 ? "s" : "") : ", relance à proposer") + "</li>").join("") + "</ul>";
+    return {nom: x.denomination || x.siren, points, html: "<section><h2>" + E(x.denomination || x.siren) + " <small>(" + points + " point" + (points > 1 ? "s" : "") + ")</small></h2>"
+      + "<p class=\"m\">SIREN " + E(x.siren) + (o.kivia ? " · Kivia n° " + E(o.kivia) : "") + (o.operation ? " · " + E(e94LibOp(o.operation)) : "") + " · notaire : " + E([n.prenom, n.nom].filter(Boolean).join(" ") || "?") + (c.nom ? " · collaborateur : " + E([c.prenom, c.nom].filter(Boolean).join(" ")) : "") + "</p>"
+      + (!o.kivia ? '<p class="al">Fiche du dossier à compléter (numéro Kivia, opération, délai).</p>' : "") + (a && a.niveau ? '<p class="al">' + E(a.texte) + "</p>" : "")
+      + (vieux.length ? "<h3>En attente depuis plus de quinze jours (" + vieux.length + ")</h3>" + liste(vieux) : "") + (jeunes.length ? "<h3>En attente depuis moins de quinze jours (" + jeunes.length + ")</h3>" + liste(jeunes) : "")
+      + (nonDem ? "<p>" + nonDem + " pièce" + (nonDem > 1 ? "s" : "") + " à demander, non encore demandée" + (nonDem > 1 ? "s" : "") + ".</p>" : "")
+      + (gestes.length ? "<h3>Décisions des huit derniers jours</h3><ul>" + gestes.map((g) => { let t = ""; try{ const j = JSON.parse(g.detail); t = [j.divergence || j.information, j.motif].filter(Boolean).join(" — "); }catch(e){} return "<li>" + E(g.geste) + " par " + E(g.qui || "?") + " le " + e94Jour(g.le) + (t ? " : " + E(t) : "") + "</li>"; }).join("") + "</ul>" : "")
+      + (!points && !gestes.length ? "<p class=\"m\">Rien en attente.</p>" : "") + "</section>"}; });
+  const actifs = blocs.filter((b) => b.points).sort((a, b) => b.points - a.points), calmes = blocs.filter((b) => !b.points);
+  const quand = e94ProchaineReunion().toLocaleDateString("fr-FR", {weekday: "long", day: "numeric", month: "long", year: "numeric"});
+  return '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>VITIS — note de réunion du ' + E(quand) + '</title><style>body{font:14px/1.5 "Segoe UI",system-ui,sans-serif;color:#0F2238;max-width:820px;margin:0 auto;padding:28px}'
+    + "h1{font:600 26px Georgia,serif;margin:0 0 4px}h2{font:600 18px Georgia,serif;margin:22px 0 2px;border-top:1px solid #C9CED6;padding-top:14px}h2 small{font:400 13px \"Segoe UI\",sans-serif;color:#5b6675}h3{font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin:10px 0 2px;color:#33838B}"
+    + ".m{color:#5b6675;margin:2px 0}.al{border-left:4px solid #A01040;padding:4px 10px;margin:6px 0;background:#fbf1f4}ul{margin:2px 0 6px;padding-left:20px}.garde{page-break-after:always}section{page-break-inside:avoid}button{font:inherit;padding:6px 14px}@media print{button{display:none}}</style></head><body>"
+    + '<div class="garde"><p class="m">FIDAL Notaires — VITIS, audit du patrimoine viticole</p><h1>Note de réunion du ' + E(quand) + '</h1><p class="m">Générée le ' + new Date().toLocaleString("fr-FR") + ". Lecture seule : rien n’est envoyé, les relances sont proposées.</p><button onclick=\"print()\">Imprimer</button>"
+    + "<h3>Dossiers</h3><ul>" + actifs.concat(calmes).map((b) => "<li>" + E(b.nom) + " (" + b.points + ")</li>").join("") + "</ul></div>" + actifs.map((b) => b.html).join("")
+    + (calmes.length ? "<h2>Dossiers sans point en attente</h2><p>" + calmes.map((b) => E(b.nom)).join(" ; ") + "</p>" : "") + "</body></html>";
+}
+$("b-reunion").addEventListener("click", async (e) => { const b = e.currentTarget, avant = b.textContent, f = window.open("", "_blank"); b.disabled = true; b.textContent = "Préparation…";
+  try{ const r = await accesAppel("/api/entreprises?reunion=1"), d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    const html = e94NoteReunion(d); if(f){ f.document.open(); f.document.write(html); f.document.close(); } else e94Telecharger(new Blob([html], {type: "text/html;charset=utf-8"}), "VITIS_note_de_reunion_" + e94Paris() + ".html");
+  }catch(x){ if(f) f.close(); etat("etat-recherche", "Note de réunion indisponible : " + (x.message || x), true); }
+  finally{ b.disabled = false; b.textContent = avant; } });
+
+/* ---------- raccords avec l'existant ---------- */
+function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); }catch(x){ console.error("envoi 94", x); } }
+function e94FinAnalyse(){ e94Locaux(); e94Maj(); }
+{ const m = majDemandes; majDemandes = function(){ const r = m.apply(this, arguments); e94Maj(); return r; };
+  const v = voyants; voyants = function(){ const r = v.apply(this, arguments); e94Maj(); return r; };
+  const f = afficherFermages; afficherFermages = function(){ const r = f.apply(this, arguments); e94Titulaires(); return r; };
+  const md = majDepots; majDepots = function(){ const r = md.apply(this, arguments); try{ e94Clauses(); }catch(x){} return r; }; }
+e94Options("nv-", null);
+
 window.VITIS_ESSAI = { suiteAnalyse, afficherCVI, ETAT, choisir, afficher, fermages, afficherFermages, dessinerPlan, valoriser, valoriserTerres, groupe, rne, marques, urbanisme, batiments, constatsBatiment };
 /* ==================== ACCÈS PAR PERSONNE — envoi 86 (07/12/2026) ====================
    Voile repris de FUSION (étape 3 de PLATEFORME) : identifiant (initiales) et mot de passe tenus dans CARNET ; outil non
