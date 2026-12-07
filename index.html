@@ -435,6 +435,8 @@
   .plans-arbre .pp-l li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13.5px}
   .plans-arbre .pp-l a.pp-o{font-weight:600;color:var(--accent-texte)}
   .plans-arbre .pp-l .pp-e{font-size:12px;padding:1px 8px;border-radius:999px;border:1px solid var(--trait);color:var(--gris)}
+  .plans-arbre .pp-l .plans-b.discret{border-color:var(--trait);color:var(--gris);font-size:12px;padding:1px 9px}
+  .plans-arbre .pp-l .pp-e.valide{border-color:#0E6E6B;color:#fff;background:#0E6E6B}
   .plans-arbre .pp-l .pp-e.ok{border-color:#0E6E6B;color:#0E6E6B}.plans-arbre .pp-l .pp-e.reserve{border-color:#C8651B;color:#C8651B}.plans-arbre .pp-l .pp-e.echec{border-color:#9B1B30;color:#9B1B30}
   .plans-arbre .mute{color:var(--gris)}
   .plans-arbre .plans-l a:hover{background:var(--bordeaux-clair)}
@@ -1786,9 +1788,9 @@ function lienPlanGroupe(refs, nom){
 }
 /* Au-delà de 7 000 caractères, l'adresse est refusée par l'hébergeur : PAINT s'ouvre alors sur une adresse courte et reçoit ses
    paramètres par message (même mécanique que REDPAR). */
-function ouvrirPaint(lien){
+function ouvrirPaint(lien, garderOuvreur){
   if(!lien) return;
-  if(lien.length <= 7000){ window.open(lien, "_blank", "noopener"); return; }
+  if(lien.length <= 7000){ if(garderOuvreur) window.open(lien, "_blank"); else window.open(lien, "_blank", "noopener"); return; }   /* envoi 132 : PAINT doit pouvoir répondre à VITIS quand on valide un plan */
   const u = new URL(lien), w = window.open(u.origin + u.pathname + "?charge=message&cb=" + Date.now(), "_blank");
   if(!w) return;
   const qs = u.search.slice(1), h = (e) => { if(e.source !== w || !e.data || e.data.type !== "paint-pret") return;
@@ -1849,7 +1851,7 @@ function listePlansAProduire(){
   const liste = [];
   [...communes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((c) => [...c.sections.keys()].sort().forEach((ks) => {
     const vols = volumesPlan(c.sections.get(ks));
-    vols.forEach((refs, i) => liste.push({k: c.k, nom: c.nom, ks, lib: libSectionPlan(ks), vol: i + 1, nv: vols.length, refs})); }));
+    vols.forEach((refs, i) => liste.push({id: c.k + "-" + ks + "-" + (i + 1), k: c.k, nom: c.nom, ks, lib: libSectionPlan(ks), vol: i + 1, nv: vols.length, refs})); }));
   return liste;
 }
 const nomPlanProduit = (x) => (x.nom + " - section " + x.lib + (x.nv > 1 ? " - plan " + x.vol + " sur " + x.nv : "") + " A3.pdf").replace(/[\\/:*?"<>|]/g, "-");
@@ -1903,7 +1905,7 @@ function majPlansProduits(){
   const z = $("plans-produits"); if(!z) return;
   const T = ETAT.plansProduits || [], aContours = !!(ETAT.resultats && ETAT.resultats.size);
   z.hidden = !aContours && !T.length; if(z.hidden) return;
-  const ok = T.filter((x) => x.url).length, lib = {attente: "en attente", cours: "en cours…", ok: "prêt", reserve: "colorisation à reprendre", echec: "non produit"};
+  const ok = T.filter((x) => x.url).length, lib = {attente: "en attente", cours: "en cours…", ok: "prêt", reserve: "colorisation à reprendre", echec: "non produit", valide: "validé dans PAINT"};
   const parCommune = new Map(); T.forEach((x) => { (parCommune.get(x.nom) || parCommune.set(x.nom, []).get(x.nom)).push(x); });
   z.innerHTML = "<h3>Plans colorisés A3</h3><p class=\"aide\" style=\"margin:0 0 6px\">Un plan par section (plusieurs quand la section est trop grande), à la plus grande échelle qui tient en A3, en couleur. Produits d’office à la fin de l’analyse ; à imprimer en A3 couleur, taille réelle."
     + (T.length ? " " + ok + " sur " + T.length + " prêt" + (ok > 1 ? "s" : "") + "." : "") + "</p>"
@@ -1912,7 +1914,7 @@ function majPlansProduits(){
       + l.map((x) => "<li>" + (x.url ? '<a class="pp-o" href="' + x.url + '" target="_blank" rel="noopener" title="' + echap(nomPlanProduit(x)) + '">' : "<b>") + "Section " + echap(x.lib) + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "") + (x.url ? "</a>" : "</b>")
         + ' <span class="mute">' + x.refs.length + " parcelle" + (x.refs.length > 1 ? "s" : "") + '</span> <span class="pp-e ' + x.etat + '">' + lib[x.etat] + "</span>"
         + (x.motif && x.etat === "echec" ? ' <span class="mute">' + echap(x.motif) + "</span>" : "")
-        + (x.etat === "reserve" || x.etat === "echec" ? ' <button type="button" class="plans-b" data-plan-refs="' + x.refs.join(",") + '" data-plan-nom="' + echap(x.nom) + '" title="Ouvrir ce plan dans PAINT pour le reprendre à la main">Reprendre dans PAINT</button>' : "") + "</li>").join("") + "</ul></details>").join("");
+        + (x.etat === "attente" || x.etat === "cours" ? "" : ' <button type="button" class="plans-b' + (x.etat === "reserve" || x.etat === "echec" ? "" : " discret") + '" data-plan-id="' + echap(x.id) + '" data-plan-refs="' + x.refs.join(",") + '" data-plan-nom="' + echap(x.nom) + '" title="Ouvrir ce plan dans PAINT, le retoucher, puis « Valider le plan pour VITIS » : il remplacera celui-ci">' + (x.etat === "reserve" || x.etat === "echec" ? "Reprendre dans PAINT" : "Retoucher") + "</button>") + "</li>").join("") + "</ul></details>").join("");
   const b = $("b-plans-produire"); if(b) b.onclick = () => { if(PLANS_LOT.actif) PLANS_LOT.finir("arrêté à la main"); else produirePlans(); };
 }
 /* envoi 111 (07/12/2026, JFD : « à côté de la section, préfixe et numéro on devrait mettre la commune, non ? ») : la commune est
@@ -1991,7 +1993,19 @@ function majPlansArbre(){
             + "</div></details>"; }).join("") + "</details>"; }).join("");
 }
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-plan-refs]"); if(!b) return;
-  e.preventDefault(); const l = lienPlanGroupe(b.dataset.planRefs.split(","), b.dataset.planNom || ""); ouvrirPaint(l ? versA3(l) : l); });   /* envoi 129 : A3 par défaut */
+  e.preventDefault(); let l = lienPlanGroupe(b.dataset.planRefs.split(","), b.dataset.planNom || ""); if(l) l = versA3(l);
+  if(l && b.dataset.planId) l += "&vitis=" + encodeURIComponent(b.dataset.planId);   /* envoi 132 : bouton « Valider le plan pour VITIS » dans PAINT */
+  ouvrirPaint(l, !!b.dataset.planId); });
+/* envoi 132 (07/12/2026, JFD : « valider le plan dans PAINT à l'aide d'un bouton supplémentaire ») : le plan repris et validé à la
+   main dans PAINT revient ici et remplace celui de la production d'office. */
+window.addEventListener("message", (e) => {
+  const d = e.data; if(!d || d.type !== "paint-plan-valide" || !d.pdf) return;
+  try{ if(e.origin !== new URL(PAINT_PLANS).origin) return; }catch(x){ return; }
+  const x = (ETAT.plansProduits || []).find((y) => y.id === d.id); if(!x) return;
+  if(x.url) URL.revokeObjectURL(x.url);
+  x.blob = new Blob([d.pdf], {type: "application/pdf"}); x.url = URL.createObjectURL(x.blob); x.octets = d.pdf.byteLength;
+  x.etat = "valide"; x.motif = ""; x.reserve = null; majPlansProd(); majPlansProduits();
+});   /* envoi 129 : A3 par défaut */
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
 /* ---------- envoi 34 (03/12/2026) : sous-parties repliables, repliées par défaut ----------
