@@ -1015,9 +1015,20 @@ function refCourte(ref){
   const pre = r.slice(5, 8), sec = r.slice(8, 10).replace(/^0/, ""), num = String(parseInt(r.slice(10, 14), 10));
   return (pre !== "000" ? pre + " " : "") + sec + " " + num;
 }
+/* envoi 117 (07/12/2026, JFD : « j'ai des parcelles qui sont coupées parce que ça n'adapte probablement pas l'échelle ») : l'extrait
+   n'est plus figé au 1/1000 en A4. Avec le contour de la parcelle (lu à l'analyse), l'échelle, le format (A4/A3, portrait/paysage)
+   et la rotation sont choisis comme dans REDPAR (lienExtraitCadastral de la fabrique). Sans contour, l'échelle est estimée sur la
+   contenance (un carré de même surface, avec une marge pour les parcelles allongées). */
 function lienPlanParcelle(ref){
   const r = String(ref || ""); if(r.length !== 14) return "";
-  return PAINT_PLANS + "/api/extrait?" + new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"}).toString();
+  const x = ETAT.resultats && ETAT.resultats.get ? ETAT.resultats.get(r) : null;
+  if(x && x.geometrie){ try{ const l = FABRIQUE.lienExtraitCadastral(r, x.geometrie); if(l) return l; }catch(e){} }
+  const qs = new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"});
+  const p = (ETAT.parcelles || []).find((q) => q && q.ref === r), m2 = p ? Number(p.contenance_m2) || 0 : 0;
+  if(m2 > 0){ try{ const c = Math.sqrt(m2) * 1.8, ef = FABRIQUE.choisirEchelle(c, c);
+    if(!ef.deborde){ const [taille, sens] = ef.format.split("|"); qs.set("echelle", ef.echelle); qs.set("taille", taille); if(sens === "paysage") qs.set("orientation", "paysage"); }
+    else { qs.set("echelle", "5000"); qs.set("taille", "A3"); qs.set("orientation", "paysage"); } }catch(e){} }
+  return PAINT_PLANS + "/api/extrait?" + qs.toString();
 }
 /* ---------- envoi 113 (07/12/2026, JFD : « oui ») : PLANS COLORISÉS DE GROUPE, à la manière de REDPAR ----------
    La fabrique ci-dessous est REPRISE TELLE QUELLE de REDPAR (redpar-frontend, src/App.jsx : projection conique conforme, choix de
@@ -1683,7 +1694,28 @@ const lienPaintAnnote = (codeParcelle, nomCommune, geom, contenance, autres, adr
   const base = lienPaintColorise(codeParcelle, nomCommune, geom);
   return base + '&' + sup.toString();
 };
-return {lienPaintUnite, lienPaintAnnote, CANAL_MESSAGE};
+const lienExtraitCadastral = (codeParcelle, geom) => {
+  const r = String(codeParcelle || '');
+  if (r.length !== 14) return null;
+  const qs = new URLSearchParams({
+    commune: r.slice(0, 5),
+    prefixe: r.slice(5, 8),
+    section: r.slice(8, 10),
+    parcelle: r.slice(10, 14),
+    echelle: '1000',
+    taille: 'A4',
+  });
+  const o = orientationDe(descripteursForme(geom, departementDe(r)));
+  if (o && o.ef && !o.ef.deborde) {
+    const [taille, sens] = o.ef.format.split('|');
+    qs.set('echelle', o.ef.echelle);
+    qs.set('taille', taille);
+    if (sens === 'paysage') qs.set('orientation', 'paysage');
+    if (o.rotation) qs.set('rotation', String(o.rotation));
+  }
+  return `${PAINT_URL}/api/extrait?${qs.toString()}`;
+};
+return {lienPaintUnite, lienPaintAnnote, lienExtraitCadastral, choisirEchelle, CANAL_MESSAGE};
 })();
 const PLANS_VOLUME = 50;   /* comme REDPAR : au-delà de 50 parcelles, le plan se livre en plusieurs volumes */
 /* Lien PAINT d'un groupe de parcelles : contours teintés et tableau des contenances. Les contours viennent de l'analyse. */
@@ -1784,7 +1816,7 @@ function majPlansArbre(){
   const libSection = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, "");
   const estVigne = (p) => /vigne/i.test(String(p.nature || p.nature_culture || p.groupe || "")) || !!p.vigne;
   const seule = communes.size === 1;
-  z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\" style=\"margin:0 0 8px\">Par commune, puis par section. Un clic sur une parcelle ouvre son extrait (PAINT, 1/1000, A4), dans un nouvel onglet. « Plan colorisé » réunit les parcelles d’une commune ou d’une section sur un même plan, teintées, avec le tableau des contenances.</p>"
+  z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\" style=\"margin:0 0 8px\">Par commune, puis par section. Un clic sur une parcelle ouvre son extrait (PAINT, échelle et format adaptés à la parcelle), dans un nouvel onglet. « Plan colorisé » réunit les parcelles d’une commune ou d’une section sur un même plan, teintées, avec le tableau des contenances.</p>"
     + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => {
       const cle = "c" + k;
       return '<details data-cle="' + cle + '"' + (seule || ouverts.has(cle) ? " open" : "") + "><summary>" + echap(c.nom) + " <span>" + nf.format(c.n) + " parcelle" + (c.n > 1 ? "s" : "") + ", " + c.sections.size + " section" + (c.sections.size > 1 ? "s" : "") + "</span></summary>"
