@@ -3831,7 +3831,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=40");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=41");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3854,7 +3854,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=40");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=41");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5474,7 +5474,7 @@ function chargerScript(src){ return new Promise((ok, ko) => { const s = document
   const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=40");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=41");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr"}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -5823,7 +5823,7 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=40");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=41");
         z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
