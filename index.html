@@ -320,6 +320,8 @@
   .fam-c summary{cursor:pointer;color:var(--accent-texte)}
   .fam-c .v-l{margin:4px 0 0;padding-left:0;list-style:none}
   .fam-niv{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--texte);flex:none;margin-top:3px}
+  .accord{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;background:var(--papier);border:1px solid var(--trait);border-left:4px solid #C99A00;border-radius:10px;padding:10px 16px;margin:0 0 12px;font-size:14px}
+  .accord.fait{border-left-color:var(--vert)}
   .fil-manque{font-weight:700}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
@@ -328,6 +330,9 @@
      dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
      onglets Parcelles et Groupe), couleurs ardoise (bordeaux réduit à un filet, plus de rose pâle), filiation : mention
      « Information manquante », onglet gardé dans les versions, tableau dans le rapport de l’étude. -->
+<!-- envoi 77 (07/12/2026, JFD : « mets l'accord pour Google en accueil, en haut, qu'on le lance dès qu'on arrive ») : à l'arrivée,
+     VITIS vérifie en silence l'accord Google auprès du relais ; s'il manque, un bandeau en tête de page propose de le donner.
+     L'accord donné dans la petite fenêtre est gardé par le relais tant que la page reste ouverte. -->
 <!-- envoi 75 (07/12/2026) : HISTO est interrogé PAR LE RELAIS (histo-sand /relais.html), arbitrage du 21/10/2026 : le client
      Google de l'étude est plein, VITIS ne s'y déclare pas. Le client GSI et acces.js de l'envoi 73 ne sont plus chargés. -->
 </head>
@@ -343,6 +348,7 @@
   </svg>
 </header>
 <main>
+  <div class="accord" id="accord-google" hidden role="status"><span id="accord-texte">Lecture de la filiation cadastrale : l’accord Google de votre compte de l’étude est à donner.</span><button type="button" class="b" id="b-accord-google">Donner l’accord Google</button></div>
   <div class="tete">
     <nav class="etapes" aria-label="Étapes">
       <button class="etape active" data-etape="1"><span class="rond">1</span>Société</button><span class="fleche">›</span>
@@ -2891,7 +2897,7 @@ async function filiation(interactif){
   etat("etat-filiation", "Filiation cadastrale (HISTO) : lecture…");
   await unLot(lots[0]);   /* le premier lot seul : si l'accord Google manque, on s'arrête là et on propose le bouton */
   if(accord){ etat("etat-filiation", "L’accord Google manque pour lire la filiation : cliquez sur le bouton ci-dessous, puis choisissez votre compte de l’étude. Analyse sans HISTO en attendant.", true);
-    $("b-filiation-connexion").hidden = false; $("n-filiation").textContent = "—"; return; }
+    $("b-filiation-connexion").hidden = false; $("n-filiation").textContent = "—"; montrerAccord("manque"); return; }
   for(let i = 1; i < lots.length; i += 3) await Promise.all(lots.slice(i, i + 3).map(unLot));
   if(!resultats.length){ etat("etat-filiation", "HISTO sans réponse : " + [...new Set(echecs)].join(" ; ") + ". Analyse sans HISTO.", true);
     $("b-filiation-connexion").hidden = false; $("n-filiation").textContent = "!"; return; }
@@ -2932,18 +2938,40 @@ function afficherFiliation(){
     || '<tr><td colspan="6" class="aide">Aucune réponse de HISTO.</td></tr>';
   $("n-filiation").textContent = L.length - nv;
 }
-/* envoi 75 : le bouton ouvre le relais dans une petite fenêtre (accord Google), puis la lecture passe par cette fenêtre */
-$("b-filiation-connexion").addEventListener("click", () => {
+/* envoi 77 : accord Google demandé dès l'arrivée. verifierAccordGoogle() interroge le relais en silence (une recherche d'un
+   seul fichier) ; sans accord, le bandeau d'accueil et le bouton de l'onglet Filiation proposent la petite fenêtre. L'accord
+   donné y est remis par le relais à son cadre invisible : VITIS ne voit jamais le jeton et n'a plus à le redemander tant que la
+   page reste ouverte. Si le cadre ne l'a pas reçu (ancien relais), la lecture passe par la petite fenêtre, comme à l'envoi 75. */
+const ACCORD = {etat: "inconnu"};
+function montrerAccord(etatAccord, texte){
+  ACCORD.etat = etatAccord; const z = $("accord-google");
+  z.hidden = etatAccord === "inconnu" || etatAccord === "ok-discret"; z.classList.toggle("fait", etatAccord === "ok");
+  $("b-accord-google").hidden = etatAccord === "ok"; if(texte) $("accord-texte").textContent = texte;
+  if(etatAccord === "ok") setTimeout(() => { if(ACCORD.etat === "ok") $("accord-google").hidden = true; }, 4000);
+}
+async function verifierAccordGoogle(){
+  try{ await appelRelaisHisto({op: "chercher", q: "name = 'HISTO_situation.json'", fields: "files(id)", pageSize: 1}); ACCORD.etat = "ok-discret"; $("accord-google").hidden = true; return true; }
+  catch(e){ if(e.accord) montrerAccord("manque", "Lecture de la filiation cadastrale : l’accord Google de votre compte de l’étude est à donner."); return false; }
+}
+function demanderAccordGoogle(){
   const fen = window.open(RELAIS_HISTO + "?fenetre=1", "relaisHistoFidal", "width=520,height=440");
-  if(!fen){ etat("etat-filiation", "La petite fenêtre a été bloquée par le navigateur : autorisez les fenêtres pour VITIS, puis recommencez.", true); return; }
-  etat("etat-filiation", "Accord Google en cours dans la petite fenêtre…");
+  const dire = (t, err) => { $("accord-texte").textContent = t; if($("etat-filiation")) etat("etat-filiation", t, err); };
+  if(!fen){ dire("La petite fenêtre a été bloquée par le navigateur : autorisez les fenêtres pour VITIS, puis recommencez.", true); return; }
+  dire("Accord Google en cours dans la petite fenêtre…");
   relaisPret(() => fen, 180000).then(async (ev) => {
-    if(!ev){ etat("etat-filiation", "L’accord Google n’a pas été donné.", true); return; }
-    const ancien = RH.actif; RH.actif = {cible: fen, origine: ev.origin, cadre: null};
-    try{ await filiation(true); }
-    finally{ try{ fen.postMessage({fidalRelais: "appel", op: "fermer"}, ev.origin); }catch(e){}
-      if(ancien && ancien.cadre) ancien.cadre.remove(); RH.actif = null; } });
-});
+    if(!ev){ dire("L’accord Google n’a pas été donné.", true); return; }
+    const fermer = () => { try{ fen.postMessage({fidalRelais: "appel", op: "fermer"}, ev.origin); }catch(e){} };
+    const aLire = !!(ETAT.parcelles && ETAT.parcelles.length && ETAT.resultats && ETAT.resultats.size && !ETAT.histo);
+    if(RH.actif && RH.actif.cadre && await verifierAccordGoogle()){   /* le cadre a reçu l'accord : la fenêtre peut se fermer */
+      fermer(); montrerAccord("ok", "Accord Google donné : la filiation cadastrale sera lue sans autre demande tant que cette page reste ouverte.");
+      $("b-filiation-connexion").hidden = true; if(aLire) await filiation(true); return; }
+    const ancien = RH.actif; RH.actif = {cible: fen, origine: ev.origin, cadre: null};   /* repli : lecture par la petite fenêtre */
+    try{ if(aLire) await filiation(true); montrerAccord("ok", "Accord Google donné."); }
+    finally{ fermer(); if(ancien && ancien.cadre) ancien.cadre.remove(); RH.actif = null; } });
+}
+$("b-filiation-connexion").addEventListener("click", demanderAccordGoogle);
+$("b-accord-google").addEventListener("click", demanderAccordGoogle);
+verifierAccordGoogle();
 
 
 /* ---------- envoi 11 (30/11/2026) : branchement de RISQUES (portefeuille en mode différé) ----------
