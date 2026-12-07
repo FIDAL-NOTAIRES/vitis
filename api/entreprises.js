@@ -6,6 +6,7 @@
 //   GET  ?notes=SIREN / ?note=ID ; POST {action:"note"}  notes tirées (Word interne, PDF client) et leur journal (envoi 50)
 //   POST {action:"matrice", societe, siren, dossier, communes, auteur}  routage MATRICE en SIMULATION (envoi 56)
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
+//   Depuis l'envoi 87 (07/12/2026), chaque appel exige la connexion CARNET de la personne (voir _acces.js).
 //   GET  ?notaires=1     listes lues dans CARNET (envoi 60, 04/12/2026 ; collaborateurs ajoutés par l'envoi 65) :
 //                        notaires = associés et personnes dont la fonction contient « notaire » ; collaborateurs = les
 //                        autres personnes actives ; variables CARNET_URL et CARNET_CLE (clé de lecture « vitis »)
@@ -28,6 +29,7 @@
 // à corriger.
 
 import { neon } from '@neondatabase/serverless';
+import { verifierPersonne } from './_acces.js';
 
 const API = 'https://recherche-entreprises.api.gouv.fr/search';
 
@@ -215,6 +217,10 @@ async function notaires(res) {
 }
 
 export default async function handler(req, res) {
+  // envoi 87 (07/12/2026) : toute la fonction est gardée par CARNET — la page joint la connexion de la personne
+  // (en-tête X-Carnet-Jeton) ; sans droit sur VITIS, rien n'est lu ni écrit (dossiers, versions, notes, listes, annuaire).
+  const qui = await verifierPersonne(req, 'vitis');
+  if (!qui.ok) { if (qui.expire) res.setHeader('X-Acces', 'carnet'); return res.status(qui.code).json({ erreur: qui.message }); }
   if (req.method === 'GET' && req.query?.notaires != null) return notaires(res);
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
