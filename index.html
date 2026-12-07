@@ -1860,7 +1860,7 @@ function majPlansProd(){
   const pb = $("encours-plans");
   if(pb){ const prets = T.filter((y) => y.url).length, ko = T.filter((y) => y.etat === "echec" || y.etat === "reserve").length;
     pb.hidden = !T.length;
-    if(L.actif){ pb.className = "risques-b plans-c"; pb.textContent = "Plans A3 : " + faits + " / " + T.length + "…"; }
+    if(L.actif){ pb.className = "risques-b plans-c"; pb.textContent = "Plans A3 : " + Math.min(99, Math.round(100 * faits / Math.max(1, T.length))) + " % (" + faits + " / " + T.length + ")…"; }   /* envoi 131 : pourcentage */
     else { pb.className = "risques-b " + (ko ? "alerte" : "pret"); pb.textContent = (ko ? "Plans A3 : " + prets + " / " + T.length + " prêts, " + ko + " à reprendre" : "✓ Plans A3 prêts (" + prets + ")") + " — les voir"; } }
   $("plans-prod-n").textContent = faits + " / " + T.length;
   $("plans-prod-s").textContent = L.actif && x ? "En cours : " + x.nom + ", section " + x.lib + (x.nv > 1 ? " (" + x.vol + "/" + x.nv + ")" : "") : "";
@@ -4598,7 +4598,9 @@ function majRisquesBandeau(){
   let t = "État des risques : à commander dans l’onglet Protections", cl = "";
   if(R && R.fin){ t = "✓ État des risques prêt — l’ouvrir"; cl = "pret"; }
   else if(R && R.interrompu){ t = "État des risques : suivi interrompu — le reprendre"; cl = "alerte"; }
-  else if(R && (R.travail || R.envoi)){ t = "État des risques en cours…"; cl = "encours-r"; }
+  else if(R && (R.travail || R.envoi)){ cl = "encours-r";   /* envoi 131 (JFD : « on peut pas mettre un pourcentage ? ») : avancée annoncée par RISQUES (phase, fait / total) */
+    t = R.total ? "État des risques : " + Math.min(99, Math.round(100 * R.fait / R.total)) + " %…" : "État des risques en cours…";
+    z.title = R.total ? "RISQUES : " + (R.phase ? R.phase + ", " : "") + R.fait + " / " + R.total + " — ouvrir l’onglet Protections" : "Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"; }
   else if(R && R.refus){ t = "État des risques : " + R.refus; cl = "alerte"; }
   z.textContent = t; z.className = "risques-b" + (cl ? " " + cl : "");
 }
@@ -4645,6 +4647,7 @@ async function suivreRisques(jeton){
     if(ETAT.risques !== R || R.jeton !== jeton) return;   /* envoi 106 : une nouvelle analyse ou une reprise a pris le relais */
     if(d.statut === "termine"){ R.fin = d; afficherRisques(); return; }
     if(d.statut === "expire" || d.statut === "echec" || !r.ok) throw new Error(d.cause || d.statut || "erreur " + r.status);
+    R.phase = d.phase || ""; R.fait = +d.fait || 0; R.total = +d.total || 0; majRisquesBandeau();   /* envoi 131 : pourcentage dans le bandeau */
     etat("etat-risques", "RISQUES travaille" + (d.phase ? " (" + d.phase + (d.total ? ", " + (d.fait || 0) + " / " + d.total : "") + ")" : "") + "… " + (d.message || ""));
   }catch(x){ etat("etat-risques", "Suivi interrompu : " + (x.message || x) + ". Le travail continue côté RISQUES : cliquez de nouveau pour reprendre.", true);
     if(ETAT.risques !== R || R.jeton !== jeton) return;
