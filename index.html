@@ -334,6 +334,15 @@
   .encours.second #vin .remous,.encours.second #vin .goutte,.encours:not(.second) #vin2 .remous,.encours:not(.second) #vin2 .goutte,.encours.passe .remous,.encours.passe .goutte{display:none}
   @keyframes trinque-2{0%,22%{opacity:1;transform:none}40%{opacity:1;transform:translateX(-2px) rotate(-13deg)}47%{opacity:1;transform:translateX(-2px) rotate(-16deg)}56%{opacity:1;transform:translateX(-2px) rotate(-11deg)}78%,100%{opacity:1;transform:none}}
   .encours.fini{font-size:16px;padding:12px 20px}
+  /* envoi 103 (07/12/2026, JFD : « c'est très rose pour du vin, je ne sais pas si c'est une bonne idée d'avoir un bandeau entièrement bordeaux », puis « ok ») : bandeau gris ardoise, bordeaux réduit à un filet ; vin rouge rubis pendant l'analyse, grenat à la fin */
+  .encours{background:linear-gradient(100deg,#222932,#2E3742 60%,#262E38);border:1px solid #3A444F;border-bottom:3px solid var(--bordeaux);color:#F4F1EA;box-shadow:0 4px 14px rgba(15,20,26,.28);--robe-haut:#C4203F;--robe-bas:#7C0F27}
+  .encours.fini{background:var(--papier);color:var(--texte);border:1px solid var(--trait);border-bottom:3px solid var(--bordeaux);box-shadow:none;--robe-haut:#8E1B34;--robe-bas:#4A0C1B}
+  .encours.replie{border-bottom-width:1px}
+  .encours .jauge i{background:linear-gradient(90deg,#8E1B34,#D8455F)}
+  .encours .cases i.faite{background:radial-gradient(circle at 35% 30%,#DC7089,#8E1B34 70%)}
+  .encours .cases i.courante{background:radial-gradient(circle at 35% 30%,#F3B9C5,#C4203F 70%)}
+  .encours .filet-reflet{opacity:.4}
+  .encours .bt-corps{stroke:rgba(255,255,255,.7)}
   .onglet{position:relative}
   .onglet .jauge-onglet{position:absolute;left:8px;right:8px;bottom:-3px;height:5px;border-radius:3px;background:var(--trait);overflow:hidden;transition:opacity .8s ease 1.2s}
   .onglet .jauge-onglet i{display:block;height:100%;width:0;background:var(--bordeaux);transition:width .5s ease}
