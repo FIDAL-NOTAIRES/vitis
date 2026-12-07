@@ -19,6 +19,12 @@
 // §6.4 dessins et modèles : POST /services/apidiffusion/api/modeles/search
 //        { collections: ["FR","WO"], query, size (100 au plus) } ; mêmes critères ApplicantIdentifier, DEPOSANT, DEPOTIT
 //
+// §6.3 image d'un dessin ou modèle (envoi 90, 07/12/2026, demande de JFD : « mettre l'image de ce qui est protégé ») :
+//        GET /services/apidiffusion/api/modeles/image/FR20140183/001/001/std (exemple de la documentation) =
+//        dépôt / numéro du modèle dans le dépôt / numéro de la reproduction / « std » ; réponse : l'image.
+//        Ici : GET /api/marques?image=FR20102606-001&vue=1 rend l'image telle que reçue ; &essai=1 rend à la place
+//        un compte rendu (adresse appelée, code, type, taille), pour le contrôle du premier essai réel.
+//
 // Entrée : { siren, denomination, base } — une société par appel ; base = "marques" (défaut) ou "modeles".
 // Le format exact de la réponse de recherche est à confirmer au premier essai réel :
 // la lecture accepte une liste d'objets à plat ou une liste de { fields: [{ name, value }] }.
@@ -95,8 +101,34 @@ const STATUTS_EN = { 'Registered': 'enregistrée', 'Application withdrawn': 'dem
 const EN_VIGUEUR = /enregistr|renouvel|registered|demande publi|demande d[ée]pos/i, ETEINTE = /expir|retir|retrait|renonc|annul|d[ée]ch|rejet|refus|irrecevable|withdrawn|surrender|cancel|refused/i;
 const jour = (d) => { const s = String(d || '').replace(/\D/g, ''); return s.length >= 8 ? s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4) : (d ? String(d) : null); };
 
+// envoi 90 : reproduction d'un dessin ou modèle, relayée telle que la passerelle la rend (la page ne peut pas la demander
+// elle-même : la passerelle exige la connexion du compte technique de l'étude)
+async function image(req, res) {
+  const m = /^\s*(FR|WO)?\s*([0-9A-Z]{4,14})\s*[-_\/ ]\s*(\d{1,3})\s*$/i.exec(String(req.query.image || ''));
+  const vue = Math.max(1, Math.min(999, parseInt(req.query.vue, 10) || 1));
+  if (!m) return res.status(400).json({ erreur: 'identifiant de modèle illisible (attendu : FR20102606-001)' });
+  const chemin = (m[1] || 'FR').toUpperCase() + m[2].toUpperCase() + '/' + m[3].padStart(3, '0') + '/' + String(vue).padStart(3, '0') + '/std';
+  const url = GW + '/services/apidiffusion/api/modeles/image/' + chemin;
+  try {
+    let r = null;
+    for (let essai = 0; essai < 2; essai++) {
+      const s = await connexion(essai > 0);
+      const ctl = new AbortController(); const minuterie = setTimeout(() => ctl.abort(), 25000);
+      r = await fetch(url, { signal: ctl.signal, headers: { Accept: 'image/png, image/jpeg, image/gif, image/*', 'X-XSRF-TOKEN': s.xsrf, Cookie: s.cookie } }).finally(() => clearTimeout(minuterie));
+      if ((r.status === 401 || r.status === 403) && essai === 0) { session = null; continue; }
+      break;
+    }
+    const type = String(r.headers.get('content-type') || ''), octets = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+    if (req.query.essai) return res.status(200).json({ appel: url, code: r.status, type, taille: octets ? octets.length : 0, debut: octets ? octets.subarray(0, 8).toString('hex') : (await r.text().catch(() => '')).slice(0, 200) });
+    if (!r.ok || !octets || !octets.length || !/^image\//i.test(type)) return res.status(404).json({ erreur: 'reproduction introuvable à l’INPI', code: r.status });
+    res.setHeader('Content-Type', type); res.setHeader('Cache-Control', 'private, max-age=86400');
+    return res.status(200).send(octets);
+  } catch (e) { return res.status(e.statut || 502).json({ erreur: e.message || 'passerelle INPI injoignable' }); }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).json({ erreur: 'GET ou POST attendu' });
+  if (req.method === 'GET' && req.query && req.query.image) return image(req, res);
   let corps = req.method === 'GET' ? (req.query || {}) : req.body;   // GET : essai direct (?siren=…&denomination=…&brut=1)
   if (typeof corps === 'string') { try { corps = JSON.parse(corps); } catch { corps = {}; } }
   const siren = String(corps?.siren ?? '').replace(/\D/g, '');
