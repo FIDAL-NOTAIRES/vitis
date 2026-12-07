@@ -8,6 +8,9 @@
 //   POST {action:"dossier", siren, denomination, donnees}  enregistre le dossier
 //   GET  ?lectures=SIREN ; POST {action:"lectures", siren, donnees}  ce que VITIS a tiré des pièces déposées (envoi 88,
 //                        07/12/2026) : le résultat de la lecture et le journal des dépôts, JAMAIS le PDF (table vitis_lectures)
+//   envoi 94 (07/12/2026) : GET ?journal=SIREN (journal chaîné par empreinte et son contrôle) ; GET ?reunion=1 (matière de la
+//                        note de réunion) ; POST {action:"clauses", siren, fichier, extraits, anonymisation} (sens des clauses d'un
+//                        bail par Claude, après anonymisation dans le navigateur) ; chaque geste est inscrit au journal
 //   Depuis l'envoi 87 (07/12/2026), chaque appel exige la connexion CARNET de la personne (voir _acces.js).
 //   GET  ?notaires=1     listes lues dans CARNET (envoi 60, 04/12/2026 ; collaborateurs ajoutés par l'envoi 65) :
 //                        notaires = associés et personnes dont la fonction contient « notaire » ; collaborateurs = les
@@ -62,11 +65,133 @@ async function table(sql) {
   // à la réouverture du dossier, le casier, l'attestation, les baux sont déjà là ; à part du dossier pour ne pas l'alourdir
   await sql`CREATE TABLE IF NOT EXISTS vitis_lectures (
     siren text PRIMARY KEY, maj_le timestamptz NOT NULL DEFAULT now(), donnees jsonb NOT NULL DEFAULT '{}'::jsonb)`;
+  // 07/12/2026 (envoi 94) : JOURNAL CHAÎNÉ, sur le modèle de MARTEAU (sql/005) — chaque ligne porte l'empreinte SHA-256 de
+  // la précédente et de son propre contenu ; une ligne modifiée ou retirée rompt la chaîne, ce que ?journal=… contrôle.
+  // `detail` et `le_texte` sont gardés en TEXTE : l'empreinte doit pouvoir être recalculée à l'identique.
+  await sql`CREATE TABLE IF NOT EXISTS vitis_journal (
+    id bigserial PRIMARY KEY, siren text NOT NULL, le timestamptz NOT NULL DEFAULT now(), le_texte text NOT NULL, qui text NOT NULL DEFAULT '',
+    geste text NOT NULL, detail text NOT NULL DEFAULT '{}', precedent text NOT NULL DEFAULT '', empreinte text NOT NULL)`;
+  await sql`CREATE INDEX IF NOT EXISTS vitis_journal_siren ON vitis_journal (siren, id)`;
   _table = true;
 }
-async function dossiers(req, res) {
+const nomDe = (qui) => { const p = (qui && qui.personne) || {}; return [p.prenom, p.nom].filter(Boolean).join(' ').slice(0, 120); };
+// Une ligne de journal. Le verrou, la lecture de la dernière empreinte et l'écriture tiennent dans UNE requête (donc une
+// transaction) : deux écritures simultanées ne peuvent pas porter le même « précédent ». Ne lève jamais : le journal ne
+// doit pas faire échouer le geste qu'il consigne ; l'échec est rendu à l'appelant, qui le signale.
+async function journaliser(sql, siren, qui, geste, detail) {
+  const d = JSON.stringify(detail && typeof detail === 'object' ? detail : {}).slice(0, 4000);
   try {
-    const sql = base(); await table(sql);
+    const r = await sql`WITH v AS (SELECT pg_advisory_xact_lock(74810094)),
+        t AS (SELECT now() AS le, to_char(now() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS le_texte FROM v),
+        d AS (SELECT COALESCE((SELECT empreinte FROM vitis_journal ORDER BY id DESC LIMIT 1), '') AS p FROM v)
+      INSERT INTO vitis_journal (siren, le, le_texte, qui, geste, detail, precedent, empreinte)
+      SELECT ${siren}, t.le, t.le_texte, ${qui}, ${geste}, ${d}, d.p,
+        encode(sha256(convert_to(d.p || '|' || ${siren} || '|' || t.le_texte || '|' || ${qui} || '|' || ${geste} || '|' || ${d}, 'UTF8')), 'hex')
+      FROM t, d RETURNING id, empreinte`;
+    return r[0] || null;
+  } catch (e) { return { erreur: String((e && e.message) || e) }; }
+}
+const LIB_OPERATION = { vente_biens: 'vente des biens', cession_titres: 'cession des parts ou actions', fusion_apport: 'fusion, apport ou scission', transmission: 'transmission à titre gratuit', autre: 'autre ou non arrêtée' };
+// Ce qui a changé entre deux états du dossier, en gestes lisibles : c'est le SERVEUR qui compare, la page n'a rien à déclarer.
+function gestesDossier(avant, apres) {
+  const g = [], A = avant || {}, B = apres || {};
+  const oa = A.ouverture || {}, ob = B.ouverture || {};
+  if (!avant) g.push(['dossier ouvert', { kivia: ob.kivia || null, operation: ob.operation || null, delai_jours: ob.delai || null, signature: ob.signature || null, mode: B.mode || null,
+    notaire: [((B.contacts || {}).notaire || {}).prenom, ((B.contacts || {}).notaire || {}).nom].filter(Boolean).join(' ') || null }]);
+  else {
+    const ch = {};
+    for (const k of ['kivia', 'operation', 'delai', 'signature']) if ((oa[k] ?? null) !== (ob[k] ?? null)) ch[k] = { avant: oa[k] ?? null, apres: ob[k] ?? null };
+    if (Object.keys(ch).length) g.push(['fiche d’ouverture modifiée', ch]);
+  }
+  const pa = A.pieces || {}, pb = B.pieces || {};
+  for (const [k, e] of Object.entries(pb)) {
+    const a = pa[k] || {}, lib = String(e.libelle || k).slice(0, 160);
+    if (e.statut === 'recue' && a.statut !== 'recue') g.push(['pièce reçue', { piece: lib, par_depot: e.par_depot || null }]);
+    else if (e.statut === 'demandee' && a.statut !== 'demandee' && a.statut !== 'recue') g.push(['pièce demandée', { piece: lib, a: e.dest_nom || e.dest || null }]);
+    else if (e.statut === 'demandee' && a.statut === 'recue') g.push(['réception annulée', { piece: lib }]);
+    else if (e.statut === 'demandee' && (e.relances || 0) > (a.relances || 0)) g.push(['pièce relancée', { piece: lib, relance: e.relances }]);
+  }
+  const ca = A.compteur || {}, cb = B.compteur || {};
+  for (const [k, e] of Object.entries(cb.main || {})) if (!(ca.main || {})[k]) g.push(['information validée à la main', { information: String(e.libelle || k).slice(0, 160), motif: String(e.motif || '').slice(0, 300) }]);
+  for (const [k, e] of Object.entries(cb.levees || {})) if (!(ca.levees || {})[k]) g.push(['divergence levée', { divergence: String(e.libelle || k).slice(0, 160), motif: String(e.motif || '').slice(0, 300) }]);
+  if (cb.accord && (!ca.accord || ca.accord.le !== cb.accord.le)) g.push([cb.accord.refus ? 'sortie client refusée par le notaire' : 'sortie client autorisée par le notaire', { taux: cb.accord.taux ?? null, motif: String(cb.accord.motif || '').slice(0, 300) }]);
+  return g.slice(0, 40);
+}
+
+// ---------- envoi 94 : SENS DES CLAUSES D'UN BAIL RURAL PAR CLAUDE ----------
+// Même chaîne que MARTEAU (api/documents.js, modèle validé par JFD le 10/11/2026) : le code a lu ce qu'il pouvait ; seuls
+// les passages des clauses repérées partent, APRÈS anonymisation dans le navigateur (bibliothèque commune, type « non
+// défini » = traitement maximal, faute de fiche de règles pour le bail rural), et sur validation de la SEULE personne
+// habilitée (variable VITIS_CLAUDE_QUI, à défaut « Jean-François Dumetz »). Claude rend des données, jamais une couleur.
+const MODELE = 'claude-sonnet-5-5';
+const CONSIGNE = `Tu lis des extraits anonymisés d'un bail rural français (vigne) pour un office notarial.
+Réponds UNIQUEMENT par un objet JSON, sans texte autour, de la forme :
+{"cession_sous_location":{"present":true|false,"regime":"interdite"|"soumise_agrement"|"libre"|"autre"|null,"resume":"…"},
+ "apport_mise_a_disposition":{"present":true|false,"regime":"interdit"|"soumis_agrement"|"sur_information"|"autre"|null,"resume":"…"},
+ "preemption_preneur":{"present":true|false,"exclu_ou_renonce":true|false,"resume":"…"},
+ "reprise":{"present":true|false,"exclue":true|false,"resume":"…"},
+ "duree_renouvellement":{"present":true|false,"duree_annees":nombre|null,"resume":"…"},
+ "fermage":{"present":true|false,"mode":"numeraire"|"denrees"|"mixte"|null,"resume":"…"},
+ "plantations":{"present":true|false,"resume":"…"}}
+Règles : n'invente rien ; si une clause n'est pas dans les extraits, "present":false et "resume":"" ; chaque résumé tient en une phrase française, sans nom de personne.`;
+const sansAccent = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+function habiliteClaude(qui) {
+  const moi = sansAccent(nomDe(qui));
+  return String(process.env.VITIS_CLAUDE_QUI || 'Jean-François Dumetz').split(',').map(sansAccent).filter(Boolean).includes(moi);
+}
+async function clauses(sql, c, qui, res) {
+  const siren = String(c.siren || '').replace(/\s/g, '');
+  if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+  if (!habiliteClaude(qui)) return res.status(403).json({ erreur: "l'envoi à Claude est réservé à la personne habilitée de l'étude" });
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ erreur: 'ANTHROPIC_API_KEY absente des variables du projet vitis' });
+  const extraits = Array.isArray(c.extraits) ? c.extraits.slice(0, 8) : [];
+  const anonym = c.anonymisation || {};
+  if (!extraits.length) return res.status(400).json({ erreur: 'aucun extrait' });
+  if (!anonym.version) return res.status(400).json({ erreur: 'extraits non anonymisés : envoi refusé' });
+  const texte = extraits.map((e) => `--- ${String(e.clause || '').slice(0, 40)} ---\n${String(e.texte || '').slice(0, 4000)}`).join('\n\n');
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST', signal: AbortSignal.timeout(25000),
+    headers: { 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODELE, max_tokens: 1500, system: CONSIGNE, messages: [{ role: 'user', content: texte }] }),
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) return res.status(502).json({ erreur: 'Claude : ' + ((d.error && d.error.message) || r.status) });
+  const brut = (d.content || []).filter((b) => b.type === 'text').map((b) => b.text).join('').replace(/```json|```/g, '').trim();
+  let analyse;
+  try { analyse = JSON.parse(brut); } catch { return res.status(502).json({ erreur: 'réponse de Claude illisible', brut: brut.slice(0, 500) }); }
+  const usage = d.usage || {};
+  const cout = Math.round(((usage.input_tokens || 0) * 2 + (usage.output_tokens || 0) * 10) / 1e6 * 10000) / 10000;
+  const rendu = { ...analyse, modele: MODELE, le: new Date().toISOString(), par: nomDe(qui),
+    anonymisation: { version: String(anonym.version).slice(0, 20), type: String(anonym.type || '').slice(0, 40), retires: Number(anonym.retires) || 0 },
+    jetons: { entree: usage.input_tokens || 0, sortie: usage.output_tokens || 0 }, cout_dollars: cout };
+  await journaliser(sql, siren, nomDe(qui), 'clauses d’un bail lues par Claude', { fichier: String(c.fichier || '').slice(0, 200), modele: MODELE, extraits: extraits.length,
+    jetons: rendu.jetons, cout_dollars: cout, anonymisation: rendu.anonymisation });
+  return res.status(200).json({ analyse: rendu });
+}
+async function dossiers(req, res, qui) {
+  try {
+    const sql = base(); await table(sql); const auteur = nomDe(qui);
+    if (req.method === 'GET' && req.query.journal != null) {
+      const siren = String(req.query.journal).replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const lignes = await sql`SELECT id, le, qui, geste, detail, empreinte FROM vitis_journal WHERE siren = ${siren} ORDER BY id DESC LIMIT 400`;
+      // contrôle de TOUTE la chaîne (tous dossiers) : empreinte recalculée, et « précédent » égal à l'empreinte de la ligne d'avant
+      const c = await sql`SELECT count(*)::int AS lignes, count(*) FILTER (WHERE NOT juste)::int AS fausses, count(*) FILTER (WHERE NOT suivi)::int AS rompues,
+          (array_agg(empreinte ORDER BY id DESC))[1] AS tete FROM (
+          SELECT id, empreinte,
+            empreinte = encode(sha256(convert_to(precedent || '|' || siren || '|' || le_texte || '|' || qui || '|' || geste || '|' || detail, 'UTF8')), 'hex') AS juste,
+            precedent = COALESCE(lag(empreinte) OVER (ORDER BY id), '') AS suivi FROM vitis_journal) x`;
+      return res.status(200).json({ journal: lignes, chaine: c[0] });
+    }
+    if (req.method === 'GET' && req.query.reunion != null) {
+      const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'ouverture' AS ouverture,
+          donnees->'pieces' AS pieces, donnees->'compte' AS compte, donnees->'compteur' AS compteur, donnees->>'mode' AS mode
+        FROM vitis_dossiers ORDER BY denomination LIMIT 500`;
+      const depuis = new Date(Date.now() - 8 * 864e5).toISOString();
+      const j = await sql`SELECT siren, le, qui, geste, detail FROM vitis_journal WHERE le >= ${depuis}::timestamptz
+        AND geste IN ('divergence levée', 'information validée à la main', 'sortie client autorisée par le notaire', 'sortie client refusée par le notaire') ORDER BY id`;
+      return res.status(200).json({ dossiers: r, gestes: j, le: new Date().toISOString() });
+    }
     if (req.method === 'GET' && req.query.lectures != null) {
       const siren = String(req.query.lectures).replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
@@ -100,7 +225,7 @@ async function dossiers(req, res) {
     if (req.method === 'GET' && req.query.dossier === 'liste') {
       // 04/12/2026 (envoi 47) : historique de l'écran d'accueil — tous les dossiers de l'équipe, les plus récemment ouverts en tête
       const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'compte' AS compte,
-          donnees->>'dernier_acces' AS dernier_acces, donnees->>'siege' AS siege
+          donnees->>'dernier_acces' AS dernier_acces, donnees->>'siege' AS siege, donnees->'ouverture' AS ouverture
         FROM vitis_dossiers ORDER BY COALESCE((donnees->>'dernier_acces')::timestamptz, maj_le) DESC LIMIT 500`;
       return res.status(200).json({ dossiers: r });
     }
@@ -111,6 +236,7 @@ async function dossiers(req, res) {
       return res.status(200).json({ dossier: r[0] || null });
     }
     let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
+    if (c && c.action === 'clauses') return clauses(sql, c, qui, res);
     if (c && c.action === 'note') {
       const siren = String(c.siren || '').replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
@@ -121,6 +247,7 @@ async function dossiers(req, res) {
       const r = await sql`INSERT INTO vitis_notes (siren, version_n, auteur, nature, nom, taille, contenu)
         VALUES (${siren}, ${n}, ${String(c.auteur || '')}, ${nature}, ${String(c.nom || 'note').slice(0, 200)}, ${Math.round(contenu.length * 3 / 4)}, ${contenu})
         RETURNING id, cree_le`;
+      await journaliser(sql, siren, auteur, nature === 'client' ? 'note client tirée' : 'note interne tirée', { nom: String(c.nom || 'note').slice(0, 200), version: n });
       return res.status(200).json({ note: r[0] });
     }
     if (c && c.action === 'version') {
@@ -132,6 +259,7 @@ async function dossiers(req, res) {
         VALUES (${siren}, (SELECT COALESCE(MAX(n), 0) + 1 FROM vitis_versions WHERE siren = ${siren}), ${String(c.auteur || '')}, ${String(c.mode || '')},
           ${JSON.stringify(c.resume && typeof c.resume === 'object' ? c.resume : {})}::jsonb, ${contenu})
         RETURNING id, n, cree_le`;
+      await journaliser(sql, siren, auteur, 'analyse terminée', { version: r[0] && r[0].n, mode: String(c.mode || '') });
       return res.status(200).json({ version: r[0] });
     }
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
@@ -141,14 +269,21 @@ async function dossiers(req, res) {
       if (t.length > 3500000) return res.status(413).json({ erreur: 'lectures trop volumineuses' });
       const r = await sql`INSERT INTO vitis_lectures (siren, donnees) VALUES (${siren}, ${t}::jsonb)
         ON CONFLICT (siren) DO UPDATE SET donnees = EXCLUDED.donnees, maj_le = now() RETURNING siren, maj_le`;
+      { const av = new Set(((c.avant || []).map(String))), ap = (Array.isArray(l.depots) ? l.depots : []).map((x) => String(x.fichier || ''));
+        // la page joint la liste des fichiers déjà connus (« avant ») : on ne consigne que les dépôts et retraits de ce geste
+        if (Array.isArray(c.avant)) { for (const f of ap) if (!av.has(f)) await journaliser(sql, siren, auteur, 'pièce déposée', { fichier: f.slice(0, 200) });
+          for (const f of av) if (!ap.includes(f)) await journaliser(sql, siren, auteur, 'pièce retirée', { fichier: f.slice(0, 200) }); } }
       return res.status(200).json({ lectures: r[0] });
     }
     const donnees = c.donnees && typeof c.donnees === 'object' ? c.donnees : {};
     if (JSON.stringify(donnees).length > 500000) return res.status(413).json({ erreur: 'dossier trop volumineux' });
+    const ancien = await sql`SELECT donnees FROM vitis_dossiers WHERE siren = ${siren}`;
     const r = await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify(donnees)}::jsonb)
       ON CONFLICT (siren) DO UPDATE SET denomination = EXCLUDED.denomination, donnees = EXCLUDED.donnees, maj_le = now()
       RETURNING siren, ouvert_le, maj_le`;
-    return res.status(200).json({ dossier: r[0] });
+    let journal = null;
+    for (const [geste, detail] of gestesDossier(ancien.length ? (ancien[0].donnees || {}) : null, donnees)) journal = await journaliser(sql, siren, auteur, geste, detail);
+    return res.status(200).json({ dossier: r[0], journal: journal && journal.erreur ? { erreur: journal.erreur } : undefined });
   } catch (e) {
     return res.status(e.code === 'SANS_BASE' ? 503 : 500).json({ erreur: e.code === 'SANS_BASE' ? e.message : 'base indisponible', motif: e.message });
   }
@@ -244,7 +379,7 @@ export default async function handler(req, res) {
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
-    || req.query?.notes != null || req.query?.note != null || req.query?.lectures != null) return dossiers(req, res);
+    || req.query?.notes != null || req.query?.note != null || req.query?.lectures != null || req.query?.journal != null || req.query?.reunion != null) return dossiers(req, res, qui);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
