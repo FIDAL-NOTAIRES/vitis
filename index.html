@@ -883,10 +883,20 @@ $("f-recherche").addEventListener("submit", async (e) => {
 function imageModele(m){
   const id = /^(FR|WO)?[0-9A-Z]{4,14}[-_]\d{1,3}$/i.test(m.ukey || "") ? m.ukey : (m.numero && m.reference ? (/^(FR|WO)/i.test(m.numero) ? "" : m.office || "FR") + String(m.numero).replace(/\s/g, "") + "-" + String(m.reference).replace(/\D/g, "") : "");
   if(!id || !/\d$/.test(id)) return '<td class="aide">—</td>';
-  const src = (n) => "/api/marques?image=" + encodeURIComponent(id) + "&vue=" + n, nb = Math.min(8, parseInt(m.reproductions, 10) || 1);
-  let autres = ""; for(let n = 2; n <= nb; n++) autres += ' <a href="' + src(n) + '" target="_blank" rel="noopener" title="Reproduction n° ' + n + '">' + n + "</a>";
+  const src = (n) => "/api/marques?image=" + encodeURIComponent(id) + "&vue=" + n;
   return '<td><a href="' + src(1) + '" target="_blank" rel="noopener" title="Voir la reproduction en grand"><img src="' + src(1) + '" alt="Reproduction du modèle ' + echap(id) + '" loading="lazy" style="display:block;max-width:110px;max-height:84px;background:#fff;border:1px solid var(--trait);border-radius:6px" onerror="this.parentNode.parentNode.innerHTML=&quot;<span class=aide>image non rendue par l’INPI</span>&quot;"></a>'
-    + (autres ? '<span class="petit">autres vues :' + autres + "</span>" : "") + "</td>";
+    + '<span class="petit" data-vues="' + echap(id) + '"></span></td>';
+}
+/* envoi 91 (07/12/2026, premier essai réel sur Lascombes) : le champ « ViewNumber » de l'INPI est un identifiant de vue, pas un
+   nombre de vues (878415…) : les liens « 2 à 8 » de l'envoi 90 menaient à des images absentes. Les vues suivantes sont donc
+   cherchées une à une à l'INPI (2, puis 3… jusqu'à 8) ; un lien n'apparaît que pour une vue qui existe vraiment. */
+function sonderVues(){
+  document.querySelectorAll("#t-modeles [data-vues]").forEach((z) => {
+    const id = z.dataset.vues; z.removeAttribute("data-vues");
+    const essayer = (n) => { if(n > 8) return; const im = new Image(), u = "/api/marques?image=" + encodeURIComponent(id) + "&vue=" + n;
+      im.onload = () => { if(!z.textContent) z.textContent = "autres vues : "; const a = document.createElement("a"); a.href = u; a.target = "_blank"; a.rel = "noopener"; a.title = "Reproduction n° " + n; a.textContent = n; z.appendChild(a); z.appendChild(document.createTextNode(" ")); essayer(n + 1); };
+      im.onerror = () => {}; im.src = u; };
+    essayer(2); });
 }
 
 /* ---------- ② les parcelles détenues ---------- */
@@ -2738,6 +2748,7 @@ async function marques(){
   ETAT.marques = {toutes, vigueur, modeles, modelesVigueur: modeles.filter((m) => m.en_vigueur === true), erreurs, nonTraitees: liste.length - lot.length};
   $("chiffres-marques").innerHTML = chiffre(nf.format(vigueur.length), "marques en vigueur") + chiffre(nf.format(toutes.length - vigueur.length), "éteintes ou à vérifier") + chiffre(["FR", "EU", "WO"].filter((o) => vigueur.some((m) => m.office === o)).join(", ") || "—", "offices (en vigueur)") + chiffre(nf.format(ETAT.marques.modelesVigueur.length), "dessins et modèles en vigueur");
   $("t-modeles").tBodies[0].innerHTML = modeles.map((m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + ">" + imageModele(m) + "<td>" + echap(m.objet) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td>" + echap(m.reference) + "</td><td>" + echap(m.classes) + "</td><td>" + echap(m.statut || "à vérifier") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + "</td></tr>").join("") || '<tr><td colspan="9" class="aide">Aucun dessin ni modèle trouvé pour les sociétés interrogées.</td></tr>';
+  sonderVues();
   const ligne = (m) => "<tr" + (m.en_vigueur === false ? ' style="opacity:.6"' : "") + "><td>" + (m.notice ? '<a href="' + echap(m.notice) + '" target="_blank" rel="noopener">' + echap(m.marque) + "</a>" : echap(m.marque)) + "</td><td>" + echap(m.office) + '</td><td class="ref">' + echap(m.numero) + "</td><td" + (m.en_vigueur === false ? ' class="aide"' : "") + ">" + echap(m.statut || "—") + "</td><td>" + echap(m.classes || "") + "</td><td>" + echap(m.deposant) + "</td><td>" + echap(m.societe) + (m.trouvee_par === "SIREN" ? ' <span class="aide">(SIREN)</span>' : "") + "</td></tr>";
   $("t-marques").tBodies[0].innerHTML = toutes.map(ligne).join("") || '<tr><td colspan="7" class="aide">Aucune marque trouvée pour les sociétés interrogées.</td></tr>';
   etat("etat-marques", lot.length + " société" + (lot.length > 1 ? "s" : "") + " interrogée" + (lot.length > 1 ? "s" : "") + " à l’INPI." + (ETAT.marques.nonTraitees ? " " + ETAT.marques.nonTraitees + " société(s) au-delà de 10 non interrogée(s)." : "") + (erreurs.length ? " " + erreurs.join(" ; ") + "." : ""), erreurs.length > 0);
