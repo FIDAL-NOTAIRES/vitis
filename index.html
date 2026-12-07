@@ -382,6 +382,9 @@
   @media (max-width:640px){.qui .nom{font-size:22px}}
   /* envoi 127 (JFD, 07/12/2026) : nom et SIREN sur toute la largeur, tous les boutons sur une seule ligne en dessous */
   .qui .nom{flex:1 1 100%;margin-right:0}
+  .qui .nom small{display:inline;margin-left:16px;white-space:nowrap}   /* envoi 134 : tout sur une ligne */
+  .qui .nom small.ech{margin-left:10px}
+  .qui .nom small b{color:var(--texte)}
   .qui > .b{padding-top:9px;padding-bottom:9px;white-space:nowrap}
   .pendant{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px 22px;align-items:start;padding:12px 16px 14px}
   .pendant .pendant-t{grid-column:1 / -1;margin:0}
@@ -2106,7 +2109,7 @@ async function choisir(soc, init){
   if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
   ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
-  $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — lecture des parcelles…</small>";
+  ETAT.echeanceTexte = ""; majEnteteSociete();   /* envoi 134 */
   $("titre-parcelles").textContent = "Parcelles détenues par " + soc.denomination;
   $("chiffres-parcelles").innerHTML = ""; $("aide-parcelles").textContent = ""; $("source-parcelles").hidden = true; $("source-parcelles").open = false; etat("etat-parcelles", "Lecture des parcelles (REDPAR)…");
   allerA(2);
@@ -2124,9 +2127,9 @@ async function choisir(soc, init){
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
     $("vignes-seules").checked = false; majPerimetre();   /* envoi 101 : par principe, on audite tout le foncier */
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
-    $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — " + nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne</small>";
+    $("qui-societe").title = nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne"; majEnteteSociete();   /* envoi 134 : le nombre de parcelles passe en infobulle */
     allerA(2);
-  }catch(x){ etat("etat-parcelles", "Parcelles indisponibles : " + (x.message || x), true); $("qui-societe").innerHTML = echap(soc.denomination) + "<small>parcelles indisponibles</small>"; }
+  }catch(x){ etat("etat-parcelles", "Parcelles indisponibles : " + (x.message || x), true); majEnteteSociete(); }
 }
 
 /* envoi 93 (07/12/2026, JFD : « fais plutôt en haut à côté de l'accord Google un on/off de même nature entre vignes seules / tout le
@@ -5483,9 +5486,16 @@ function e94PastilleDelai(d){
   if(!a || !a.niveau) return "";
   return '<i class="p-delai' + (a.niveau === "j15" ? " j15" : "") + '" title="' + echap(a.texte) + '">' + (a.jours < 0 ? "J+" + (-a.jours) : "J-" + a.jours) + "</i>";
 }
+/* envoi 134 (07/12/2026, JFD : « mets juste l'échéance de l'audit entre parenthèses à côté du nom de la société, entre les deux
+   le SIREN, et le reste tu l'enlèves, comme ça on a tout sur une ligne ») : nom, SIREN, (échéance de l'audit) sur une seule ligne.
+   N° Kivia, opération et signature prévue restent dans « Vérifier la fiche du dossier » ; le nombre de parcelles en infobulle. */
+function majEnteteSociete(){
+  const z = $("qui-societe"), soc = ETAT.societe; if(!z || !soc) return;
+  z.innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + "</small>" + (ETAT.echeanceTexte ? '<small class="ech">' + ETAT.echeanceTexte + "</small>" : "");
+}
 function e94Fiche(forcer){
   const z = $("e94-fiche"); if(!z) return; const D = ETAT.dossier;
-  if(!ETAT.societe || !D || !ETAT.dossierSource){ z.hidden = true; z.dataset.mode = ""; E94.fiche = false; ficheEnPlace(); return; }
+  if(!ETAT.societe || !D || !ETAT.dossierSource){ z.hidden = true; z.dataset.mode = ""; E94.fiche = false; ficheEnPlace(); ETAT.echeanceTexte = ""; majEnteteSociete(); return; }
   z.hidden = false; const o = e94Ouv(), complet = e94OuvertureOk();
   if(forcer) E94.fiche = true;
   if(!complet || E94.fiche){
@@ -5505,6 +5515,9 @@ function e94Fiche(forcer){
   }
   z.dataset.mode = ""; ficheEnPlace();   /* envoi 114 : saisie close, la fiche regagne sa place */
   const a = e94Alerte(D.ouvert_le, o.delai, 0);
+  /* envoi 134 : la ligne de la fiche disparaît ; l'échéance passe à côté du nom */
+  ETAT.echeanceTexte = a ? "(échéance de l’audit le <b" + (a.niveau ? ' style="color:var(--' + (a.niveau === "j15" ? "orange" : "carmin") + ')"' : "") + ">" + a.le + "</b>, " + (a.jours < 0 ? "dépassée" : a.jours + " j") + ")" : "";
+  majEnteteSociete(); z.hidden = true;
   z.innerHTML = "<span>Kivia n° <b>" + echap(o.kivia) + "</b></span><span>" + echap(e94LibOp(o.operation)) + "</span>"
     + (a ? "<span>échéance de l’audit le <b" + (a.niveau ? ' style="color:var(--' + (a.niveau === "j15" ? "orange" : "carmin") + ')"' : "") + ">" + a.le + "</b> (" + (a.jours < 0 ? "dépassée" : a.jours + " j") + ")</span>" : "")
     + (o.signature ? "<span>signature prévue le " + e94Jour(o.signature + "T12:00:00Z") + "</span>" : "") + '<button type="button" class="e94-lien" id="e94-ouv-modif">Modifier</button>';
