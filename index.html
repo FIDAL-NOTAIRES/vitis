@@ -377,6 +377,20 @@
   .controle li.ok i{color:var(--vert)}.controle li.non i{color:var(--orange)}.controle li.info i{color:var(--gris)}
   .controle li small{display:block;color:var(--gris);font-size:12.5px;overflow-wrap:anywhere}
   .controle .ligne{margin-top:10px;gap:10px}
+  /* envoi 110 : référence de parcelle abrégée et cliquable ; extraits de plan par commune et par section */
+  a.ref-l{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
+  a.ref-l:hover{color:var(--accent-texte);text-decoration-style:solid}
+  .plans-arbre{border:1px solid var(--trait);border-radius:12px;background:var(--papier);padding:12px 16px;margin:0 0 14px}
+  .plans-arbre h3{margin:0 0 4px;font:400 19px/1.25 Georgia,"Times New Roman",serif;color:var(--texte)}
+  .plans-arbre details{border-top:1px solid var(--trait);padding:6px 0}
+  .plans-arbre details details{border-top:0;padding:2px 0 2px 18px}
+  .plans-arbre summary{cursor:pointer;font-weight:600}
+  .plans-arbre summary span{font-weight:400;color:var(--gris);font-size:13px}
+  .plans-arbre .plans-l{display:flex;flex-wrap:wrap;gap:5px 6px;padding:6px 0 4px 18px}
+  .plans-arbre .plans-l a{color:var(--texte);display:inline-block;padding:2px 9px;border:1px solid var(--trait);border-radius:8px;text-decoration:none;font-size:13px;font-family:ui-monospace,Consolas,monospace}
+  .plans-arbre .plans-l a.vigne{border-color:var(--bordeaux)}
+  .plans-arbre .plans-l a:hover{background:var(--bordeaux-clair)}
+  @media print{body.impression-plan .plans-arbre{display:none !important}}
   /* envoi 106 : état des risques commandé d'office ; son avancement se lit dans le bandeau de fin */
   .encours .risques-b{all:unset;box-sizing:border-box;display:none;cursor:pointer;font:600 13px/1.3 "Segoe UI",system-ui,sans-serif;padding:4px 11px;border:1px solid var(--trait);border-radius:999px;color:var(--gris);white-space:nowrap}
   .encours.fini .risques-b{display:inline-block;grid-column:2;justify-self:start}
@@ -670,7 +684,7 @@
       <button class="onglet" role="tab" data-onglet="ecarts" aria-selected="false">Écarts<span class="pastille" id="n-ecarts">0</span></button>
       <button class="onglet" role="tab" data-onglet="protections" aria-selected="false">Protections<span class="pastille" id="n-protections">0</span></button>
       <button class="onglet" role="tab" data-onglet="louees" aria-selected="false">Supposées louées<span class="pastille" id="n-louees">0</span></button>
-      <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plan</button>
+      <button class="onglet" role="tab" data-onglet="plan" aria-selected="false">Plans</button>
       <button class="onglet" role="tab" data-onglet="urbanisme" aria-selected="false">Urbanisme<span class="pastille" id="n-urbanisme">0</span></button>
       <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
       <button class="onglet" role="tab" data-onglet="filiation" aria-selected="false">Filiation<span class="pastille" id="n-filiation">0</span></button>
@@ -852,6 +866,7 @@
     </div>
 
     <div data-panneau="plan" hidden>
+      <div class="plans-arbre pas-imprime" id="plans-arbre"></div>
       <p class="titre-impression" id="titre-impression"></p>
       <div class="ligne pas-imprime" style="margin-bottom:10px">
         <label for="plan-commune" class="petit">Commune</label><select id="plan-commune"></select>
@@ -961,6 +976,25 @@
 <script>
 const $ = (id) => document.getElementById(id);
 const echap = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* envoi 110 (07/12/2026, JFD : « la référence de la parcelle je préférerais qu'on mette une abréviation à l'écran, avec juste le préfixe
+   (quand il y en a un), la section et le numéro », « quand on clique sur la référence d'une parcelle ça génère le plan ») :
+   332680000A0146 s'affiche « A 146 » ; la référence complète reste dans l'infobulle, les exports et les documents. Un clic ouvre
+   l'extrait de plan cadastral de la parcelle (PAINT, 1/1000, A4). */
+const PAINT_PLANS = "https://paint-blue.vercel.app";
+function refCourte(ref){
+  const r = String(ref == null ? "" : ref); if(!/^[0-9AB]{5}[0-9]{3}[0-9A-Z]{2}[0-9]{4}$/.test(r)) return r;
+  const pre = r.slice(5, 8), sec = r.slice(8, 10).replace(/^0/, ""), num = String(parseInt(r.slice(10, 14), 10));
+  return (pre !== "000" ? pre + " " : "") + sec + " " + num;
+}
+function lienPlanParcelle(ref){
+  const r = String(ref || ""); if(r.length !== 14) return "";
+  return PAINT_PLANS + "/api/extrait?" + new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"}).toString();
+}
+function refHtml(ref){
+  const r = String(ref == null ? "" : ref), court = refCourte(r), lien = court !== r ? lienPlanParcelle(r) : "";
+  if(!lien) return echap(r);
+  return '<a class="ref-l" data-ref="' + echap(r) + '" href="' + echap(lien) + '" target="_blank" rel="noopener" title="' + echap(r) + ' — ouvrir l’extrait de plan cadastral">' + echap(court) + "</a>";
+}
 const nf = new Intl.NumberFormat("fr-FR"), ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const ETAT = { societe: null, parcelles: [], resultats: new Map(), faites: new Set() };
 const ECART_SEUIL = 0.05;     /* cadastre / parcelle dessinée : écart signalé au-delà de 5 % */
@@ -997,7 +1031,29 @@ document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", (
 function onglet(nom){
   document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
   document.querySelectorAll("[data-panneau]").forEach((p) => { p.hidden = p.dataset.panneau !== nom; });
-  if(nom === "plan") ouvrirPlan();
+  if(nom === "plan"){ majPlansArbre(); ouvrirPlan(); }
+}
+/* envoi 110 : extraits de plan cadastral rangés par commune puis par section (préfixe compris). Un clic sur une parcelle ouvre son
+   extrait ; les parcelles en nature de vigne portent un liseré bordeaux. */
+function majPlansArbre(){
+  const z = $("plans-arbre"); if(!z) return;
+  const P = (ETAT.parcelles || []).filter((p) => p && String(p.ref || "").length === 14);
+  if(!P.length){ z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\">Les parcelles ne sont pas encore chargées.</p>"; return; }
+  const ouverts = new Set([...z.querySelectorAll("details[open]")].map((d) => d.dataset.cle));
+  const communes = new Map();
+  P.forEach((p) => { const k = p.ref.slice(0, 5), c = communes.get(k) || {nom: p.commune || k, sections: new Map(), n: 0}; c.n++;
+    const ks = p.ref.slice(5, 10), sec = c.sections.get(ks) || []; sec.push(p); c.sections.set(ks, sec); communes.set(k, c); });
+  const libSection = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, "");
+  const estVigne = (p) => /vigne/i.test(String(p.nature || p.nature_culture || p.groupe || "")) || !!p.vigne;
+  const seule = communes.size === 1;
+  z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\" style=\"margin:0 0 8px\">Par commune, puis par section. Un clic sur une parcelle ouvre son extrait (PAINT, 1/1000, A4), dans un nouvel onglet.</p>"
+    + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => {
+      const cle = "c" + k;
+      return '<details data-cle="' + cle + '"' + (seule || ouverts.has(cle) ? " open" : "") + "><summary>" + echap(c.nom) + " <span>" + nf.format(c.n) + " parcelle" + (c.n > 1 ? "s" : "") + ", " + c.sections.size + " section" + (c.sections.size > 1 ? "s" : "") + "</span></summary>"
+        + [...c.sections].sort((a, b) => a[0].localeCompare(b[0])).map(([ks, l]) => { const cs = cle + "s" + ks;
+          return '<details data-cle="' + cs + '"' + (ouverts.has(cs) ? " open" : "") + "><summary>Section " + echap(libSection(ks)) + " <span>" + l.length + " parcelle" + (l.length > 1 ? "s" : "") + '</span></summary><div class="plans-l">'
+            + l.slice().sort((a, b) => a.ref.localeCompare(b.ref)).map((p) => '<a' + (estVigne(p) ? ' class="vigne"' : "") + ' data-ref="' + echap(p.ref) + '" href="' + echap(lienPlanParcelle(p.ref)) + '" target="_blank" rel="noopener" title="' + echap(p.ref) + (p.contenance_m2 ? " — " + nf.format(p.contenance_m2) + " m²" : "") + '">' + echap(String(parseInt(p.ref.slice(10, 14), 10))) + "</a>").join("")
+            + "</div></details>"; }).join("") + "</details>"; }).join("");
 }
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
@@ -1435,7 +1491,7 @@ async function fermages(){
 }
 function afficherFermages(){
   const l = ETAT.louees || [], tot = l.reduce((n, x) => n + x.recouvre_m2, 0);
-  $("t-louees").tBodies[0].innerHTML = l.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + nf.format(x.contenance_m2 || 0) + '</td><td class="n">' + nf.format(x.recouvre_m2) + '</td><td class="ref" style="white-space:normal">' + x.avec.map(echap).join(", ") + "</td></tr>").join("")
+  $("t-louees").tBodies[0].innerHTML = l.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n">' + nf.format(x.contenance_m2 || 0) + '</td><td class="n">' + nf.format(x.recouvre_m2) + '</td><td class="ref" style="white-space:normal">' + x.avec.map(echap).join(", ") + "</td></tr>").join("")
     || '<tr><td colspan="5" class="aide">Aucune parcelle non détenue sous une vigne déclarée d’un seul tenant avec les parcelles de la société.</td></tr>';
   $("chiffres-louees").innerHTML = chiffre(nf.format(l.length), "parcelles supposées louées") + chiffre(ha(tot) + " ha", "vigne déclarée sur ces parcelles") + chiffre(nf.format((ETAT.vignesDeclarees || []).length), "vignes déclarées examinées");
   $("n-louees").textContent = l.length;
@@ -1788,7 +1844,7 @@ function controleSurfaces(){
   const parSource = new Map(); lignes.forEach((x) => parSource.set(x.source, (parSource.get(x.source) || 0) + 1));
   $("chiffres-surfaces").innerHTML = ["cadastre", "dessin", "casier viticole", "registre parcellaire", "à départager"].filter((k) => parSource.has(k)).map((k) => chiffre(nf.format(parSource.get(k)), k === "à départager" ? "à départager" : "le " + k + " s’écarte")).join("");
   $("etat-surfaces").className = "etat"; $("etat-surfaces").textContent = C ? "" : "Relevé du casier viticole non déposé (onglet Encépagement) : la vigne déclarée au registre parcellaire sert à départager.";
-  $("t-surfaces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n' + (x.source === "cadastre" ? " ecart" : "") + '">' + nf.format(x.cad)
+  $("t-surfaces").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + '</td><td class="n' + (x.source === "cadastre" ? " ecart" : "") + '">' + nf.format(x.cad)
     + '</td><td class="n' + (x.source === "dessin" ? " ecart" : "") + '">' + nf.format(x.des) + '</td><td class="n' + (x.source === "casier viticole" ? " ecart" : "") + '">' + (x.cvi == null ? "—" : nf.format(x.cvi))
     + '</td><td class="n' + (x.source === "registre parcellaire" ? " ecart" : "") + '">' + (x.rpg == null ? "—" : nf.format(x.rpg))
     + "</td><td>" + echap(x.source) + "</td><td>" + echap(x.constat) + "</td></tr>").join("") || '<tr><td colspan="8" class="aide">Les surfaces concordent.</td></tr>';
@@ -1826,11 +1882,11 @@ function afficher(){
   /* onglet Parcelles */
   $("t-parcelles").tBodies[0].innerHTML = lignes.map((r) => {
     const p = parRef.get(r.ref) || {}, cad = p.contenance_m2 || 0;
-    if(r.erreur) return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + '</td><td colspan="4" class="grave">' + echap(r.erreur) + "</td></tr>";
+    if(r.erreur) return '<tr><td class="ref">' + refHtml(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + '</td><td colspan="4" class="grave">' + echap(r.erreur) + "</td></tr>";
     const des = r.surface_calculee_m2 || 0, vg = r.rpg && r.rpg.vigne_m2;
     if(r.rpg && r.rpg.campagne) campagne = r.rpg.campagne;
     if(r.rpg && r.rpg.non_declaree) nonDecl++; if(r.rpg && r.rpg.non_declaree && r.rpg.historique) avecHist++; if(r.rpg && r.rpg.indisponible_ref) indisp++;
-    return '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + "</td>"
+    return '<tr><td class="ref">' + refHtml(r.ref) + "</td><td>" + echap(p.commune) + '</td><td class="n">' + nf.format(cad) + "</td>"
       + '<td class="n' + (ecart(cad, des) ? " ecart" : "") + '">' + nf.format(des) + "</td>"
       + '<td class="n' + (vg != null && ecart(cad, vg, ECART_REGISTRE, MIN_REGISTRE) ? " ecart" : "") + '"' + (r.rpg && r.rpg.autres_cultures && r.rpg.autres_cultures.length ? ' title="Autres cultures déclarées : ' + echap(r.rpg.autres_cultures.join(", ")) + '"' : "") + ">" + celluleRpg(r) + "</td>"
       + "<td>" + aocHtml(r) + '</td><td class="n">' + (r.appellations && r.appellations.hors_appellation_m2 != null ? nf.format(Math.round(r.appellations.hors_appellation_m2)) : "—") + "</td></tr>";
@@ -1840,7 +1896,7 @@ function afficher(){
   /* onglet Écarts */
   const aRegarder = lignes.map((r) => ({r, p: parRef.get(r.ref) || {}, m: motifs(r, parRef.get(r.ref) || {})})).filter((x) => x.m.length);
   ETAT.aRegarder = aRegarder;
-  $("t-ecarts").tBodies[0].innerHTML = aRegarder.map(({r, p, m}) => '<tr><td class="ref">' + echap(r.ref) + "</td><td>" + echap(p.commune) + "</td><td>" + m.map(echap).join(" ; ") + '</td><td class="n">' + nf.format(p.contenance_m2 || 0) + '</td><td class="n">' + (r.surface_calculee_m2 ? nf.format(r.surface_calculee_m2) : "—") + '</td><td class="n">' + (r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—") + "</td></tr>").join("")
+  $("t-ecarts").tBodies[0].innerHTML = aRegarder.map(({r, p, m}) => '<tr><td class="ref">' + refHtml(r.ref) + "</td><td>" + echap(p.commune) + "</td><td>" + m.map(echap).join(" ; ") + '</td><td class="n">' + nf.format(p.contenance_m2 || 0) + '</td><td class="n">' + (r.surface_calculee_m2 ? nf.format(r.surface_calculee_m2) : "—") + '</td><td class="n">' + (r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—") + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Aucun écart relevé.</td></tr>';
   $("n-ecarts").textContent = aRegarder.length;
   const parMotif = new Map();
@@ -2847,7 +2903,7 @@ async function valoriser(){
   $("chiffres-valeur").innerHTML = chiffre(eur(bas), "bas du barème, total") + chiffre(eur(haut), "haut du barème, total") + chiffre(ha(surf) + " ha", "vigne évaluée") + chiffre(nf.format(evaluees.length), "parcelles évaluées");
   $("t-valeur-aoc").tBodies[0].innerHTML = [...parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([nom, e]) => "<tr><td>" + echap(nom) + '</td><td class="n">' + e.n + '</td><td class="n">' + ha(e.s) + '</td><td class="n">' + nf.format(e.bas) + '</td><td class="n">' + nf.format(e.haut) + "</td></tr>").join("")
     || '<tr><td colspan="5" class="aide">Aucune parcelle évaluée.</td></tr>';
-  $("t-valeur").tBodies[0].innerHTML = evaluees.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.libelle) + (x.rapprochement ? ' <span class="aide">rapprochement</span>' : "") + (x.source && x.source !== "Géoplateforme" ? ' <span class="aoc">attestation INAO</span>' : "") + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
+  $("t-valeur").tBodies[0].innerHTML = evaluees.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.libelle) + (x.rapprochement ? ' <span class="aide">rapprochement</span>' : "") + (x.source && x.source !== "Géoplateforme" ? ' <span class="aoc">attestation INAO</span>' : "") + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune parcelle évaluée.</td></tr>';
   const notes = [];
   if(sansVigne.length) notes.push(sansVigne.length + " parcelle" + (sansVigne.length > 1 ? "s" : "") + " en nature de vigne au cadastre et en aire d’appellation, absente" + (sansVigne.length > 1 ? "s" : "") + " du relevé du casier : non évaluée" + (sansVigne.length > 1 ? "s" : "") + " (" + sansVigne.slice(0, 12).map((x) => x.ref.slice(-6)).join(", ") + (sansVigne.length > 12 ? "…" : "") + ").");
@@ -2924,7 +2980,7 @@ async function valoriserTerres(){
   const D = ETAT.terres.detenues, Lo = ETAT.terres.louees, eur = (v) => nf.format(v) + " €";
   $("chiffres-terres").innerHTML = chiffre(eur(D.bas) + " à " + eur(D.haut), "parcelles détenues au barème des terres (" + D.n + ", " + ha(D.surf) + " ha)")
     + chiffre(eur(Lo.bas) + " à " + eur(Lo.haut), "supposées louées, pour information (" + Lo.n + ", " + ha(Lo.surf) + " ha)");
-  $("t-terres").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.cat) + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n" title="' + echap(x.table + " — " + x.portee) + '">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + (x.table.includes("pas de valeur") ? " *" : "") + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
+  $("t-terres").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.cat) + '</td><td class="n">' + nf.format(x.base) + '</td><td class="n" title="' + echap(x.table + " — " + x.portee) + '">' + nf.format(x.mini) + " à " + nf.format(x.maxi) + (x.table.includes("pas de valeur") ? " *" : "") + '</td><td class="n">' + nf.format(x.bas) + '</td><td class="n">' + nf.format(x.haut) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Aucune parcelle à évaluer au barème des terres.</td></tr>';
   const notes = [];
   if(lignes.some((x) => x.table.includes("pas de valeur"))) notes.push("* Département absent du tableau 2 (terres louées) : fourchette du tableau 1 (terres libres) retenue ; une terre louée se vend en principe en dessous.");
@@ -3181,9 +3237,9 @@ async function urbanisme(){
     + (memoire.length ? chiffre(nf.format(memoire.length), "parcelles sous prescription de protection du vignoble (pour mémoire)") : "");
   $("t-zones").tBodies[0].innerHTML = [...zones].sort((a, b) => b[1].n - a[1].n).map(([k, e]) => "<tr><td>" + echap(k) + "</td><td>" + echap(e.libelong) + '</td><td class="n">' + e.n + '</td><td class="n">' + e.vigne + "</td></tr>").join("")
     || '<tr><td colspan="4" class="aide">Aucune zone relevée (document non numérisé au Géoportail, ou règlement national d’urbanisme).</td></tr>';
-  $("t-urbanisme").tBodies[0].innerHTML = (lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+  $("t-urbanisme").tBodies[0].innerHTML = (lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
     || '<tr><td colspan="6" class="aide">Rien à regarder : parcelles en vigne en zone agricole, sans servitude ni autre prescription que la protection du vignoble.</td></tr>')
-    + memoire.map((x) => '<tr style="opacity:.75"><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="aide">pour mémoire : prescription de protection du vignoble</td></tr>').join("");
+    + memoire.map((x) => '<tr style="opacity:.75"><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + "</td><td>" + echap(x.document) + "</td><td>" + echap(x.zone) + "</td><td>" + echap(x.sp) + '</td><td class="aide">pour mémoire : prescription de protection du vignoble</td></tr>').join("");
   $("n-urbanisme").textContent = lignes.length;
   etat("etat-urbanisme", (docs.size ? "Document" + (docs.size > 1 ? "s" : "") + " : " + [...docs].join(" ; ") + ". " : "") + (rnu ? rnu + " parcelle(s) sous règlement national d’urbanisme. " : "") + (echecs ? echecs + " parcelle(s) sans réponse d’URBA." : ""), echecs > 0);
   piecesAReclamer();
@@ -3304,7 +3360,7 @@ function afficherBatiments(){
   const communeDe = (g) => [...new Set(g.refs.map((r) => (parRef.get(r) || {}).commune || ""))].filter(Boolean).join(", ");
   $("t-batiments").tBodies[0].innerHTML = groupes.map((g) => {
     const aut = g.auts.map((a) => echap(libAut(a))).join("<br>") || "—";
-    return '<tr><td class="ref">' + g.refs.map(echap).join("<br>") + "</td><td>" + echap(communeDe(g)) + '</td><td class="n">' + (g.cadastre_m2 != null ? nf.format(g.cadastre_m2) : "—") + '</td><td class="n">' + (g.ign_m2 != null ? nf.format(g.ign_m2) : "—") + "</td><td>" + aut + '</td><td class="' + (g.constats.length ? "ecart" : "") + '">' + g.constats.map(echap).join("<br>") + (g.constats.length ? "" : "—") + "</td></tr>"; }).join("")
+    return '<tr><td class="ref">' + g.refs.map(refHtml).join("<br>") + "</td><td>" + echap(communeDe(g)) + '</td><td class="n">' + (g.cadastre_m2 != null ? nf.format(g.cadastre_m2) : "—") + '</td><td class="n">' + (g.ign_m2 != null ? nf.format(g.ign_m2) : "—") + "</td><td>" + aut + '</td><td class="' + (g.constats.length ? "ecart" : "") + '">' + g.constats.map(echap).join("<br>") + (g.constats.length ? "" : "—") + "</td></tr>"; }).join("")
     || '<tr><td colspan="6" class="aide">Aucun bâtiment ni autorisation relevé sur les parcelles examinées.</td></tr>';
   $("n-batiments").textContent = groupes.length;
   ETAT.batiments.lignes = groupes.map((g) => ({ref: g.refs.join(", "), refs: g.refs, commune: communeDe(g), cadastre_m2: g.cadastre_m2, ign_m2: g.ign_m2,
@@ -3407,7 +3463,7 @@ function afficherFiliation(){
     if(x.sansInfo) regarder.push("filiation à rechercher : état hypothécaire et service du cadastre");
     if(x.mouvements.length) regarder.push("vérifier que le titre la vise sous sa référence actuelle, l’état hypothécaire faisant foi");
     x.besoins.forEach((b) => regarder.push(b.type === "etat-hypothecaire" ? "état hypothécaire à obtenir" : "document d’arpentage n° " + ((b.document || {}).id_dfi || "?") + ((b.document || {}).date_effet ? " du " + dateFr(b.document.date_effet) : "") + " à obtenir"));
-    return '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.commune) + '</td><td><span class="fil fil-' + x.couleur + '">' + x.couleur + "</span> " + (x.sansInfo ? '<span class="fil-manque">Information manquante</span> — HISTO n’a pas retrouvé la filiation de cette parcelle (' + echap(x.motif) + ") ; recherche à mener." : echap(x.motif)) + '</td><td class="n">'
+    return '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.commune) + '</td><td><span class="fil fil-' + x.couleur + '">' + x.couleur + "</span> " + (x.sansInfo ? '<span class="fil-manque">Information manquante</span> — HISTO n’a pas retrouvé la filiation de cette parcelle (' + echap(x.motif) + ") ; recherche à mener." : echap(x.motif)) + '</td><td class="n">'
       + (x.remonte || (x.informatisation ? "inform. " + x.informatisation : "—")) + "</td><td>" + (x.mouvements.map((m) => echap(m.nature + (m.origines.length ? " de " + m.origines.join(", ") : "") + (m.annee ? " (" + m.annee + ")" : ""))).join("<br>") || "—")
       + '</td><td class="' + (regarder.length ? "ecart" : "") + '">' + (regarder.map(echap).join("<br>") || "—") + "</td></tr>"; }).join("")
     || '<tr><td colspan="6" class="aide">Aucune réponse de HISTO.</td></tr>';
@@ -3743,9 +3799,9 @@ function afficherCVI(){
       + chiffre(nf.format(Math.round(denMoy)), "pieds/ha en moyenne") + chiffre(ha(jeunes) + " ha", "jeunes vignes (moins de 4 ans)");
     $("t-cepages").tBodies[0].innerHTML = [...cep].sort((a, b) => b[1].m2 - a[1].m2).map(([k, e]) => "<tr><td>" + echap(k) + '</td><td class="n">' + ha(e.m2) + '</td><td class="n">' + Math.round(e.m2 / tot * 100) + ' %</td><td class="n">' + (e.ageM ? Math.round(e.ageP / e.ageM) + " ans" : "—") + '</td><td class="n">' + (e.denM ? nf.format(Math.round(e.denP / e.denM)) : "—") + "</td></tr>").join("");
     $("motifs-cvi").innerHTML = [...motifs].map(([k, n]) => chiffre(nf.format(n), k)).join("") + (louees.length ? chiffre(confirmees + " / " + louees.length, "supposées louées confirmées en fermage par le CVI") : "");
-    $("t-cvi-ecarts").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.fv) + "</td><td>" + echap(x.detenue) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+    $("t-cvi-ecarts").tBodies[0].innerHTML = lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.fv) + "</td><td>" + echap(x.detenue) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
       || '<tr><td colspan="6" class="aide">Rien à regarder : le relevé CVI concorde avec le fichier des propriétaires.</td></tr>';
-    $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + echap(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
+    $("t-cvi").tBodies[0].innerHTML = C.plantees.map((x) => '<tr><td class="ref">' + refHtml(x.idu) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.produit) + "</td><td>" + echap(x.cepage) + '</td><td class="n">' + nf.format(x.surface_m2) + "</td><td>" + echap(x.campagne) + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.faire_valoir || "—") + "</td></tr>").join("");
     $("n-sous-parcelles").textContent = "(" + nf.format(C.plantees.length) + ")";
     $("bloc-cvi").hidden = false;
     const K = afficherConformite();
@@ -3923,7 +3979,7 @@ function afficherConformite(){
     + chiffre(ha(K.transitoire) + " ha", "sous régime transitoire" + (K.prochaine ? " (première échéance : récolte " + K.prochaine + ")" : "")) + chiffre(ha(K.nonConf) + " ha", "non conformes")
     + (K.verifier ? chiffre(ha(K.verifier) + " ha", "à vérifier") : "") + (K.horsChamp ? chiffre(ha(K.horsChamp) + " ha", "non contrôlés (appellation sans règles intégrées)") : "");
   $("t-proportions").tBodies[0].innerHTML = K.proportions.map((p) => "<tr><td>" + echap(p.aoc) + '</td><td class="n">' + ha(p.m2) + "</td><td>" + echap(p.regles.join(" ; ")) + '</td><td class="' + (p.niveau === "non" ? "grave" : "") + '">' + echap(p.m.join(" ; ") || "conforme") + "</td></tr>").join("");
-  $("t-conformite").tBodies[0].innerHTML = K.lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.cepage) + "</td><td>" + echap(x.campagne || "—") + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.ecart) + "</td><td>" + echap(x.aoc) + '<br><span class="aide">' + echap(x.source) + '</span></td><td class="' + (x.niveau === "non" ? "grave" : "ecart") + '"><b>' + lib[x.niveau] + "</b> : " + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+  $("t-conformite").tBodies[0].innerHTML = K.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.cepage) + "</td><td>" + echap(x.campagne || "—") + '</td><td class="n">' + (x.densite ? nf.format(x.densite) : "—") + "</td><td>" + echap(x.ecart) + "</td><td>" + echap(x.aoc) + '<br><span class="aide">' + echap(x.source) + '</span></td><td class="' + (x.niveau === "non" ? "grave" : "ecart") + '"><b>' + lib[x.niveau] + "</b> : " + echap(x.m.join(" ; ")) + "</td></tr>").join("")
     || '<tr><td colspan="7" class="aide">Toutes les sous-parcelles contrôlées sont conformes (cépage admis, densité et écartements).</td></tr>';
   $("textes-cdc").innerHTML = K.textes.map((t) => '<li><a href="' + t.url + '" target="_blank" rel="noopener">Cahier des charges de l’AOC « ' + echap(t.nom) + " »</a>, homologué par " + echap(t.texte) + "</li>").join("");
   $("bloc-conformite").hidden = false;
@@ -4148,7 +4204,7 @@ function afficherBaux(BX){
     + (eur ? chiffre(nf.format(eur) + " €", "fermages annuels lus aux actes (en euros)") : "") + (theoTot ? chiffre(nf.format(theoTot) + " € HT", "fermages théoriques, récolte " + (ETAT.prixVins.recolte || "?")) : "") + (C ? chiffre(nf.format(sansBail.length), "parcelles en fermage au casier sans bail déposé") : "");
   $("t-baux").tBodies[0].innerHTML = lignesBaux.map((x) => "<tr><td><b>" + echap(x.b.bailleur || "bailleur non lu") + "</b><br><span class=\"aide\">" + echap((x.b.nature || "bail") + (x.b.date_acte ? " du " + dateFr(x.b.date_acte) : "") + (x.b.notaire ? ", " + x.b.notaire : "")) + "<br>" + echap(x.b.fichier) + "</span></td><td>" + echap(x.b.preneur || "?") + (x.b.preneur_siren ? '<br><span class="aide">SIREN ' + echap(x.b.preneur_siren) + "</span>" : "")
     + '</td><td class="n">' + x.n + "<br>" + ha(x.m2) + " ha</td><td>" + echap((x.b.duree_ans ? x.b.duree_ans + " ans" : "durée non lue") + (x.b.effet ? " à compter du " + dateFr(x.b.effet) : "")) + "<br>" + echap(x.t.texte) + "</td><td>" + echap(x.ferm || "non lu") + (x.theo ? '<br><b>' + echap(x.theo.texte) + "</b>" + (x.theo.fourchette.ok ? '<br><span class="aide">' + echap(x.theo.fourchette.texte) + "</span>" : "") + (x.theo.appellation && x.theo.source !== "appellation de référence du bail" ? '<br><span class="aide">' + echap(x.theo.source) + "</span>" : "") : "") + (x.b.clauses.length ? '<br><span class="aide">' + echap(x.b.clauses.filter((c) => !c.alerte).map((c) => c.texte).join(" ; ")) + "</span>" : "") + '</td><td class="ecart">' + echap(x.m.join(" ; ") || "—") + "</td></tr>").join("");
-  $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
+  $("t-baux-parcelles").tBodies[0].innerHTML = lp.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + '</td><td class="n">' + (x.m2 != null ? nf.format(x.m2) : "—") + "</td><td>" + echap(x.bail) + "</td><td>" + echap(x.cvi) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("");
   $("bloc-baux").hidden = false;
   return (B.length > 1 ? B.length + " baux ruraux lus" : "1 bail rural lu") + " : " + lp.filter((x) => x.bail !== "—").length + " parcelles." + (!(ETAT.parcelles || []).length ? " Lancez l’analyse de la société pour le rapprochement." : "");
 }
@@ -4225,7 +4281,7 @@ function afficherINAO(){
   $("inao-titre").textContent = (I.attestation ? "n° " + I.attestation : "") + (I.delivree_le ? " du " + I.delivree_le : "") + (I.demandeur ? ", délivrée à " + I.demandeur : "");
   $("chiffres-inao").innerHTML = chiffre(nf.format(I.parcelles.length), "parcelles attestées (" + I.pages + " pages)") + chiffre(nf.format(R.entier), "entièrement en AOC") + chiffre(nf.format(R.partiel), "partiellement en AOC")
     + chiffre(nf.format(R.hors), "hors AOC") + (R.sansDetenues ? "" : chiffre(nf.format(R.retrouvees) + " / " + nf.format(I.parcelles.length), "retrouvées parmi les parcelles détenues") + chiffre(nf.format(R.manquantes), "détenues en vigne absentes de l’attestation"));
-  $("t-inao-ecarts").tBodies[0].innerHTML = R.lignes.map((x) => '<tr><td class="ref">' + echap(x.ref) + "</td><td>" + echap(x.lieu) + "</td><td>" + echap(x.statut) + "</td><td>" + echap(x.aoc) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
+  $("t-inao-ecarts").tBodies[0].innerHTML = R.lignes.map((x) => '<tr><td class="ref">' + refHtml(x.ref) + "</td><td>" + echap(x.lieu) + "</td><td>" + echap(x.statut) + "</td><td>" + echap(x.aoc) + '</td><td class="ecart">' + echap(x.m.join(" ; ")) + "</td></tr>").join("")
     || '<tr><td colspan="5" class="aide">Rien à regarder : l’attestation concorde avec les parcelles détenues et la délimitation numérisée.</td></tr>';
   $("t-inao").tBodies[0].innerHTML = I.parcelles.map((x) => '<tr><td class="n">' + x.page + "</td><td>" + echap(x.commune) + "</td><td>" + echap((x.prefixe ? x.prefixe + " " : "") + x.section) + '</td><td class="n">' + echap(x.numero) + "</td><td>" + echap(x.lieu_dit) + "</td><td>" + echap(x.statut || "?") + "</td><td>" + (x.aoc.length ? x.aoc.map((a) => '<span class="aoc">' + echap(a) + "</span>").join("") : '<span class="aide">néant</span>') + '</td><td class="ref">' + echap(x.ref || "—") + "</td></tr>").join("");
   $("n-inao").textContent = "(" + nf.format(I.parcelles.length) + ")";
@@ -4458,7 +4514,7 @@ function e94CellulesLouees(){
   const T = ETAT.loueesTitulaires || new Map(), corps = $("t-louees").tBodies[0];
   [...corps.rows].forEach((tr) => { if(tr.cells.length < 5 || tr.cells[0].colSpan > 1){ if(tr.cells[0]) tr.cells[0].colSpan = 7; return; }
     while(tr.cells.length > 5) tr.deleteCell(5);
-    const ref = tr.cells[0].textContent.trim(), t = T.get(ref), c = tr.insertCell(5), p = tr.insertCell(6);
+    const aRef = tr.cells[0].querySelector("[data-ref]"), ref = aRef ? aRef.dataset.ref : tr.cells[0].textContent.trim(), t = T.get(ref), c = tr.insertCell(5), p = tr.insertCell(6);
     c.style.whiteSpace = "normal";
     c.innerHTML = t === undefined ? '<span class="petit">' + (ETAT.loueesTitulairesEtat || "…") + "</span>" : !t.length ? '<span class="petit">aucune personne morale (personne physique, le plus souvent)</span>'
       : t.map((x) => echap(x.denomination || x.siren || "?") + (x.siren ? ' <span class="petit">' + echap(x.siren) + "</span>" : "") + (x.droit && x.droit !== "P" ? ' <span class="petit">(' + echap(DROITS[x.droit] || x.droit) + ")</span>" : "")).join("<br>");
@@ -4503,7 +4559,7 @@ function e94AfficherLocaux(){
     if(p && releve.size && !releve.has(e.ref)) m.push("non relevée par TRAVAUX");
     [...e.droits].filter((x) => x !== "P").forEach((x) => m.push("droit : " + (DROITS[x] || x)));
     const lots = [...e.lots];
-    return '<tr><td class="ref">' + echap(e.ref) + "</td><td>" + echap(e.commune) + "</td><td>" + echap(e.adresse) + '</td><td class="n">' + lots.length + '</td><td style="white-space:normal">' + lots.slice(0, 6).map(echap).join(" ; ") + (lots.length > 6 ? " ; …" : "") + '</td><td style="white-space:normal">' + m.map(echap).join(" ; ") + "</td></tr>"; }).join("")
+    return '<tr><td class="ref">' + refHtml(e.ref) + "</td><td>" + echap(e.commune) + "</td><td>" + echap(e.adresse) + '</td><td class="n">' + lots.length + '</td><td style="white-space:normal">' + lots.slice(0, 6).map(echap).join(" ; ") + (lots.length > 6 ? " ; …" : "") + '</td><td style="white-space:normal">' + m.map(echap).join(" ; ") + "</td></tr>"; }).join("")
     || '<tr><td colspan="6" class="aide">Aucun local bâti au nom de cette société au fichier.</td></tr>';
   $("e94-chiffres-locaux").innerHTML = chiffre(nf.format(d.total || (d.locaux || []).length), "locaux au fichier") + chiffre(nf.format(lignes.length), "parcelles portant un local")
     + chiffre(nf.format(lignes.filter((e) => !detenues.has(e.ref)).length), "hors des parcelles détenues");
