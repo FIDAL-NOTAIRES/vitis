@@ -174,6 +174,13 @@
   .piece-d [data-recue]{position:absolute;top:6px;right:8px}
   button.lien{all:unset;cursor:pointer;color:var(--accent-texte);text-decoration:underline;font-size:12.5px}
   .dem-paniers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  /* envoi 119 (07/12/2026, JFD : « c'est mieux de mettre les paniers sous les pièces, ça sera plus lisible ») : Pièces puis Paniers,
+     l'un sous l'autre sur toute la largeur ; les quatre paniers côte à côte (deux sur écran moyen, un sur petit écran) */
+  .dem-grille{grid-template-columns:minmax(0,1fr) !important;gap:22px}
+  .dem-droite{border-top:1px solid var(--trait);padding-top:14px}
+  .dem-paniers{grid-template-columns:repeat(4,minmax(0,1fr))}
+  @media (max-width:1100px){.dem-paniers{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:560px){.dem-paniers{grid-template-columns:minmax(0,1fr)}}
   @media (max-width:560px){.dem-paniers{grid-template-columns:minmax(0,1fr)}}
   .panier{border:1px solid var(--trait);border-radius:10px;padding:10px;display:grid;gap:7px;align-content:start}
   .panier .compteur{font-size:12.5px;color:var(--gris)}
@@ -474,6 +481,8 @@
   .barre i{display:block;height:100%;background:var(--bordeaux);width:0}
   /* envoi 3 : plan */
   .carte{height:560px;border:1px solid var(--trait);border-radius:10px;overflow:hidden;background:var(--bordeaux-clair)}
+  /* envoi 118 (07/12/2026, JFD : « change la couleur des parcelles à vérifier, avec les délimitations en orange ça se confond » : contour bleu cyan) ; la carte passait PAR-DESSUS l'en-tête collé en haut (fil, nom, « Actions du dossier ») quand on fait défiler ; elle reste désormais dessous */
+  .carte{position:relative;z-index:0;isolation:isolate}
   .legende{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 4px;font-size:13px}
   .legende span{display:inline-flex;align-items:center;gap:6px}
   .legende i{display:inline-block;width:18px;height:12px;border-radius:2px;border:2px solid}
@@ -906,7 +915,7 @@
       <div class="legende">
         <span><i style="background:rgba(94,18,36,.38);border-color:#5E1224"></i>Parcelle détenue, en vigne</span>
         <span><i style="background:rgba(107,98,102,.18);border-color:#6B6266"></i>Parcelle détenue, autre nature</span>
-        <span><i style="background:transparent;border-color:#B8650F"></i>Parcelle à regarder (onglet Écarts)</span>
+        <span><i style="background:transparent;border-color:#00C2EE;border-width:2px"></i>Parcelle à regarder (onglet Écarts)</span>
         <span><i style="background:rgba(60,208,112,.08);border-color:#3CD070;border-style:dashed;border-width:2px"></i>Vigne déclarée au registre</span>
         <span><i style="background:rgba(31,95,158,.3);border-color:#1F5F9E"></i>Supposée louée</span>
       </div>
@@ -2335,8 +2344,8 @@ function dessinerPlan(){
   ETAT.resultats.forEach((r) => {
     if(!r.geometrie) return;
     const p = parRef.get(r.ref) || {}, regarder = aRegarder.has(r.ref);
-    const style = p.vigne ? {color: regarder ? "#B8650F" : "#5E1224", weight: regarder ? 3 : 1.5, fillColor: "#5E1224", fillOpacity: .38}
-                          : {color: regarder ? "#B8650F" : "#6B6266", weight: regarder ? 3 : 1, fillColor: "#6B6266", fillOpacity: .18};
+    const style = p.vigne ? {color: regarder ? "#00C2EE" : "#5E1224", weight: regarder ? 3.5 : 1.5, fillColor: "#5E1224", fillOpacity: .38}
+                          : {color: regarder ? "#00C2EE" : "#6B6266", weight: regarder ? 3.5 : 1, fillColor: "#6B6266", fillOpacity: .18};
     const aoc = ((r.appellations || {}).liste || []).map((a) => echap(a.appellation) + " " + Math.round(a.part * 100) + " %").join(", ");
     const m = regarder ? (ETAT.aRegarder.find((x) => x.r.ref === r.ref) || {m: []}).m : [];
     const c = ajout(r.geometrie, style, '<b class="ref">' + echap(r.ref) + "</b><br>" + echap(p.commune || "") + "<br>Cadastre : " + nf.format(p.contenance_m2 || 0) + " m²"
