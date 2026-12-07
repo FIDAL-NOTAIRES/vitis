@@ -380,6 +380,9 @@
   .qui .nom{font:400 27px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.3px;color:var(--texte)}
   .qui .nom small{font-size:13.5px;margin-top:3px;letter-spacing:0}
   @media (max-width:640px){.qui .nom{font-size:22px}}
+  /* envoi 127 (JFD, 07/12/2026) : nom et SIREN sur toute la largeur, tous les boutons sur une seule ligne en dessous */
+  .qui .nom{flex:1 1 100%;margin-right:0}
+  .qui > .b{padding-top:9px;padding-bottom:9px;white-space:nowrap}
   .pendant{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:10px 22px;align-items:start;padding:12px 16px 14px}
   .pendant .pendant-t{grid-column:1 / -1;margin:0}
   .pendant-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 8px;min-width:0}
@@ -521,7 +524,14 @@
   .syn-barre .chiffre{background:none;border-radius:0;padding:0 20px;border-left:1px solid var(--trait);flex:1 1 150px;min-width:0}
   .syn-barre .chiffre:first-child{border-left:0;padding-left:0}
   .syn-barre .chiffre b{font:400 22px/1.15 Georgia,"Times New Roman",serif;color:var(--texte)}
-  .syn-grille{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+  .syn-grille{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}   /* envoi 127 : une seule colonne, les pièces d'abord */
+  #voyants .fam-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:0 22px}
+  #voyants .fam{border-bottom:1px solid var(--trait)}
+  #voyants .fam.vise{outline:2px solid var(--vc);outline-offset:4px;border-radius:6px}
+  .syn-fams{display:flex;flex-wrap:wrap;gap:6px;flex:1 1 100%;max-width:100%}
+  .syn-fams button{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:12.5px;color:var(--texte);background:none;border:1px solid var(--trait);border-radius:999px;padding:4px 10px 4px 7px;cursor:pointer}
+  .syn-fams button:hover{border-color:var(--vc)}
+  .syn-fams .v-rond{width:11px;height:11px;border-radius:50%;background:var(--vc);flex:none}
   @media (max-width:860px){.syn-grille{grid-template-columns:minmax(0,1fr)}}
   .syn-carte{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:16px 18px}
   .syn-t{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;font:400 20px/1.2 Georgia,"Times New Roman",serif;color:var(--accent-texte)}
@@ -741,13 +751,14 @@
       <div class="syn-barre">
         <div class="syn-anneau" id="syn-anneau"></div>
         <div class="syn-soc" id="syn-soc"></div>
+        <div class="syn-fams" id="syn-fams" hidden></div>
         <div class="chiffres" id="chiffres-synthese"></div>
       </div>
       <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces<input type="file" class="f-depot" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Formats acceptés : PDF</b> (y compris scannés) <b>et photos JPG ou PNG</b>, lus par lecture optique. Un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 123 (07/12/2026, JFD : « enlève la référence à CARNET » : plus de « liste CARNET » dans les membres du dossier) ; envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
-        <div class="syn-carte" id="voyants" hidden></div>
         <div class="syn-carte" id="e94-compteur" hidden></div>
+        <div class="syn-carte" id="voyants" hidden></div>
       </div>
       <div class="e94-bloc" id="e94-clauses" hidden></div>
       <details class="e94-bloc" id="e94-journal"><summary>Journal du dossier</summary><div id="e94-journal-corps" class="aide">Ouvrez pour lire le journal.</div></details>
@@ -2696,7 +2707,7 @@ function alertesDossier(){
   return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null}));
 }
 function voyants(){
-  if(!ETAT.resultats || !ETAT.resultats.size){ ETAT.voyants = null; return; }
+  if(!ETAT.resultats || !ETAT.resultats.size){ ETAT.voyants = null; const r = $("syn-fams"); if(r) r.hidden = true; return; }
   const alertes = alertesDossier();
   const familles = FAMILLES_RISQUE.map((f) => {
     const a = alertes.filter((x) => x.famille === f.k), haut = a.reduce((r, x) => Math.max(r, RANG_NIVEAU[x.niveau]), 0);
@@ -2709,10 +2720,21 @@ function voyants(){
   z.hidden = false;
   /* envoi 74 : sept familles en lignes (rond, nom, phrase, niveau) ; le détail des alertes se déplie */
   const NIV_FAM = {canard: "rien", jaune: "faible", orange: "moyen", carmin: "élevé"};
-  z.innerHTML = '<div class="syn-t">Les sept familles<small>voyants</small></div>' + ETAT.voyants.familles.map((f) => '<div class="fam v-' + f.couleur + '"><span class="v-rond"></span><div class="fam-c"><b>' + echap(f.nom) + "</b><p>" + echap(f.phrase) + "</p>"
+  z.innerHTML = '<div class="syn-t">Les sept familles<small>voyants</small></div><div class="fam-g">' + ETAT.voyants.familles.map((f, i) => '<div class="fam v-' + f.couleur + '" data-fam="' + i + '"><span class="v-rond"></span><div class="fam-c"><b>' + echap(f.nom) + "</b><p>" + echap(f.phrase) + "</p>"
     + (f.alertes.length ? "<details><summary>" + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") + '</summary><ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul></details>" : "")
-    + '</div><span class="fam-niv">' + NIV_FAM[f.couleur] + "</span></div>").join("")
+    + '</div><span class="fam-niv">' + NIV_FAM[f.couleur] + "</span></div>").join("") + "</div>"
     + '<p class="aide" style="margin:10px 0 0">Seuls les risques élevés passent sur la note client' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
+  /* envoi 127 (JFD : « mettre les 7 familles à un autre endroit, avec leur raccourci ») : les familles passent sous les pièces qu'on
+     n'a pas encore ; dans la barre du dossier, une pastille par famille mène à sa carte et en déplie les alertes */
+  const raccourci = $("syn-fams");
+  if(raccourci){ raccourci.hidden = false;
+    raccourci.innerHTML = ETAT.voyants.familles.map((f, i) => '<button type="button" class="v-' + f.couleur + '" data-fam="' + i + '" title="' + echap(f.nom + " — risque " + NIV_FAM[f.couleur] + (f.alertes.length ? ", " + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") : "")) + '"><span class="v-rond"></span>' + echap(f.nom) + "</button>").join("");
+    raccourci.onclick = (e) => { const b = e.target.closest("button[data-fam]"); if(!b) return;
+      const c = z.querySelector('.fam[data-fam="' + b.dataset.fam + '"]'); if(!c) return;
+      const d = c.querySelector("details"); if(d) d.open = true;
+      const haut = (document.querySelector("header") || {getBoundingClientRect: () => ({bottom: 0})}).getBoundingClientRect().bottom;
+      window.scrollTo({top: window.scrollY + c.getBoundingClientRect().top - Math.max(0, haut) - 14, behavior: "smooth"});
+      c.classList.add("vise"); setTimeout(() => c.classList.remove("vise"), 2200); }; }
 }
 
 /* ---------- envoi 51 (04/12/2026, arbitrage JFD du 03/12) : CONTRÔLE DES SURFACES par parcelle ----------
