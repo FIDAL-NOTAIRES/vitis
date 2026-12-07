@@ -390,6 +390,12 @@
   .plans-arbre .plans-l{display:flex;flex-wrap:wrap;gap:5px 6px;padding:6px 0 4px 18px}
   .plans-arbre .plans-l a{color:var(--texte);display:inline-block;padding:2px 9px;border:1px solid var(--trait);border-radius:8px;text-decoration:none;font-size:13px;font-family:ui-monospace,Consolas,monospace}
   .plans-arbre .plans-l a.vigne{border-color:var(--bordeaux)}
+  .plans-arbre .plans-gc{padding:4px 0 2px 18px;font-size:13px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+  .plans-arbre .plans-gc b{font-weight:600;color:var(--gris)}
+  .plans-arbre .plans-g{display:inline-flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
+  .plans-arbre .plans-b{font:inherit;font-size:13px;cursor:pointer;padding:3px 11px;border:1px solid var(--bordeaux);border-radius:8px;background:var(--papier);color:var(--bordeaux)}
+  .plans-arbre .plans-b:hover{background:var(--bordeaux);color:#fff}
+  .plans-arbre .mute{color:var(--gris)}
   .plans-arbre .plans-l a:hover{background:var(--bordeaux-clair)}
   @media print{body.impression-plan .plans-arbre{display:none !important}}
   /* envoi 106 : état des risques commandé d'office ; son avancement se lit dans le bandeau de fin */
@@ -995,6 +1001,706 @@ function lienPlanParcelle(ref){
   const r = String(ref || ""); if(r.length !== 14) return "";
   return PAINT_PLANS + "/api/extrait?" + new URLSearchParams({commune: r.slice(0, 5), prefixe: r.slice(5, 8), section: r.slice(8, 10), parcelle: r.slice(10, 14), echelle: "1000", taille: "A4"}).toString();
 }
+/* ---------- envoi 113 (07/12/2026, JFD : « oui ») : PLANS COLORISÉS DE GROUPE, à la manière de REDPAR ----------
+   La fabrique ci-dessous est REPRISE TELLE QUELLE de REDPAR (redpar-frontend, src/App.jsx : projection conique conforme, choix de
+   l'échelle et du format, réduction des contours, lien PAINT d'une parcelle et d'un groupe de parcelles). Elle est enfermée dans sa
+   propre portée pour ne heurter aucun nom de VITIS. Toute correction se fait D'ABORD dans REDPAR, puis se recopie ici. */
+const FABRIQUE = (() => {
+const PAINT_URL = PAINT_PLANS;
+const LAMBERT_A = 6378137.0;
+const LAMBERT_APLAT = 1 / 298.257222101;
+const LAMBERT_E2 = 2 * LAMBERT_APLAT - LAMBERT_APLAT * LAMBERT_APLAT;
+const LAMBERT_E = Math.sqrt(LAMBERT_E2);
+const enRad = (d) => d * Math.PI / 180;
+const tIsometrique = (phi) => {
+  const s = Math.sin(phi);
+  return Math.tan(Math.PI / 4 - phi / 2)
+    / Math.pow((1 - LAMBERT_E * s) / (1 + LAMBERT_E * s), LAMBERT_E / 2);
+};
+const mParallele = (phi) =>
+  Math.cos(phi) / Math.sqrt(1 - LAMBERT_E2 * Math.sin(phi) ** 2);
+
+const ZONE_CC_PAR_DEPARTEMENT = {
+  '01':46, '02':49, '03':46, '04':44, '05':45, '06':44, '07':45, '08':50, '09':43, '10':48,
+  '11':43, '12':44, '13':44, '14':49, '15':45, '16':46, '17':46, '18':47, '19':45, '21':47,
+  '22':48, '23':46, '24':45, '25':47, '26':45, '27':49, '28':48, '29':48, '2A':42, '2B':42,
+  '30':44, '31':43, '32':44, '33':45, '34':43, '35':48, '36':47, '37':47, '38':45, '39':47,
+  '40':44, '41':48, '42':46, '43':45, '44':47, '45':48, '46':45, '47':44, '48':44, '49':47,
+  '50':49, '51':49, '52':48, '53':48, '54':49, '55':49, '56':48, '57':49, '58':47, '59':50,
+  '60':49, '61':49, '62':50, '63':46, '64':43, '65':43, '66':43, '67':49, '68':48, '69':46,
+  '70':48, '71':47, '72':48, '73':45, '74':46, '75':49, '76':50, '77':49, '78':49, '79':47,
+  '80':50, '81':44, '82':44, '83':43, '84':44, '85':47, '86':47, '87':46, '88':48, '89':48,
+  '90':48, '91':49, '92':49, '93':49, '94':49, '95':49
+};
+const departementDe = (ref) => {
+  const c = String(ref || '');
+  return c.startsWith('97') ? c.slice(0, 3) : c.slice(0, 2);
+};
+const zoneCadastrale = (dep, lat) => {
+  const t = ZONE_CC_PAR_DEPARTEMENT[dep];
+  return t || Math.min(50, Math.max(42, Math.round(lat)));
+};
+
+const versConiqueConforme = (lat, lon, dep) => {
+  if (!(lat > 41 && lat < 52)) return null;          // hors métropole et Corse
+  const z = zoneCadastrale(dep, lat);
+  const phi0 = enRad(z), phi1 = enRad(z - 0.75), phi2 = enRad(z + 0.75), lam0 = enRad(3);
+  const X0 = 1700000, Y0 = (z - 41) * 1000000 + 200000;
+  const phi = enRad(lat), lam = enRad(lon);
+  const m1 = mParallele(phi1), m2 = mParallele(phi2);
+  const t1 = tIsometrique(phi1), t2 = tIsometrique(phi2);
+  const t0 = tIsometrique(phi0), t = tIsometrique(phi);
+  const n = (Math.log(m1) - Math.log(m2)) / (Math.log(t1) - Math.log(t2));
+  const Fc = m1 / (n * Math.pow(t1, n));
+  const r0 = LAMBERT_A * Fc * Math.pow(t0, n);
+  const r = LAMBERT_A * Fc * Math.pow(t, n);
+  const theta = n * (lam - lam0);
+  return { zone: z, X: X0 + r * Math.sin(theta), Y: Y0 + r0 - r * Math.cos(theta) };
+};
+
+const simplifier = (pts, tol) => {
+  if (pts.length <= 2) return pts;
+  const dist2 = (p, a, b) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (dx === 0 && dy === 0) return (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2;
+    let t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy);
+    t = Math.max(0, Math.min(1, t));
+    return (p[0] - (a[0] + t * dx)) ** 2 + (p[1] - (a[1] + t * dy)) ** 2;
+  };
+  const garder = new Array(pts.length).fill(false);
+  garder[0] = garder[pts.length - 1] = true;
+  const pile = [[0, pts.length - 1]];
+  while (pile.length) {
+    const [i, j] = pile.pop();
+    let pire = -1, dPire = 0;
+    for (let k = i + 1; k < j; k++) {
+      const d = dist2(pts[k], pts[i], pts[j]);
+      if (d > dPire) { dPire = d; pire = k; }
+    }
+    if (pire > 0 && dPire > tol * tol) {
+      garder[pire] = true;
+      pile.push([i, pire], [pire, j]);
+    }
+  }
+  return pts.filter((_, i) => garder[i]);
+};
+
+const fermerAnneau = (pts) => {
+  if (!pts || pts.length < 3) return pts;
+  const a = pts[0], z = pts[pts.length - 1];
+  return (a[0] === z[0] && a[1] === z[1]) ? pts : [...pts, [a[0], a[1]]];
+};
+
+const CANAL_EXCEL = { sommets: 55, cars: 1900, sansPoly: false };
+const CANAL_URL = { sommets: 450, cars: 12000, sansPoly: true };
+const CANAL_MESSAGE = { sommets: 4000, cars: 0, sansPoly: true };
+
+const PLANCHER_SOMMETS = 5;
+const repartirBudget = (tailles, total) => {
+  if (!tailles.length) return [];
+  const somme = tailles.reduce((t, v) => t + v, 0);
+  if (somme <= total) return tailles.slice();
+  return tailles.map((v) => Math.max(PLANCHER_SOMMETS, Math.floor(total * v / somme)));
+};
+
+const reduireAnneau = (pts, max, tol0) => {
+  if (!pts || pts.length < 4) return null;
+  if (pts.length <= max) return fermerAnneau(pts);
+
+  let r = simplifier(pts, tol0);
+  let bas = 0, haut = tol0;
+  if (r.length > max) {
+    bas = tol0;
+    let i = 0;
+    while (r.length > max && i < 20) { bas = haut; haut *= 2; r = simplifier(pts, haut); i += 1; }
+  } else {
+    let t = tol0;
+    for (let i = 0; i < 20; i += 1) {
+      t /= 2;
+      const essai = simplifier(pts, t);
+      if (essai.length > max) { bas = t; break; }
+      haut = t; r = essai;
+    }
+  }
+  if (r.length <= max) {
+    let meilleur = r;
+    for (let k = 0; k < 12; k += 1) {
+      const mid = (bas + haut) / 2;
+      if (!(mid > bas) || !(mid < haut)) break;
+      const essai = simplifier(pts, mid);
+      if (essai.length <= max) { meilleur = essai; haut = mid; } else { bas = mid; }
+    }
+    r = meilleur;
+  }
+
+  if (r.length > max || r.length < 4) {
+    const uniques = pts.length - 1;
+    const n = Math.max(4, Math.min(max - 1, uniques));
+    r = Array.from({ length: n }, (_, k) => pts[Math.floor(k * uniques / n)]);
+  }
+  return fermerAnneau(r);
+};
+
+const anneauxExterieursDe = (geom) => {
+  if (!geom) return [];
+  if (geom.type === 'Polygon') return geom.coordinates.slice(0, 1);
+  if (geom.type === 'MultiPolygon') return geom.coordinates.map((q) => q[0]).filter(Boolean);
+  return [];
+};
+
+const blocPoly = (anneaux) => (anneaux || [])
+  .filter(Boolean)
+  .map((pts) => pts.map(([X, Y]) => `${X.toFixed(1)},${Y.toFixed(1)}`).join(';'))
+  .join('~');
+
+const dansPolygone = (x, y, anneau) => {
+  let dedans = false;
+  for (let i = 0, j = anneau.length - 2; i < anneau.length - 1; j = i++) {
+    const [xi, yi] = anneau[i], [xj, yj] = anneau[j];
+    if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) dedans = !dedans;
+  }
+  return dedans;
+};
+
+const LIGNES_BALAYAGE = 64;
+
+const pointInterieur = (anneau) => {
+  let a = 0, cx = 0, cy = 0;
+  for (let i = 0; i < anneau.length - 1; i++) {
+    const [x0, y0] = anneau[i], [x1, y1] = anneau[i + 1];
+    const f = x0 * y1 - x1 * y0;
+    a += f; cx += (x0 + x1) * f; cy += (y0 + y1) * f;
+  }
+  if (a !== 0) {
+    const c = [cx / (3 * a), cy / (3 * a)];
+    if (dansPolygone(c[0], c[1], anneau)) return c;
+  }
+  const ys = anneau.map((q) => q[1]);
+  const y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if (!(y1 > y0)) return null;
+  let meilleur = null;
+  for (let i = 1; i < LIGNES_BALAYAGE; i++) {
+    const y = y0 + (y1 - y0) * i / LIGNES_BALAYAGE;
+    const xs = [];
+    for (let k = 0, j = anneau.length - 2; k < anneau.length - 1; j = k++) {
+      const [xk, yk] = anneau[k], [xj, yj] = anneau[j];
+      if ((yk > y) !== (yj > y)) xs.push(xk + (xj - xk) * (y - yk) / (yj - yk));
+    }
+    xs.sort((p, q) => p - q);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const largeur = xs[k + 1] - xs[k];
+      if (largeur > 0 && (!meilleur || largeur > meilleur.largeur)) {
+        meilleur = { x: (xs[k] + xs[k + 1]) / 2, y, largeur };
+      }
+    }
+  }
+  return meilleur ? [meilleur.x, meilleur.y] : null;
+};
+
+const descripteursForme = (geom, dep, max = CANAL_EXCEL.sommets) => {
+  if (!geom) return null;
+  const anneaux = geom.type === 'Polygon' ? [geom.coordinates[0]]
+    : geom.type === 'MultiPolygon' ? geom.coordinates.map((p) => p[0]) : [];
+  if (!anneaux.length) return null;
+  const aireBrute = (a) => {
+    let s2 = 0;
+    for (let i = 0; i < a.length - 1; i++) s2 += a[i][0] * a[i + 1][1] - a[i + 1][0] * a[i][1];
+    return Math.abs(s2 / 2);
+  };
+  const anneau = anneaux.reduce((m, a) => (aireBrute(a) > aireBrute(m) ? a : m));
+  if (anneau.length < 4) return null;
+  const lat0 = anneau.reduce((t, pt) => t + pt[1], 0) / anneau.length;
+  const mx = 111320 * Math.cos(lat0 * Math.PI / 180), my = 110540;
+  const xy = anneau.map(([lo, la]) => [lo * mx, la * my]);
+  let a2 = 0;
+  for (let i = 0; i < xy.length - 1; i++) a2 += xy[i][0] * xy[i + 1][1] - xy[i + 1][0] * xy[i][1];
+  const aire = Math.abs(a2 / 2);
+  const xs = xy.map((q) => q[0]), ys = xy.map((q) => q[1]);
+  const largeur = Math.max(...xs) - Math.min(...xs);
+  const hauteur = Math.max(...ys) - Math.min(...ys);
+  if (!(largeur > 0) || !(hauteur > 0)) return null;
+  const pi = pointInterieur(anneau);
+  const cc = pi ? versConiqueConforme(pi[1], pi[0], dep) : null;
+
+  let poly = null, polys = null;
+  if (cc) {
+    const projetesParAnneau = [];
+    for (const a of anneaux) {
+      const projetes = [];
+      let ok = true;
+      for (const [lo, la] of a) {
+        const q = versConiqueConforme(la, lo, dep);
+        if (!q || q.zone !== cc.zone) { ok = false; break; }
+        projetes.push([q.X, q.Y]);
+      }
+      if (ok && projetes.length >= 4) projetesParAnneau.push({ src: a, pts: projetes });
+    }
+    const parts = repartirBudget(projetesParAnneau.map((pa) => pa.pts.length), max);
+    const rendus = [];
+    projetesParAnneau.forEach((pa, i) => {
+      const r = reduireAnneau(pa.pts, parts[i], 0.5);
+      if (r) rendus.push({ src: pa.src, pts: r });
+    });
+    if (rendus.length) {
+      polys = rendus.map((r) => r.pts);
+      const principal = rendus.find((r) => r.src === anneau) || rendus[0];
+      poly = principal.pts;
+    }
+  }
+  return {
+    largeur: Math.round(largeur * 10) / 10,
+    hauteur: Math.round(hauteur * 10) / 10,
+    aire: Math.round(aire),
+    remplissage: Math.round(100 * aire / (largeur * hauteur)) / 100,
+    cc,
+    poly,
+    polys,
+  };
+};
+
+const orientationDe = (f) => (f && f.poly ? choisirOrientation(f.poly) : null);
+
+const CARTES = {
+  'A4|portrait': { l: 195.5, h: 211.0, a3: false },
+  'A4|paysage': { l: 210.7, h: 197.0, a3: false },
+  'A3|portrait': { l: 281.5, h: 301.0, a3: true },
+  'A3|paysage': { l: 316.0, h: 283.0, a3: true },
+};
+const ECHELLES = [1000, 1250, 1500, 2000, 2500, 4000, 5000];
+
+const choisirEchelle = (largeurM, hauteurM) => {
+  const L = Number(largeurM) || 0, H = Number(hauteurM) || 0;
+  if (!L || !H) return { echelle: '1000', format: 'A4|portrait', occupation: 0.6, deborde: false, rang: 99999 };
+  const passes = [
+    { occ: 0.60, a3: false },   // confortable, A4
+    { occ: 0.95, a3: false },   // la parcelle remplit le cadre, A4
+    { occ: 0.95, a3: true },    // dernier recours : A3
+  ];
+  for (let ip = 0; ip < passes.length; ip++) {
+    const passe = passes[ip];
+    for (let ie = 0; ie < ECHELLES.length; ie++) {
+      const ech = ECHELLES[ie];
+      for (const [nom, c] of Object.entries(CARTES)) {
+        if (c.a3 && !passe.a3) continue;
+        if (L <= c.l * ech / 1000 * passe.occ && H <= c.h * ech / 1000 * passe.occ) {
+          return { echelle: String(ech), format: nom, occupation: passe.occ, deborde: false,
+            rang: ie * 100 + (c.a3 ? 10 : 0) + ip };
+        }
+      }
+    }
+  }
+  return { echelle: '25000', format: 'A3|paysage', occupation: 1, deborde: true, rang: 99999 };
+};
+
+const enveloppeConvexe = (pts) => {
+  if (pts.length < 4) return pts.slice();
+  const p = pts.slice().sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+  const croix = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const bas = [];
+  for (const q of p) {
+    while (bas.length >= 2 && croix(bas[bas.length - 2], bas[bas.length - 1], q) <= 0) bas.pop();
+    bas.push(q);
+  }
+  const haut = [];
+  for (let i = p.length - 1; i >= 0; i--) {
+    const q = p[i];
+    while (haut.length >= 2 && croix(haut[haut.length - 2], haut[haut.length - 1], q) <= 0) haut.pop();
+    haut.push(q);
+  }
+  return bas.slice(0, -1).concat(haut.slice(0, -1));
+};
+
+const empriseSurPage = (pts, angleDeg) => {
+  const a = angleDeg * Math.PI / 180;
+  const c = Math.cos(a), s = Math.sin(a);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const [x, y] of pts) {
+    const u = x * c + y * s;
+    const v = -x * s + y * c;
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  return { L: maxU - minU, H: maxV - minV };
+};
+
+const normaliserAngle = (a) => {
+  let r = ((a % 180) + 180) % 180;
+  if (r > 90) r -= 180;
+  return Math.round(r * 100) / 100;
+};
+
+const choisirOrientation = (polyProjete) => {
+  const nul = { rotation: 0, rang: null, ef: null, L: 0, H: 0 };
+  if (!polyProjete || polyProjete.length < 4) return nul;
+  const enveloppe = enveloppeConvexe(polyProjete);
+  if (enveloppe.length < 3) return nul;
+
+  const base = empriseSurPage(enveloppe, 0);
+  let meilleur = { rotation: 0, ef: choisirEchelle(base.L, base.H), L: base.L, H: base.H };
+
+  const angles = new Set();
+  for (let i = 0; i < enveloppe.length; i++) {
+    const [x0, y0] = enveloppe[i];
+    const [x1, y1] = enveloppe[(i + 1) % enveloppe.length];
+    const dx = x1 - x0, dy = y1 - y0;
+    if (Math.abs(dx) < 1e-9 && Math.abs(dy) < 1e-9) continue;
+    angles.add(normaliserAngle(Math.atan2(dy, dx) * 180 / Math.PI));
+    angles.add(normaliserAngle(Math.atan2(dy, dx) * 180 / Math.PI + 90));
+  }
+
+  for (const angle of angles) {
+    if (!angle) continue;                       // le zéro est déjà la référence
+    const e = empriseSurPage(enveloppe, angle);
+    if (!(e.L > 0) || !(e.H > 0)) continue;     // contour dégénéré : sans objet
+    const ef = choisirEchelle(e.L, e.H);
+    if (ef.rang < meilleur.ef.rang
+      || (ef.rang === meilleur.ef.rang && Math.abs(angle) < Math.abs(meilleur.rotation))) {
+      meilleur = { rotation: angle, ef, L: e.L, H: e.H };
+    }
+  }
+  return {
+    rotation: meilleur.rotation,
+    rang: meilleur.ef.rang,
+    ef: meilleur.ef,
+    L: Math.round(meilleur.L * 10) / 10,
+    H: Math.round(meilleur.H * 10) / 10,
+  };
+};
+
+/* ==================================================================
+   ADRESSE CADASTRALE, FORME DU M1                  (31/07/2026)
+   ------------------------------------------------------------------
+   ⚠ ON RESTE EN CAPITALES, ABRÉVIATIONS CONSERVÉES. Décision JFD du 31/07,
+   prise sur pièce : un extrait cadastral modèle 1 réel (Bergues, AC 0170 et
+   0185) imprime « 6 PL DU MARCHE AUX BESTIAUX » et « 16 RUE DU COLLEGE ».
+   Donc numéro SANS remplissage à zéro, nature de voie ABRÉGÉE, capitales, pas
+   d'accent. La seule chose retirée est le bourrage « 0010 » du fichier MAJIC,
+   qui est un artefact de format et ne figure sur AUCUN document imprimé.
+
+   ⚠ DIVERGENCE ASSUMÉE AVEC TRENTE, À NE PAS « HARMONISER ». L'addendum TRENTE
+   v3 prescrit l'inverse — libellés rétablis en langage d'acte, « 11 ALL DU
+   TENNIS » devenant « 11 allée du Tennis ». Les deux ont raison, parce qu'ils ne
+   font pas la même chose : TRENTE RÉDIGE UNE CLAUSE D'ACTE, où le langage
+   d'acte s'impose ; REDPAR produit une ANNEXE ILLUSTRATIVE que l'on doit pouvoir
+   recouper avec un M1, donc qui doit lui ressembler. Ne pas aligner l'un sur
+   l'autre au nom de la cohérence : ce serait casser l'un des deux usages.
+
+   ⚠ CONSÉQUENCE HEUREUSE : plus de problème d'accents. Le fichier MAJIC étant en
+   capitales non accentuées, rester en capitales supprime la question — et avec
+   elle la relecture qu'imposait toute tentative de restitution. Le dictionnaire
+   d'accents et la table des natures de voie, écrits puis éprouvés le 31/07, ont
+   été RETIRÉS : ne pas les réintroduire ici, ils appartiennent à TRENTE.
+   ================================================================== */
+function adresseM1(brut){
+  let t = String(brut || '').trim().toUpperCase();
+  if (!t) return '';
+  t = t.replace(/[;,]/g, ' ').replace(/\s+/g, ' ').trim();
+  const mots = t.split(' ');
+  if (/^\d+$/.test(mots[0])) {
+    const n = parseInt(mots[0], 10);
+    if (n === 0) mots.shift(); else mots[0] = String(n);
+  }
+  return mots.join(' ').trim();
+}
+
+const contenanceNotariale = (m2) => {
+  const a = Math.max(0, Math.round(Number(m2) || 0));
+  const ha = Math.floor(a / 10000);
+  const ares = Math.floor((a % 10000) / 100);
+  const ca = a % 100;
+  const deuxChiffres = (n) => String(n).padStart(2, '0');
+  return `${ha} ha ${deuxChiffres(ares)} a ${deuxChiffres(ca)} ca`;
+};
+
+const sectionEtNumero = (codeParcelle) => {
+  const r = String(codeParcelle || '');
+  if (r.length !== 14) return null;
+  const prefixe = r.slice(5, 8);
+  const section = r.slice(8, 10).replace(/^0+/, '') || r.slice(8, 10);
+  const numero = r.slice(10, 14).replace(/^0+/, '') || '0';
+  return { section: prefixe !== '000' ? `${prefixe} ${section}` : section, numero };
+};
+
+const refCourte = (codeParcelle) => {
+  const r = String(codeParcelle || '');
+  if (r.length !== 14) return r;
+  return `${r.slice(5, 8)} ${r.slice(8, 10)} ${r.slice(10, 14)}`;
+};
+
+const designationCadastrale = (codeParcelle) => {
+  const r = String(codeParcelle || '');
+  if (r.length !== 14) return '';
+  const prefixe = r.slice(5, 8), section = r.slice(8, 10).replace(/^0+/, '') || r.slice(8, 10);
+  const numero = r.slice(10, 14).replace(/^0+/, '') || '0';
+  return (prefixe !== '000' ? `Préfixe ${prefixe} — ` : '')
+    + `Section ${section} — Parcelle n° ${numero}`;
+};
+
+const lienPaintUnite = (membres, parParcelle, contours, nomCommune, adressePar, canal = CANAL_URL) => {
+  if (!membres || membres.length < 2 || !contours) return null;
+  if (membres.filter((r) => contours.get(r)).length < 2) return null;
+
+  let zone = null, minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const dep = departementDe(membres[0]);
+  const projetes = [];
+  for (const ref of membres) {
+    const g = contours.get(ref);
+    const exts = g ? anneauxExterieursDe(g) : [];
+    if (!exts.length) { projetes.push(null); continue; }
+    const anneaux = [];
+    for (const ext of exts) {
+      const pts = [];
+      let ok = true;
+      for (const [lo, la] of ext) {
+        const q = versConiqueConforme(la, lo, dep);
+        if (!q) { ok = false; break; }
+        if (zone === null) zone = q.zone;
+        if (q.zone !== zone) return null;      // unité à cheval sur deux zones
+        pts.push([q.X, q.Y]);
+        if (q.X < minX) minX = q.X;
+        if (q.X > maxX) maxX = q.X;
+        if (q.Y < minY) minY = q.Y;
+        if (q.Y > maxY) maxY = q.Y;
+      }
+      if (ok && pts.length >= 4) anneaux.push(pts);
+    }
+    projetes.push(anneaux.length ? anneaux : null);
+  }
+  if (projetes.filter(Boolean).length < 2) return null;
+  const largeur = Math.round((maxX - minX) * 10) / 10;
+  const hauteur = Math.round((maxY - minY) * 10) / 10;
+  const ef = choisirEchelle(largeur, hauteur);
+
+  const mParPixel = (/paysage/.test(ef.format) ? 0.297 : 0.210) * Number(ef.echelle) / 1700;
+  const tolDepart = Math.max(0.2, mParPixel / 2);
+  const tailles = [];
+  projetes.forEach((anneaux) => { if (anneaux) anneaux.forEach((pts) => tailles.push(pts.length)); });
+
+  const membre = membres.find((r) => contours.get(r)) || membres[0];
+  const r = String(membre);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+
+  const composer = (total, avecPoly) => {
+    const qs = new URLSearchParams({
+      commune: r.slice(0, 5),
+      nomCommune: nomCommune || '',
+      prefixe: r.slice(5, 8),
+      section: r.slice(8, 10),
+      parcelle: r.slice(10, 14),
+      echelle: ef.deborde ? '5000' : ef.echelle,
+      format: ef.deborde ? 'A3|paysage' : ef.format,
+      couleur: '#A01040',
+      x: cx.toFixed(1),
+      y: cy.toFixed(1),
+      pt: `${cx.toFixed(1)},${cy.toFixed(1)}`,
+      crs: `CC${zone}`,
+      dim: `${largeur}x${hauteur}`,
+    });
+    if (avecPoly) {
+      const parts = repartirBudget(tailles, total);
+      let k = 0;
+      const reduits = projetes.map((anneaux) => (anneaux
+        ? anneaux.map((pts) => reduireAnneau(pts, parts[k++], tolDepart)).filter(Boolean)
+        : null));
+      qs.set('poly', reduits.map((anneaux) => (anneaux ? blocPoly(anneaux) : '')).join('|'));
+    }
+    if (!ef.deborde) qs.set('auto', '1');
+
+    const rangs = [];
+    let somme = 0;
+    membres.forEach((ref) => {
+      const sn = sectionEtNumero(ref);
+      if (!sn) return;
+      const m2 = Number(parParcelle.get(ref)) || 0;
+      somme += m2;
+      rangs.push(`${sn.section},${sn.numero},${m2 > 0 ? contenanceNotariale(m2) : ''},${adresseM1(adressePar && adressePar.get ? adressePar.get(ref) : '')}`);
+    });
+    if (rangs.length) {
+      qs.set('tab', rangs.join(';'));
+      if (somme > 0) qs.set('total', contenanceNotariale(somme));
+    }
+    return `${PAINT_URL}/?${qs.toString()}`;
+  };
+
+  let total = Math.max(PLANCHER_SOMMETS, canal.sommets);
+  let url = composer(total, true);
+  if (canal.cars > 0) {
+    const minimum = PLANCHER_SOMMETS * Math.max(1, tailles.length);
+    let garde = 0;
+    while (url.length > canal.cars && total > minimum && garde < 40) {
+      total = Math.max(minimum, Math.floor(total * 0.85) - 1);
+      url = composer(total, true);
+      garde += 1;
+    }
+    if (url.length > canal.cars) url = canal.sansPoly ? composer(0, false) : null;
+  }
+  return url;
+};
+
+const mesurerSelection = (refs, contours) => {
+  if (!contours || !refs || !refs.length) return null;
+  let zone = null, horsZone = false, sansContour = 0;
+  const dep = departementDe(refs[0]);
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  const cotes = [];
+  for (const r of refs) {
+    const g = contours.get(r);
+    const anneaux = g ? anneauxDe(g) : [];
+    if (!anneaux.length) { sansContour++; continue; }
+    const ext = anneaux.reduce((m, a) => (a.length > m.length ? a : m));
+    let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+    for (const [lo, la] of ext) {
+      const q = versConiqueConforme(la, lo, dep);
+      if (!q) { horsZone = true; continue; }
+      if (zone === null) zone = q.zone;
+      else if (q.zone !== zone) horsZone = true;
+      if (q.X < minX) minX = q.X;
+      if (q.X > maxX) maxX = q.X;
+      if (q.Y < minY) minY = q.Y;
+      if (q.Y > maxY) maxY = q.Y;
+      if (q.X < ax) ax = q.X;
+      if (q.X > bx) bx = q.X;
+      if (q.Y < ay) ay = q.Y;
+      if (q.Y > by) by = q.Y;
+    }
+    if (isFinite(ax)) cotes.push({ ref: r, cote: Math.min(bx - ax, by - ay) });
+  }
+  if (!isFinite(minX)) return { mesurable: false, sansContour, horsZone, zone };
+  const largeur = Math.round((maxX - minX) * 10) / 10;
+  const hauteur = Math.round((maxY - minY) * 10) / 10;
+  const ef = choisirEchelle(largeur, hauteur);
+  const SEUIL_MM = 2;
+  const minuscules = ef.deborde ? [] : cotes
+    .filter((c) => c.cote / Number(ef.echelle) * 1000 < SEUIL_MM)
+    .map((c) => ({ ...c, mm: c.cote / Number(ef.echelle) * 1000 }));
+  return { mesurable: true, largeur, hauteur, sansContour, horsZone, zone, minuscules, seuilMm: SEUIL_MM, ...ef };
+};
+
+const grouperPourCarte = (liste) => {
+  const communes = new Map();
+  for (const o of liste || []) {
+    const r = String(o.codeParcelle || '');
+    if (r.length !== 14) continue;
+    const insee = r.slice(0, 5);
+    let c = communes.get(insee);
+    if (!c) {
+      c = { insee, nom: o.commune || insee, departement: o.departement || '', vues: new Set(), sections: new Map(), nb: 0, surface: 0 };
+      communes.set(insee, c);
+    }
+    if (c.vues.has(r)) continue;
+    c.vues.add(r);
+    const m2 = Number(o.contenance) || 0;
+    c.nb += 1;
+    c.surface += o._assiette ? 0 : m2;
+    const sn = sectionEtNumero(r);
+    const cle = sn ? sn.section : '—';
+    let s = c.sections.get(cle);
+    if (!s) { s = { cle, lignes: [], surface: 0 }; c.sections.set(cle, s); }
+    s.lignes.push({ ref: r, numero: sn ? sn.numero : '', m2, adresse: o.adresse || '', assiette: !!o._assiette });
+    s.surface += o._assiette ? 0 : m2;
+  }
+  for (const c of communes.values()) {
+    c.sectionsTriees = [...c.sections.values()]
+      .map((s) => ({ ...s, lignes: s.lignes.sort((a, b) => (Number(a.numero) || 0) - (Number(b.numero) || 0) || a.ref.localeCompare(b.ref)) }))
+      .sort((a, b) => b.lignes.length - a.lignes.length || a.cle.localeCompare(b.cle, 'fr'));
+  }
+  return [...communes.values()].sort((a, b) => b.nb - a.nb || a.nom.localeCompare(b.nom, 'fr'));
+};
+
+const lienPaintColorise = (codeParcelle, nomCommune, geom, annotations) => {
+  const r = String(codeParcelle || '');
+  if (r.length !== 14) return null;
+  const qs = new URLSearchParams({
+    commune: r.slice(0, 5),
+    nomCommune: nomCommune || '',
+    prefixe: r.slice(5, 8),
+    section: r.slice(8, 10),
+    parcelle: r.slice(10, 14),
+    echelle: '1000',
+    format: 'A4|portrait',
+    couleur: '#A01040',
+    auto: '1',
+  });
+  const f = descripteursForme(geom, departementDe(r));
+  if (f) {
+    const ef = choisirEchelle(f.largeur, f.hauteur);
+    qs.set('echelle', ef.echelle);
+    qs.set('format', ef.format);
+    if (ef.deborde) qs.delete('auto');
+    qs.set('dim', `${f.largeur}x${f.hauteur}`);
+    qs.set('surface', String(f.aire));
+    qs.set('remplissage', String(f.remplissage));
+    if (f.cc) {
+      qs.set('pt', `${f.cc.X.toFixed(1)},${f.cc.Y.toFixed(1)}`);
+      qs.set('crs', `CC${f.cc.zone}`);
+      if (f.poly) {
+        qs.set('poly', blocPoly(f.polys || [f.poly]));
+      }
+    }
+  }
+  if (annotations && annotations.length) {
+    qs.set('annot', annotations.filter(Boolean).join('|'));
+  }
+  return `${PAINT_URL}/?${qs.toString()}`;
+};
+
+const lienPaintAnnote = (codeParcelle, nomCommune, geom, contenance, autres, adresse) => {
+  const liste = (autres && autres.length ? autres
+    : [{ codeParcelle, contenance }]).filter((o) => o && o.codeParcelle);
+  const rangs = [];
+  let somme = 0;
+  liste.forEach((o) => {
+    const sn = sectionEtNumero(o.codeParcelle);
+    if (!sn) return;
+    const m2 = Number(o.contenance) || 0;
+    somme += m2;
+    rangs.push(`${sn.section},${sn.numero},${m2 > 0 ? contenanceNotariale(m2) : ''},${adresseM1(o.adresse || adresse || '')}`);
+  });
+  if (!rangs.length) return lienPaintColorise(codeParcelle, nomCommune, geom);
+  const sup = new URLSearchParams();
+  sup.set('tab', rangs.join(';'));
+  if (rangs.length > 1 && somme > 0) sup.set('total', contenanceNotariale(somme));
+  const base = lienPaintColorise(codeParcelle, nomCommune, geom);
+  return base + '&' + sup.toString();
+};
+return {lienPaintUnite, lienPaintAnnote, CANAL_MESSAGE};
+})();
+const PLANS_VOLUME = 50;   /* comme REDPAR : au-delà de 50 parcelles, le plan se livre en plusieurs volumes */
+/* Lien PAINT d'un groupe de parcelles : contours teintés et tableau des contenances. Les contours viennent de l'analyse. */
+function lienPlanGroupe(refs, nom){
+  const contours = new Map(), surfaces = new Map(), adresses = new Map(), parRef = new Map((ETAT.parcelles || []).map((p) => [p.ref, p]));
+  refs.forEach((ref) => { const x = ETAT.resultats && ETAT.resultats.get(ref), p = parRef.get(ref) || {};
+    if(x && x.geometrie) contours.set(ref, x.geometrie);
+    surfaces.set(ref, p.contenance_m2 || 0); adresses.set(ref, p.lieu_dit || p.adresse || ""); });
+  const avec = refs.filter((ref) => contours.get(ref));
+  if(!avec.length) return "";
+  let lien = avec.length >= 2 ? FABRIQUE.lienPaintUnite(refs, surfaces, contours, nom, adresses, FABRIQUE.CANAL_MESSAGE) : null;
+  if(!lien){ const pivot = avec[0];   /* une seule parcelle à teinter, ou groupe refusé : le plan se centre sur elle, le tableau porte tout le groupe */
+    lien = FABRIQUE.lienPaintAnnote(pivot, nom, contours.get(pivot), surfaces.get(pivot), refs.map((ref) => ({codeParcelle: ref, contenance: surfaces.get(ref), adresse: adresses.get(ref)})), adresses.get(pivot)); }
+  return lien || "";
+}
+/* Au-delà de 7 000 caractères, l'adresse est refusée par l'hébergeur : PAINT s'ouvre alors sur une adresse courte et reçoit ses
+   paramètres par message (même mécanique que REDPAR). */
+function ouvrirPaint(lien){
+  if(!lien) return;
+  if(lien.length <= 7000){ window.open(lien, "_blank", "noopener"); return; }
+  const u = new URL(lien), w = window.open(u.origin + u.pathname + "?charge=message&cb=" + Date.now(), "_blank");
+  if(!w) return;
+  const qs = u.search.slice(1), h = (e) => { if(e.source !== w || !e.data || e.data.type !== "paint-pret") return;
+    w.postMessage({type: "paint-params", qs}, u.origin); window.removeEventListener("message", h); };
+  window.addEventListener("message", h); setTimeout(() => window.removeEventListener("message", h), 30000);
+}
+/* Boutons d'un groupe (commune ou section) : un par volume de 50 parcelles. */
+function boutonsPlanGroupe(liste, nom){
+  const refs = liste.map((p) => p.ref).sort((a, b) => a.slice(5, 10).localeCompare(b.slice(5, 10)) || a.slice(10).localeCompare(b.slice(10)));
+  const n = refs.filter((ref) => { const x = ETAT.resultats && ETAT.resultats.get(ref); return x && x.geometrie; }).length;
+  if(!n) return '<span class="plans-g mute">Plan colorisé : après l’analyse</span>';
+  const vols = []; for(let i = 0; i < refs.length; i += PLANS_VOLUME) vols.push(refs.slice(i, i + PLANS_VOLUME));
+  return '<span class="plans-g">' + vols.map((v, i) => '<button type="button" class="plans-b" data-plan-refs="' + v.join(",") + '" data-plan-nom="' + echap(nom) + '" title="' + v.length + " parcelle" + (v.length > 1 ? "s" : "") + ' teintée' + (v.length > 1 ? "s" : "") + ' sur un même plan, avec le tableau des contenances (PAINT)">Plan colorisé' + (vols.length > 1 ? " " + (i + 1) + "/" + vols.length : "") + "</button>").join("")
+    + (n < refs.length ? ' <span class="mute">' + (refs.length - n) + " sans contour</span>" : "") + "</span>";
+}
 /* envoi 111 (07/12/2026, JFD : « à côté de la section, préfixe et numéro on devrait mettre la commune, non ? ») : la commune est
    toujours dans l'infobulle ; dans les tableaux qui n'ont pas de colonne Commune, elle s'écrit à la suite de la référence. */
 function communeDeRef(ref){
@@ -1060,15 +1766,18 @@ function majPlansArbre(){
   const libSection = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, "");
   const estVigne = (p) => /vigne/i.test(String(p.nature || p.nature_culture || p.groupe || "")) || !!p.vigne;
   const seule = communes.size === 1;
-  z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\" style=\"margin:0 0 8px\">Par commune, puis par section. Un clic sur une parcelle ouvre son extrait (PAINT, 1/1000, A4), dans un nouvel onglet.</p>"
+  z.innerHTML = "<h3>Extraits de plan cadastral</h3><p class=\"aide\" style=\"margin:0 0 8px\">Par commune, puis par section. Un clic sur une parcelle ouvre son extrait (PAINT, 1/1000, A4), dans un nouvel onglet. « Plan colorisé » réunit les parcelles d’une commune ou d’une section sur un même plan, teintées, avec le tableau des contenances.</p>"
     + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => {
       const cle = "c" + k;
       return '<details data-cle="' + cle + '"' + (seule || ouverts.has(cle) ? " open" : "") + "><summary>" + echap(c.nom) + " <span>" + nf.format(c.n) + " parcelle" + (c.n > 1 ? "s" : "") + ", " + c.sections.size + " section" + (c.sections.size > 1 ? "s" : "") + "</span></summary>"
+        + '<div class="plans-gc"><b>Toute la commune</b> ' + boutonsPlanGroupe([...c.sections.values()].flat(), c.nom) + "</div>"
         + [...c.sections].sort((a, b) => a[0].localeCompare(b[0])).map(([ks, l]) => { const cs = cle + "s" + ks;
-          return '<details data-cle="' + cs + '"' + (ouverts.has(cs) ? " open" : "") + "><summary>Section " + echap(libSection(ks)) + " <span>" + l.length + " parcelle" + (l.length > 1 ? "s" : "") + '</span></summary><div class="plans-l">'
+          return '<details data-cle="' + cs + '"' + (ouverts.has(cs) ? " open" : "") + "><summary>Section " + echap(libSection(ks)) + " <span>" + l.length + " parcelle" + (l.length > 1 ? "s" : "") + '</span></summary>' + (c.sections.size > 1 ? '<div class="plans-gc"><b>Toute la section</b> ' + boutonsPlanGroupe(l, c.nom) + "</div>" : "") + '<div class="plans-l">'
             + l.slice().sort((a, b) => a.ref.localeCompare(b.ref)).map((p) => '<a' + (estVigne(p) ? ' class="vigne"' : "") + ' data-ref="' + echap(p.ref) + '" href="' + echap(lienPlanParcelle(p.ref)) + '" target="_blank" rel="noopener" title="' + echap(p.ref) + (p.contenance_m2 ? " — " + nf.format(p.contenance_m2) + " m²" : "") + '">' + echap(String(parseInt(p.ref.slice(10, 14), 10))) + "</a>").join("")
             + "</div></details>"; }).join("") + "</details>"; }).join("");
 }
+document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest("[data-plan-refs]"); if(!b) return;
+  e.preventDefault(); ouvrirPaint(lienPlanGroupe(b.dataset.planRefs.split(","), b.dataset.planNom || "")); });
 document.querySelectorAll(".onglet").forEach((o) => o.addEventListener("click", () => onglet(o.dataset.onglet)));
 
 /* ---------- envoi 34 (03/12/2026) : sous-parties repliables, repliées par défaut ----------
