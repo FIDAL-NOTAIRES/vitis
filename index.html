@@ -195,10 +195,12 @@
   .encours .cases i.erreur{background:radial-gradient(circle at 35% 30%,#F6C99A,#C06A14 70%)}
   .encours.fini{background:var(--papier);color:var(--texte);border:2px solid var(--bordeaux);box-shadow:none;font-size:15px}
   .encours.fini .vague{animation:none}
-  .encours.fini .verre path.contour,.encours.fini .verre line{stroke:var(--bordeaux)}
+  .encours{--robe-haut:#F8BDCD;--robe-bas:#DB6485}.encours.fini{--robe-haut:#C2375A;--robe-bas:#6E1F30}
+  .encours .verre .contour{stroke:#fff}.encours .verre .reflet{stroke:rgba(255,255,255,.6)}.encours .verre .buvant{fill:rgba(255,255,255,.1)}
+  .encours.fini .verre .contour{stroke:var(--gris)}.encours.fini .verre .reflet{stroke:var(--gris);opacity:.55}.encours.fini .verre .buvant{fill:none}
   /* envoi 38 (03/12/2026, JFD : bandeau plus visible, jauge par onglet) */
   .encours{grid-template-columns:auto 1fr auto;padding:16px 24px;gap:8px 20px;font-size:19px;margin-top:12px}
-  .encours .verre{grid-row:1 / span 3;width:50px;height:72px}
+  .encours .verre{grid-row:1 / span 3;width:60px;height:84px}
   .encours #encours-texte{grid-column:2}
   .encours .cases{grid-column:2}
   .encours .cases i{width:18px;height:18px}
@@ -208,7 +210,6 @@
   .encours .pct{grid-row:1 / span 2;align-self:end;line-height:1}
   .encours .reste{grid-column:3;grid-row:3;text-align:right;font:600 13px "Segoe UI",system-ui,sans-serif;opacity:.85;white-space:nowrap}
   .encours.fini .jauge,.encours.fini .pct,.encours.fini .reste{display:none}
-  .encours:not(.fini) .vague{fill:#F07A98}
   .encours.fini{font-size:16px;padding:12px 20px}
   .onglet{position:relative}
   .onglet .jauge-onglet{position:absolute;left:8px;right:8px;bottom:-3px;height:5px;border-radius:3px;background:var(--trait);overflow:hidden;transition:opacity .8s ease 1.2s}
@@ -357,7 +358,7 @@
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><defs><clipPath id="coupe-vin"><path d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z"/></clipPath></defs><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 23)"><path class="vague" d="M0 6q5-3 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="#B0123F"/></g></g><path class="contour" d="M7 4h26c0 15-4.5 23-13 23S7 19 7 4z" fill="none" stroke="#fff" stroke-width="2"/><line x1="20" y1="27" x2="20" y2="47" stroke="#fff" stroke-width="2"/><line x1="12" y1="49" x2="28" y2="49" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 0 40 56" aria-hidden="true"><!-- envoi 76 (07/12/2026, JFD : « revoir le verre ») : verre à pied en tulipe, robe en dégradé, reflet, pied en ellipse --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient></defs><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
   </div>
 
   <!-- ① Société -->
@@ -912,7 +913,7 @@ function majJauges(){
   const poids = (k) => POIDS_ETAPE[P[k].nom] || 2, total = P.reduce((s, _, k) => s + poids(k), 0);
   const glob = P.reduce((s, _, k) => s + poids(k) * frac(k), 0) / total, pc = Math.min(100, Math.round(glob * 100));
   $("encours-pct").textContent = pc + " %"; PROG.glob = glob; afficherReste(); $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
-  niveauVin(23 - 21 * glob);
+  niveauVin(24 - 19 * glob);   /* envoi 76 : verre vide à 24, rempli aux deux tiers à 5 */
   document.querySelectorAll(".onglet").forEach((o) => { const j = o.querySelector(".jauge-onglet"); if(!j) return;
     const cle = o.dataset.onglet, ks = cle === "pieces" ? P.map((_, k) => k) : P.map((p, k) => p.onglets.includes(cle) ? k : -1).filter((k) => k >= 0);
     if(!ks.length){ j.hidden = true; return; }
@@ -947,7 +948,7 @@ async function suiteAnalyse(){
   }
   ["protections", "louees", "valeur", "groupe", "urbanisme", "batiments", "filiation"].forEach((k) => { const n = $("n-" + k); if(n && n.textContent === "…") n.textContent = "!"; n && n.classList.remove("attente"); });
   PROG.actif = false; majJauges();
-  niveauVin(2); $("encours").classList.add("fini"); document.title = PROG.titre;
+  niveauVin(5); $("encours").classList.add("fini"); document.title = PROG.titre;
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
   enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
   texte.textContent = "✓ Analyse terminée en " + Math.max(1, Math.round((Date.now() - PROG.debut) / 60000)) + " min" + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
