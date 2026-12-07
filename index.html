@@ -327,10 +327,8 @@
      dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
      onglets Parcelles et Groupe), couleurs ardoise (bordeaux réduit à un filet, plus de rose pâle), filiation : mention
      « Information manquante », onglet gardé dans les versions, tableau dans le rapport de l’étude. -->
-<!-- envoi 73 (05/12/2026, JFD « comme dans MARTEAU ») : jeton Google de la connexion du matin, pour appeler HISTO
-     (le client GSI d'abord, puis acces.js de MORNING) -->
-<script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="https://connexion-omega.vercel.app/acces.js" defer></script>
+<!-- envoi 75 (07/12/2026) : HISTO est interrogé PAR LE RELAIS (histo-sand /relais.html), arbitrage du 21/10/2026 : le client
+     Google de l'étude est plein, VITIS ne s'y déclare pas. Le client GSI et acces.js de l'envoi 73 ne sont plus chargés. -->
 </head>
 <body>
 <header>
@@ -547,10 +545,10 @@
     <div data-panneau="filiation" hidden>
       <div class="explication">Filiation cadastrale de chaque parcelle détenue, lue par HISTO dans les documents de filiation informatisés (DFI) de la DGFiP : de quel mouvement (division, réunion, remaniement, lotissement) la parcelle est issue, et jusqu’à quelle année la filiation remonte. Voyant vert : filiation trentenaire atteinte au cadastre. Voyant jaune : filiation arrêtée avant trente ans, commune non chargée ou parcelle introuvable. Une parcelle issue d’un mouvement cadastral dans les trente ans est signalée en jaune, et jamais plus : HISTO n’est qu’un appui, l’état hypothécaire fait foi. Le DFI ne porte ni contenance ancienne ni référence de publicité foncière.</div>
       <div class="etat" id="etat-filiation" aria-live="polite"></div>
-      <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-filiation-connexion" hidden>Se connecter à Google et lire la filiation</button></div>
+      <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-filiation-connexion" hidden>Autoriser la lecture de la filiation (compte Google de l’étude)</button></div>
       <div class="chiffres" id="chiffres-filiation" style="margin:10px 0"></div>
       <div class="defile"><table id="t-filiation" style="min-width:760px"><thead><tr><th>Parcelle</th><th>Commune</th><th>Filiation</th><th class="n">Remonte jusqu’à</th><th>Mouvement dans les trente ans</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), appelé avec votre connexion Google du matin. Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
+      <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), appelé par son relais avec votre compte Google de l’étude. Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
     </div>
 
     <div data-panneau="groupe" hidden>
@@ -2835,39 +2833,67 @@ $("b-batiments-tout").addEventListener("click", () => batiments(true));
 
 /* ---------- envoi 73 (05/12/2026, JFD « ok ça et tout le reste ») : HISTO branché comme dans MARTEAU ----------
    Appel d'office en fin d'analyse sur toutes les parcelles détenues : POST histo-sand /api/filiation, lots de 100, trois à la
-   fois, avec le jeton Google de la connexion du matin (FidalAcces.jeton). Jamais bloquant : sans jeton ou sans HISTO,
+   fois, par le relais de HISTO depuis l'envoi 75 (le jeton Google reste dans le relais). Jamais bloquant : sans accord ou sans HISTO,
    l'onglet le dit et propose la connexion. Voyant de la famille « Propriété et périmètre » (alerte 47, jaune et jamais plus)
    pour toute parcelle issue d'un mouvement cadastral dans les trente ans (premier niveau, comme MARTEAU), avec la phrase
    « vérifier que le titre la vise sous sa référence actuelle, l'état hypothécaire faisant foi ». Les besoins de HISTO
    (état hypothécaire, document d'arpentage) passent dans les pièces à réclamer. */
-const HISTO_URL = "https://histo-sand.vercel.app/api/filiation";
 const LIB_MOTIF_HISTO = {"trentenaire": "trentenaire atteinte", "trentenaire-informatisation": "trentenaire (commune informatisée depuis plus de trente ans)",
   "aucun-mouvement-depuis-informatisation": "aucun mouvement depuis l’informatisation, il y a plus de trente ans", "arret-avant-30-ans": "filiation arrêtée avant trente ans",
   "aucun-mouvement": "aucun mouvement connu, informatisation de moins de trente ans", "commune-non-chargee": "commune non chargée dans HISTO", "introuvable": "parcelle introuvable au DFI"};
 const refHistoVitis = (p) => ({insee: p.ref.slice(0, 5), prefixe: p.ref.slice(5, 8), section: p.ref.slice(8, 10), numero: p.ref.slice(10, 14), identifiant: p.ref});
-async function jetonGoogle(interactif){
-  if(!window.FidalAcces || !FidalAcces.jeton) return null;
-  try{ return await FidalAcces.jeton(interactif ? {interactif: true} : undefined); }catch(e){ return null; }
+/* envoi 75 (07/12/2026) : appel par le RELAIS de HISTO (même mécanique que SUIVI et ASSISTANT). Le relais, logé sur une adresse
+   déjà autorisée chez Google, demande le jeton et interroge /api/filiation ; VITIS ne voit jamais le jeton. Cadre invisible
+   pour la demande silencieuse ; si l'accord Google manque, un bouton ouvre le relais dans une petite fenêtre. */
+const RELAIS_HISTO = "https://histo-sand.vercel.app/relais.html", ORIGINE_RELAIS = new URL(RELAIS_HISTO).origin;
+const RH = {actif: null, n: 0, attentes: {}, prets: []};
+window.addEventListener("message", (ev) => {
+  const m = ev.data; if(!m || !m.fidalRelais || ev.origin !== ORIGINE_RELAIS) return;
+  if(m.fidalRelais === "pret"){ RH.prets.slice().forEach((f) => f(ev)); return; }
+  if(m.fidalRelais === "reponse" && RH.attentes[m.n]){ const f = RH.attentes[m.n]; delete RH.attentes[m.n]; f(m); } });
+function relaisPret(source, delai){
+  return new Promise((res) => { let fini = false;
+    const f = (ev) => { if(ev.source === source() && !fini){ fini = true; RH.prets.splice(RH.prets.indexOf(f), 1); res(ev); } };
+    RH.prets.push(f);
+    setTimeout(() => { if(!fini){ fini = true; RH.prets.splice(RH.prets.indexOf(f), 1); res(null); } }, delai); });
+}
+async function ouvrirRelaisHisto(){
+  if(RH.actif) return RH.actif;
+  const cadre = document.createElement("iframe");
+  cadre.src = RELAIS_HISTO; cadre.title = "relais de HISTO"; cadre.setAttribute("aria-hidden", "true"); cadre.tabIndex = -1;
+  cadre.style.cssText = "position:absolute;width:0;height:0;border:0;visibility:hidden";
+  const attente = relaisPret(() => cadre.contentWindow, 10000);
+  document.body.appendChild(cadre);
+  const ev = await attente;
+  if(!ev){ cadre.remove(); throw new Error("relais de HISTO injoignable"); }
+  return (RH.actif = {cible: cadre.contentWindow, origine: ev.origin, cadre});
+}
+async function appelRelaisHisto(op){
+  const r = await ouvrirRelaisHisto();
+  return new Promise((res, rej) => { const n = ++RH.n;
+    const minuterie = setTimeout(() => { delete RH.attentes[n]; rej(new Error("le relais de HISTO ne répond plus")); }, 90000);
+    RH.attentes[n] = (m) => { clearTimeout(minuterie); if(m.ok) return res(m.resultat); const e = new Error(m.erreur || "erreur du relais"); e.accord = !!m.accord; rej(e); };
+    r.cible.postMessage(Object.assign({}, op, {fidalRelais: "appel", n}), r.origine); });
 }
 async function filiation(interactif){
   const parcelles = (ETAT.parcelles || []).filter((p) => /^\w{14}$/.test(p.ref || ""));
   $("b-filiation-connexion").hidden = true;
   if(!parcelles.length){ etat("etat-filiation", "Aucune parcelle détenue à interroger."); $("n-filiation").textContent = "0"; return; }
-  const jeton = await jetonGoogle(interactif);
-  if(!jeton){ etat("etat-filiation", (window.FidalAcces ? "Pas de jeton Google : ouvrez la connexion du matin, ou cliquez ci-dessous." : "Connexion Google indisponible sur ce poste.") + " Analyse sans HISTO.", true);
-    $("b-filiation-connexion").hidden = !window.FidalAcces; $("n-filiation").textContent = "—"; return; }
   const parRef = new Map(parcelles.map((p) => [p.ref, p])), lots = [];
   for(let i = 0; i < parcelles.length; i += 100) lots.push(parcelles.slice(i, i + 100).map(refHistoVitis));
-  const resultats = [], echecs = []; let faits = 0, situation = null;
+  const resultats = [], echecs = []; let faits = 0, situation = null, accord = false;
   const unLot = async (lot) => {
-    try{ const r = await fetch(HISTO_URL, {method: "POST", headers: {"Content-Type": "application/json", Authorization: "Bearer " + jeton}, body: JSON.stringify({appelant: "vitis", references: lot})});
-      const j = await r.json(); if(!r.ok) throw new Error((j.erreur && j.erreur.message) || "HISTO " + r.status);
+    try{ const j = await appelRelaisHisto({op: "filiation", appelant: "vitis", references: lot});
       situation = (j.histo && j.histo.situation_dfi) || situation; resultats.push(...(j.resultats || []));
-    }catch(e){ echecs.push(e.message || String(e)); }
+    }catch(e){ if(e.accord) accord = true; echecs.push(e.message || String(e)); }
     faits++; etat("etat-filiation", "Filiation cadastrale (HISTO) : lot " + faits + " sur " + lots.length + "…"); };
-  for(let i = 0; i < lots.length; i += 3) await Promise.all(lots.slice(i, i + 3).map(unLot));
+  etat("etat-filiation", "Filiation cadastrale (HISTO) : lecture…");
+  await unLot(lots[0]);   /* le premier lot seul : si l'accord Google manque, on s'arrête là et on propose le bouton */
+  if(accord){ etat("etat-filiation", "L’accord Google manque pour lire la filiation : cliquez sur le bouton ci-dessous, puis choisissez votre compte de l’étude. Analyse sans HISTO en attendant.", true);
+    $("b-filiation-connexion").hidden = false; $("n-filiation").textContent = "—"; return; }
+  for(let i = 1; i < lots.length; i += 3) await Promise.all(lots.slice(i, i + 3).map(unLot));
   if(!resultats.length){ etat("etat-filiation", "HISTO sans réponse : " + [...new Set(echecs)].join(" ; ") + ". Analyse sans HISTO.", true);
-    $("b-filiation-connexion").hidden = !/jeton|connexion/i.test(echecs.join(" ")); $("n-filiation").textContent = "!"; return; }
+    $("b-filiation-connexion").hidden = false; $("n-filiation").textContent = "!"; return; }
   const lignes = resultats.map((x) => {
     const ref = x.identifiant || "", p = parRef.get(ref) || {}, arbre = Array.isArray(x.arbre) ? x.arbre : [];
     const erreur = x.statut !== "traite", e = x.etat_dfi || {};
@@ -2905,7 +2931,18 @@ function afficherFiliation(){
     || '<tr><td colspan="6" class="aide">Aucune réponse de HISTO.</td></tr>';
   $("n-filiation").textContent = L.length - nv;
 }
-$("b-filiation-connexion").addEventListener("click", () => filiation(true));
+/* envoi 75 : le bouton ouvre le relais dans une petite fenêtre (accord Google), puis la lecture passe par cette fenêtre */
+$("b-filiation-connexion").addEventListener("click", () => {
+  const fen = window.open(RELAIS_HISTO + "?fenetre=1", "relaisHistoFidal", "width=520,height=440");
+  if(!fen){ etat("etat-filiation", "La petite fenêtre a été bloquée par le navigateur : autorisez les fenêtres pour VITIS, puis recommencez.", true); return; }
+  etat("etat-filiation", "Accord Google en cours dans la petite fenêtre…");
+  relaisPret(() => fen, 180000).then(async (ev) => {
+    if(!ev){ etat("etat-filiation", "L’accord Google n’a pas été donné.", true); return; }
+    const ancien = RH.actif; RH.actif = {cible: fen, origine: ev.origin, cadre: null};
+    try{ await filiation(true); }
+    finally{ try{ fen.postMessage({fidalRelais: "appel", op: "fermer"}, ev.origin); }catch(e){}
+      if(ancien && ancien.cadre) ancien.cadre.remove(); RH.actif = null; } });
+});
 
 
 /* ---------- envoi 11 (30/11/2026) : branchement de RISQUES (portefeuille en mode différé) ----------
