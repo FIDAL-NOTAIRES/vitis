@@ -510,6 +510,14 @@
   /* envoi 4 : boîte de choix des fonds du plan lisible en thème sombre */
   .leaflet-control-layers{background:#fff !important;color:#1E1418 !important;border-radius:8px !important}
   .leaflet-control-layers label,.leaflet-control-layers span{color:#1E1418 !important;font-size:13px}
+  /* envoi 128 (JFD, 07/12/2026 : « on ne voit aucun texte ») : la règle générale des blocs « section » de la page peignait en sombre
+     la liste du sélecteur de fonds de la carte ; elle est neutralisée ici. La légende passe sur la carte, en haut à droite. */
+  .leaflet-control-layers section{background:transparent !important;border:0 !important;border-radius:0 !important;padding:0 !important;margin:0 !important}
+  .leaflet-control-layers{padding:8px 12px !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important;border:0 !important}
+  .leaflet-control.legende-carte{background:rgba(255,255,255,.94);color:#1E1418;border-radius:8px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.35);
+    display:flex;flex-direction:column;gap:4px;margin:0 10px 0 0;font-size:12.5px;max-width:250px;clear:right}
+  .leaflet-control.legende-carte span{display:flex;align-items:center;gap:7px;color:#1E1418;line-height:1.3}
+  .leaflet-control.legende-carte i{flex:none}
   .leaflet-popup-content{color:#1E1418}
   /* ---------- envoi 74 (07/12/2026) : onglet Synthèse — barre du dossier, pièces qu'on n'a pas encore, sept familles ---------- */
   .syn-barre{display:flex;flex-wrap:wrap;align-items:center;gap:16px 24px;background:var(--papier);border:1px solid var(--trait);border-bottom:3px solid var(--bordeaux);border-radius:12px;padding:16px 22px;margin:4px 0 16px}
@@ -926,7 +934,7 @@
         <button type="button" class="b second" id="b-imprimer">Imprimer le plan</button>
       </div>
       <div class="carte" id="carte"></div>
-      <div class="legende">
+      <div class="legende" id="legende-carte">
         <span><i style="background:rgba(94,18,36,.38);border-color:#5E1224"></i>Parcelle détenue, en vigne</span>
         <span><i style="background:rgba(107,98,102,.18);border-color:#6B6266"></i>Parcelle détenue, autre nature</span>
         <span><i style="background:transparent;border-color:#00C2EE;border-width:2px"></i>Parcelle à regarder (onglet Écarts)</span>
@@ -2036,7 +2044,8 @@ async function analyser(){
   etat("etat-analyse", fait + " parcelle" + (fait > 1 ? "s" : "") + " analysée" + (fait > 1 ? "s" : "") + (erreurs ? ", dont " + erreurs + " sans réponse (onglet Écarts)" : "") + ".");
   $("b-analyser").disabled = $("b-analyser-2").disabled = false; $("barre").hidden = true;
   ETAT.faites.add(3); normaliserRpg(); afficher(); allerA(3);
-  ETAT.plan = null; if(ETAT.carte){ ETAT.carte.remove(); ETAT.carte = null; }
+  ETAT.plan = null; if(ETAT.carte){ const leg = $("legende-carte"), ct = $("carte"); ETAT.carte.remove(); ETAT.carte = null;
+    if(leg && ct){ leg.classList.remove("leaflet-control", "legende-carte"); ct.after(leg); } }   /* envoi 128 : la légende survit à la carte */
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
   $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
@@ -2447,6 +2456,10 @@ async function ouvrirPlan(){
     ETAT.carte = L.map("carte", {layers: [photo, cadastre], zoomSnap: 0.5});
     L.control.layers({"Photographies aériennes": photo, "Plan IGN": plan}, {"Plan cadastral": cadastre}, {collapsed: false}).addTo(ETAT.carte);
     L.control.scale({imperial: false}).addTo(ETAT.carte);
+    /* envoi 128 : la légende entre dans la carte, en haut à droite, sous le choix des fonds */
+    const leg = $("legende-carte");
+    if(leg){ const Ctl = L.Control.extend({onAdd: () => { leg.classList.add("leaflet-control", "legende-carte"); L.DomEvent.disableClickPropagation(leg); L.DomEvent.disableScrollPropagation(leg); return leg; }});
+      new Ctl({position: "topright"}).addTo(ETAT.carte); }
     ETAT.calque = L.featureGroup().addTo(ETAT.carte);
   }
   dessinerPlan();
