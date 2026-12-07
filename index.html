@@ -352,6 +352,16 @@
   .pendant button.premier{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
   .pendant button.premier:hover{filter:brightness(1.12);background:var(--bordeaux)}
   .encours[hidden] + .pendant,.encours.fini + .pendant{display:none}
+  /* envoi 106 : état des risques commandé d'office ; son avancement se lit dans le bandeau de fin */
+  .encours .risques-b{all:unset;box-sizing:border-box;display:none;cursor:pointer;font:600 13px/1.3 "Segoe UI",system-ui,sans-serif;padding:4px 11px;border:1px solid var(--trait);border-radius:999px;color:var(--gris);white-space:nowrap}
+  .encours.fini .risques-b{display:inline-block;grid-column:2;justify-self:start}
+  .encours.replie .risques-b{margin-left:auto}
+  .encours .risques-b.pret{color:var(--vert);border-color:var(--vert)}
+  .encours .risques-b.alerte{color:var(--orange);border-color:var(--orange)}
+  .encours .risques-b.encours-r{animation:clignote 1.6s ease-in-out infinite}
+  .encours .risques-b:hover{background:var(--bordeaux-clair)}
+  .encours .risques-b:focus-visible{outline:2px solid var(--bordeaux);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){.encours .risques-b.encours-r{animation:none}}
   .onglet{position:relative}
   .onglet .jauge-onglet{position:absolute;left:8px;right:8px;bottom:-3px;height:5px;border-radius:3px;background:var(--trait);overflow:hidden;transition:opacity .8s ease 1.2s}
   .onglet .jauge-onglet i{display:block;height:100%;width:0;background:var(--bordeaux);transition:width .5s ease}
@@ -559,7 +569,7 @@
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><button type="button" class="risques-b" id="encours-risques" title="Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"></button><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
     <div class="pendant" id="pendant" aria-label="À faire pendant l’analyse"><span class="pendant-t">Pendant ce temps</span><button type="button" class="premier" data-pendant="demandes" title="Ouvre l’onglet Demande de pièces : attribuer chaque pièce à un destinataire et générer les courriels">Demander les pièces</button><button type="button" data-pendant="depot" title="Choisir les PDF reçus : VITIS les lit et marque les pièces reçues">Déposer des pièces reçues (PDF)</button><button type="button" data-pendant="contacts" title="Coordonnées du client, de l’avocat, du notaire et du collaborateur, dans l’onglet Demande de pièces">Compléter les coordonnées des destinataires</button><button type="button" data-pendant="fiche" title="N° Kivia, opération envisagée, délai de l’audit, signature prévue">Vérifier la fiche du dossier</button><button type="button" data-pendant="journal" title="Ce qui a été fait sur ce dossier, et par qui">Consulter le journal du dossier</button></div>
   </div>
 
@@ -1216,6 +1226,7 @@ async function suiteAnalyse(){
   const attente = (cles, oui) => cles.forEach((k) => { const n = $("n-" + k); if(!n) return; n.classList.toggle("attente", oui); if(oui) n.textContent = "…"; });
   attente(["protections", "louees", "valeur", "groupe", "urbanisme", "batiments", "filiation"], true);
   if(!PROG.actif) progDebut();
+  risquesAuto();   /* envoi 106 : la liste des parcelles est arrêtée, RISQUES part en parallèle */
   const cases = [...$("encours-cases").children];
   if(cases[0]) cases[0].className = "faite";
   for(let i = 0; i < ETAPES_SUITE.length; i++){
@@ -1232,7 +1243,8 @@ async function suiteAnalyse(){
   enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
   /* envoi 100 (JFD : « le temps exact que ça a pris ») : durée à la seconde, et non plus arrondie à la minute */
   const dureeS = Math.max(1, Math.round((Date.now() - PROG.debut) / 1000)), dureeTexte = (dureeS >= 60 ? Math.floor(dureeS / 60) + " min " : "") + (dureeS % 60) + " s";
-  texte.textContent = "✓ Analyse terminée en " + dureeTexte + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ". L’état des risques se commande à part, dans l’onglet Protections.";
+  texte.textContent = "✓ Analyse terminée en " + dureeTexte + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ".";
+  majRisquesBandeau();
   /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
      un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
   /* envoi 96 : sans erreur, les deux verres trinquent d'abord (quatre secondes), puis le bandeau se replie */
@@ -1241,6 +1253,9 @@ async function suiteAnalyse(){
   e94FinAnalyse();
 }
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
+$("encours-risques").addEventListener("click", (ev) => { ev.stopPropagation(); const R = ETAT.risques;
+  onglet("protections"); const c = $("b-risques"), bloc = c && c.closest("details"); if(bloc) bloc.open = true; if(c) setTimeout(() => c.scrollIntoView({behavior: "smooth", block: "center"}), 60);
+  if(R && R.interrompu && R.interroger && !R.fin){ c.disabled = true; lancerSuiviRisques(); } });
 /* envoi 104 : raccourcis du bandeau « Pendant ce temps ». L'analyse continue : on ne fait que changer d'onglet ou ouvrir un bloc. */
 $("pendant").addEventListener("click", (ev) => {
   const b = ev.target.closest("[data-pendant]"); if(!b) return;
@@ -3358,35 +3373,70 @@ verifierAccordGoogle();
    Un bien = une commune (groupes repris tels quels par RISQUES, qui sort une parcelle divergente en bien distinct). */
 const RISQUES = "https://risques.vercel.app";
 const refRisques = (ref) => ref.slice(0, 5) + "-" + ref.slice(5, 8) + "-" + ref.slice(8, ref.length - 4).padStart(2, "0") + "-" + ref.slice(-4);
-$("b-risques").addEventListener("click", async () => {
+/* envoi 106 (07/12/2026, JFD : « est-ce qu'on ne générerait pas l'état des risques systématiquement ? », puis « ok ») : l'état des
+   risques est commandé d'office dès la fin de la première étape de l'analyse et avance en parallèle ; il n'entre ni dans le pourcentage
+   ni dans le temps restant. Il n'est pas commandé de nouveau si un état existe déjà pour la même société et les mêmes parcelles
+   depuis l'ouverture de la page (RISQUES_GARDE). Le bouton de l'onglet Protections reste, pour commander de nouveau à la main. */
+var RISQUES_GARDE = null;
+const cleRisques = () => (ETAT.societe ? ETAT.societe.siren : "") + "|" + [...ETAT.resultats.keys()].sort().join(",");
+function majRisquesBandeau(){
+  const z = $("encours-risques"); if(!z) return; const R = ETAT.risques;
+  let t = "État des risques : à commander dans l’onglet Protections", cl = "";
+  if(R && R.fin){ t = "✓ État des risques prêt — l’ouvrir"; cl = "pret"; }
+  else if(R && R.interrompu){ t = "État des risques : suivi interrompu — le reprendre"; cl = "alerte"; }
+  else if(R && (R.travail || R.envoi)){ t = "État des risques en cours…"; cl = "encours-r"; }
+  else if(R && R.refus){ t = "État des risques : " + R.refus; cl = "alerte"; }
+  z.textContent = t; z.className = "risques-b" + (cl ? " " + cl : "");
+}
+function risquesAuto(){
+  try{
+    const cle = cleRisques(); if(!ETAT.resultats.size) return;
+    if(RISQUES_GARDE && RISQUES_GARDE.cle === cle && RISQUES_GARDE.R && !RISQUES_GARDE.R.refus){   /* même société, mêmes parcelles : on reprend l'état déjà commandé */
+      ETAT.risques = RISQUES_GARDE.R; ETAT.risques.interrompu = false;
+      if(ETAT.risques.fin) afficherRisques(); else if(ETAT.risques.interroger){ $("b-risques").disabled = true; lancerSuiviRisques(); }
+      majRisquesBandeau(); return; }
+    commanderRisques(true);
+  }catch(e){ console.error("VITIS, état des risques d'office :", e); }
+}
+$("b-risques").addEventListener("click", () => { const R = ETAT.risques;
+  if(R && R.interrompu && R.interroger && !R.fin){ $("b-risques").disabled = true; lancerSuiviRisques(); } else commanderRisques(false); });
+async function commanderRisques(auto){
   const b = $("b-risques"); b.disabled = true;
+  if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   const refs = [...ETAT.resultats.keys()];
   if(!refs.length){ etat("etat-risques", "Lancez d’abord l’analyse.", true); b.disabled = false; return; }
-  if(refs.length > 400){ etat("etat-risques", refs.length + " parcelles : RISQUES en accepte 400 au plus par commande. Mettez l’interrupteur du haut sur « Vignes seules » et relancez l’analyse.", true); b.disabled = false; return; }
+  if(refs.length > 400){ etat("etat-risques", refs.length + " parcelles : RISQUES en accepte 400 au plus par commande" + (auto ? ", l’état des risques n’a donc pas été commandé d’office" : "") + ". Mettez l’interrupteur du haut sur « Vignes seules » et relancez l’analyse.", true); b.disabled = false;
+    ETAT.risques = {refus: "plus de 400 parcelles, à commander en « Vignes seules »"}; majRisquesBandeau(); return; }
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), communes = new Map();
   refs.forEach((r) => { const k = r.slice(0, 5); const e = communes.get(k) || {nom: (parRef.get(r) || {}).commune || k, parcelles: []}; e.parcelles.push(refRisques(r)); communes.set(k, e); });
   const ordre = [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom));
-  ETAT.risques = {communes: ordre.map(([k, e], i) => ({numero: String(i + 1), commune: e.nom, n: e.parcelles.length}))};
-  etat("etat-risques", "Commande envoyée à RISQUES…");
+  ETAT.risques = {communes: ordre.map(([k, e], i) => ({numero: String(i + 1), commune: e.nom, n: e.parcelles.length})), envoi: true, auto: !!auto};
+  const R0 = ETAT.risques; RISQUES_GARDE = {cle: cleRisques(), R: R0}; majRisquesBandeau();
+  etat("etat-risques", (auto ? "Commande envoyée d’office à RISQUES…" : "Commande envoyée à RISQUES…"));
   try{
     const r = await fetch(RISQUES + "/api/portefeuille", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({societe: ETAT.societe ? ETAT.societe.denomination : null, appelant: "VITIS", dossier: ETAT.societe ? "SIREN " + ETAT.societe.siren : null,
         groupes: ordre.map(([k, e], i) => ({numero: String(i + 1), parcelles: e.parcelles}))})});
     const d = await r.json(); if(r.status !== 202 && !r.ok) throw new Error(d.cause || "erreur " + r.status);
-    ETAT.risques.travail = d.travail; ETAT.risques.interroger = d.interroger || (RISQUES + "/api/portefeuille?travail=" + d.travail);
-    suivreRisques();
-  }catch(x){ etat("etat-risques", "RISQUES indisponible : " + (x.message || x), true); b.disabled = false; }
-});
-async function suivreRisques(){
+    R0.envoi = false; R0.travail = d.travail; R0.interroger = d.interroger || (RISQUES + "/api/portefeuille?travail=" + d.travail);
+    if(ETAT.risques !== R0) return;   /* une nouvelle analyse a commencé entre-temps : elle reprendra cet état (RISQUES_GARDE) */
+    lancerSuiviRisques();
+  }catch(x){ etat("etat-risques", "RISQUES indisponible : " + (x.message || x), true); b.disabled = false; if(RISQUES_GARDE && RISQUES_GARDE.R === R0) RISQUES_GARDE = null; if(ETAT.risques === R0){ ETAT.risques = {refus: "RISQUES indisponible, à commander dans l’onglet Protections"}; majRisquesBandeau(); } }
+}
+function lancerSuiviRisques(){ const R = ETAT.risques; if(!R || !R.interroger) return; R.jeton = (R.jeton || 0) + 1; R.interrompu = false; majRisquesBandeau(); suivreRisques(R.jeton); }
+async function suivreRisques(jeton){
   const R = ETAT.risques; if(!R || !R.interroger) return;
   try{
     const r = await fetch(R.interroger), d = await r.json();
+    if(ETAT.risques !== R || R.jeton !== jeton) return;   /* envoi 106 : une nouvelle analyse ou une reprise a pris le relais */
     if(d.statut === "termine"){ R.fin = d; afficherRisques(); return; }
     if(d.statut === "expire" || d.statut === "echec" || !r.ok) throw new Error(d.cause || d.statut || "erreur " + r.status);
     etat("etat-risques", "RISQUES travaille" + (d.phase ? " (" + d.phase + (d.total ? ", " + (d.fait || 0) + " / " + d.total : "") + ")" : "") + "… " + (d.message || ""));
   }catch(x){ etat("etat-risques", "Suivi interrompu : " + (x.message || x) + ". Le travail continue côté RISQUES : cliquez de nouveau pour reprendre.", true);
-    $("b-risques").disabled = false; $("b-risques").textContent = "Reprendre le suivi"; $("b-risques").onclick = () => { $("b-risques").disabled = true; suivreRisques(); }; return; }
-  ETAT.risquesMinuterie = setTimeout(suivreRisques, 3000);
+    if(ETAT.risques !== R || R.jeton !== jeton) return;
+    R.interrompu = true; majRisquesBandeau();
+    $("b-risques").disabled = false; $("b-risques").textContent = "Reprendre le suivi"; return; }
+  ETAT.risquesMinuterie = setTimeout(() => suivreRisques(jeton), 3000);
 }
 function afficherRisques(){
   const R = ETAT.risques, F = R.fin, nomBien = (numero) => { const base = String(numero).split(".")[0], c = R.communes.find((x) => x.numero === base); return (c ? c.commune : "bien " + numero) + (String(numero).includes(".") ? " (bien " + numero + ", parcelle divergente)" : ""); };
@@ -3398,7 +3448,7 @@ function afficherRisques(){
     + concerne.map((b) => { const e = (F.erps || []).find((x) => String(x.numero) === String(b.numero));
       return "<tr><td>" + echap(b.nom) + (b.jaune ? ' <span class="ecart">documentation incomplète</span>' : "") + "</td><td>" + (b.rubriques.map((x) => echap(x.intitule) + (x.maximal ? " <b>(niveau maximal)</b>" : "")).join("<br>") || "aucune") + "</td><td>" + (e ? '<a href="' + echap(e.url) + '" target="_blank" rel="noopener">ERP</a>' : "—") + "</td></tr>"; }).join("")
     + "</tbody></table></div>";
-  $("b-risques").disabled = false; $("b-risques").textContent = "Commander de nouveau";
+  $("b-risques").disabled = false; $("b-risques").textContent = "Commander de nouveau"; majRisquesBandeau();
 }
 
 /* ---------- envoi 4 (30/11/2026) : rapport d'audit Word — bibliothèque docx 8.5.0 et /rapport.js chargés au premier clic ---------- */
