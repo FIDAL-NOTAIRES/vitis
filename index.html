@@ -253,6 +253,9 @@
   .encours .cases i{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#E8F0C0,#A9BC6A 70%);box-shadow:inset -1px -2px 3px rgba(0,0,0,.25);transition:background .6s}
   .encours .cases i.faite{background:radial-gradient(circle at 35% 30%,#C77FA8,#5A1440 70%)}
   .encours .cases i.courante{background:radial-gradient(circle at 35% 30%,#E3B5CF,#9A3D72 70%);animation:clignote 1s ease-in-out infinite}
+  .encours .durees{grid-column:1 / -1;font-size:12.5px;color:inherit;opacity:.9;margin-top:2px}
+  .encours .durees summary{cursor:pointer;width:max-content}
+  .encours .durees ol{margin:4px 0 0 18px;padding:0;columns:2;column-gap:28px}
   .encours .cases i.erreur{background:radial-gradient(circle at 35% 30%,#F6C99A,#C06A14 70%)}
   .encours.fini{background:var(--papier);color:var(--texte);border:2px solid var(--bordeaux);box-shadow:none;font-size:15px}
   .encours.fini .vague{animation:none}
@@ -643,7 +646,7 @@
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
-    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><button type="button" class="risques-b" id="encours-risques" title="Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"></button><button type="button" class="risques-b" id="encours-controle" title="Contrôle : toutes les pièces déposées ont-elles été lues, enregistrées, et reprises dans la dernière version du dossier ?">Vérifier les pièces du dossier</button><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span></div>
+    <div class="encours" id="encours" hidden aria-live="polite"><svg class="verre" viewBox="0 -12 134 96" aria-hidden="true"><!-- envoi 100 (07/12/2026, JFD : « ça ne fait pas réaliste, je veux du vin qui coule depuis la bouteille », puis « revois la taille de la bouteille pour qu'elle corresponde à la taille du verre, on n'est pas obligé de voir toute la bouteille ») : bouteille bordelaise penchée, à l'échelle du verre et coupée par le cadre, filet de vin plein qui tombe en arc dans le verre, remous au point de chute ; à la fin, sans erreur, la bouteille se retire et deux verres trinquent. Envoi 102 : à 50 % la bouteille passe au second verre, qui se remplit à son tour ; les deux verres pleins trinquent. --><defs><clipPath id="coupe-vin"><path d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/></clipPath><linearGradient id="robe-vin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--robe-haut)"/><stop offset="1" style="stop-color:var(--robe-bas)"/></linearGradient><linearGradient id="verre-bouteille" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2E5C45"/><stop offset=".45" stop-color="#143325"/><stop offset="1" stop-color="#081A12"/></linearGradient></defs><g class="verseur"><g class="filet"><path class="filet-vin" d="M67.3 14.8C74.5 15.4 79.5 20 79.7 31V51H76.5V31C76.3 25.2 72.2 21.6 64.7 19.7Z"/><path class="filet-reflet" d="M67 16.6C73.6 17.6 78 21.6 78.2 31V50" fill="none" stroke="#fff" stroke-width=".7" stroke-linecap="round"/></g><g transform="translate(66 17) rotate(28) scale(1.7)"><g class="bouteille"><path class="bt-corps" d="M.6-2.3H-1.4V-1.9H-12.5C-15.5-1.9-16.4-6.2-20.4-6.2H-44Q-46.6-6.2-46.6-3.6V3.6Q-46.6 6.2-44 6.2H-20.4C-16.4 6.2-15.5 1.9-12.5 1.9H-1.4V2.3H.6Z" fill="url(#verre-bouteille)"/><path class="bt-reflet" d="M-43.6-4.3H-21C-17.8-4.3-16.4-.9-13-.9H-2.2" fill="none" stroke="#fff" stroke-width=".9" stroke-linecap="round"/><rect class="bt-capsule" x="-9.5" y="-1.95" width="8.2" height="3.9"/><rect class="bt-etiquette" x="-41" y="-6.2" width="16" height="12.4"/><path d="M-37.5-3.2v6.4M-34.6-2.4v4.8M-31.6-3.2v6.4M-28.6-2v4" stroke="#6E1F30" stroke-width=".7" fill="none"/></g></g></g><g transform="translate(60 24) scale(.95)"><g class="v1"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g transform="translate(94 24) scale(.95)"><g class="v2"><path class="buvant" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z"/><g clip-path="url(#coupe-vin)"><g id="vin2" transform="translate(0 24)"><path class="vague" d="M0 6q5-2.4 10 0t10 0 10 0 10 0 10 0 10 0V40H0z" fill="url(#robe-vin)"/><ellipse class="remous" cx="19" cy="6" rx="3.6" ry="1" fill="none" stroke="#fff" stroke-width=".6"/><circle class="goutte" cx="22.4" cy="4.6" r=".8" fill="#fff"/></g></g><path class="contour" d="M10 3C7.2 9.5 5.4 14.8 7.4 20.2 9.4 25.6 14.4 28.6 20 28.6S30.6 25.6 32.6 20.2C34.6 14.8 32.8 9.5 30 3Z" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path class="reflet" d="M11.6 7.5C9.9 12.4 9.3 16.2 10.6 19.6" fill="none" stroke-width="1.3" stroke-linecap="round"/><path class="contour" d="M20 28.6V46.4" fill="none" stroke-width="1.6" stroke-linecap="round"/><ellipse class="contour" cx="20" cy="48.6" rx="9.6" ry="2.3" fill="none" stroke-width="1.6"/></g></g><g class="eclat" fill="none" stroke-width="1.4" stroke-linecap="round"><path d="M96.2 20v-6.5M90.6 22.4l-4.2-4.2M101.8 22.4l4.2-4.2"/></g></svg><span id="encours-texte"></span><button type="button" class="risques-b" id="encours-risques" title="Ouvrir l’onglet Protections, où se trouvent le rapport et les états des risques"></button><button type="button" class="risques-b" id="encours-controle" title="Contrôle : toutes les pièces déposées ont-elles été lues, enregistrées, et reprises dans la dernière version du dossier ?">Vérifier les pièces du dossier</button><span class="cases" id="encours-cases" aria-hidden="true"></span><span class="jauge" aria-hidden="true"><i id="encours-jauge"></i></span><span class="pct" id="encours-pct"></span><span class="reste" id="encours-reste"></span><details class="durees" id="encours-durees" hidden><summary>Durée de chaque étape</summary><div id="encours-durees-l"></div></details></div>
     <div class="pendant" id="pendant" aria-label="Actions du dossier"><span class="pendant-t"><span class="pt-pendant">Pendant ce temps</span><span class="pt-fini">Actions du dossier</span></span><div class="pendant-g"><span class="pendant-s">Pièces</span><button type="button" class="premier" data-pendant="demandes" title="Ouvre l’onglet Demande de pièces : attribuer chaque pièce à un destinataire et générer les courriels">Faire les demandes de pièces</button><button type="button" data-pendant="depot" title="Choisir les PDF reçus : VITIS les lit et marque les pièces reçues">Déposer des pièces reçues</button></div><div class="pendant-g"><span class="pendant-s">Dossier</span><button type="button" data-pendant="contacts" title="Coordonnées du client, de l’avocat, du notaire et du collaborateur, dans l’onglet Demande de pièces">Compléter les membres du dossier</button><button type="button" data-pendant="fiche" title="N° Kivia, opération envisagée, délai de l’audit, signature prévue">Vérifier la fiche du dossier</button><button type="button" data-pendant="journal" title="Ce qui a été fait sur ce dossier, et par qui">Consulter le journal du dossier</button></div></div>
   </div>
   <!-- envoi 114 (07/12/2026, JFD) : quand on ouvre la fiche du dossier depuis « Pendant ce temps », sa saisie vient ici, juste sous le bandeau -->
@@ -2074,8 +2077,8 @@ function niveauxVin(glob){
 var PROG = {actif: false, phases: [], i: -1, sub: 0, debut: 0, titre: ""};
 function progDebut(){
   PROG.phases = [{nom: "appellations et surfaces", onglets: ["synthese", "parcelles", "ecarts", "plan"]}].concat(ETAPES_SUITE.map(([nom]) => ({nom, onglets: ONGLETS_ETAPE[nom] || []})));
-  PROG.actif = true; PROG.faits = null; PROG.debut = Date.now(); PROG.reste = null; PROG.glob = 0;
-  if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) afficherReste(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
+  PROG.actif = true; PROG.faits = null; PROG.debut = Date.now(); PROG.debuts = {0: Date.now()}; PROG.durees = {}; PROG.n = (ETAT.parcelles || []).filter((p) => !$("vignes-seules").checked || p.vigne).length; const dz = $("encours-durees"); if(dz){ dz.hidden = true; dz.open = false; } PROG.reste = null; PROG.glob = 0;
+  if(PROG.minuterie) clearInterval(PROG.minuterie); PROG.minuterie = setInterval(() => { if(PROG.actif) majJauges(); else { clearInterval(PROG.minuterie); PROG.minuterie = null; } }, 1000);
   PROG.titre = document.title.replace(/^\(\d+\/\d+\) /, "");
   const bandeau = $("encours"); bandeau.hidden = false; bandeau.classList.remove("fini", "replie", "sante", "second", "passe"); clearTimeout(PROG.repli); bandeau.title = ""; PROG.finLe = 0; controleRaz();
   $("encours-cases").innerHTML = PROG.phases.map(() => "<i></i>").join("");
@@ -2084,17 +2087,56 @@ function progDebut(){
     j.classList.remove("pleine"); j.hidden = true; });
   progEtape(0);
 }
+/* envoi 126 (JFD : « le système de points rouges et jaunes n'est plus cohérent ») : les étapes finissant dans le désordre, les points
+   ne désignent plus une étape précise ; ils se lisent de gauche à droite : étapes finies (rubis foncé, orange si erreur), puis
+   étapes en cours (qui clignotent), puis étapes à venir (grains clairs). */
+function majPoints(){
+  const cases = [...$("encours-cases").children], P = PROG.phases || []; if(!cases.length || !PROG.faits) return;
+  const finies = [...PROG.faits].length, err = (PROG.erreurs || 0), cours = Object.keys(PROG.debuts || {}).filter((k) => !PROG.faits.has(+k)).length;
+  cases.forEach((c, k) => { c.className = k < finies - err ? "faite" : k < finies ? "erreur" : k < finies + cours ? "courante" : ""; });
+  const noms = P.map((p) => p.nom);
+  cases.forEach((c) => { c.title = ""; });
+  if(cases[0]) cases[0].parentElement.title = finies + " étape" + (finies > 1 ? "s" : "") + " finie" + (finies > 1 ? "s" : "") + " sur " + noms.length + (cours ? ", " + cours + " en cours" : "");
+}
 function progEtape(i){
   PROG.i = i; PROG.sub = 0; const P = PROG.phases, cases = [...$("encours-cases").children];
   if(cases[i]) cases[i].className = "courante";
   $("encours-texte").textContent = "Analyse en cours — étape " + (i + 1) + " sur " + P.length + " : " + P[i].nom + "…";
   document.title = "(" + (i + 1) + "/" + P.length + ") " + PROG.titre; majJauges();
 }
+/* envoi 126 (07/12/2026, JFD : « l'estimatif du temps n'est pas cohérent ») : depuis que les étapes tournent en même temps, le temps
+   restant n'est plus la SOMME des étapes restantes mais la plus longue des CHAÎNES restantes. Chaque étape a une durée attendue
+   (secondes par parcelle mesurées à la dernière analyse sur ce poste, à défaut les poids relevés sur Lascombes) ; pour une étape en
+   cours, on retire le temps déjà passé. Le pourcentage = temps écoulé / (écoulé + restant), si bien que jauge, verres et minutes
+   restantes disent la même chose. */
+const DUREES_CLE = "vitis.durees";
+function dureeAttendue(nom){
+  const n = Math.max(1, PROG.n || 1); let parP = null;
+  try{ const m = JSON.parse(localStorage.getItem(DUREES_CLE) || "{}"); if(m[nom] > 0) parP = m[nom]; }catch(e){}
+  if(parP == null){ parP = (POIDS_ETAPE[nom] || 2) / 277; if(nom === "appellations et surfaces" || nom === "protections réglementaires") parP /= 2.5; }
+  return Math.max(1, parP * n);
+}
+function resteAttendu(){
+  const P = PROG.phases, now = Date.now(); if(!P || !P.length) return 0;
+  const passe = (k) => PROG.debuts && PROG.debuts[k] ? (now - PROG.debuts[k]) / 1000 : 0;
+  const finEst = new Map();
+  const fin = (k) => { if(finEst.has(k)) return finEst.get(k);
+    let v; const nom = P[k].nom, att = dureeAttendue(nom);
+    if(PROG.faits && PROG.faits.has(k)) v = 0;
+    else if(PROG.debuts && PROG.debuts[k]) v = Math.max(2, att - passe(k));
+    else { const deps = k === 0 ? [] : [0].concat((DEPEND_ETAPE[nom] || []).map((d) => P.findIndex((p) => p.nom === d)).filter((x) => x > 0));
+      v = att + Math.max(0, ...deps.map(fin)); }
+    finEst.set(k, v); return v; };
+  return Math.max(0, ...P.map((_, k) => fin(k)));
+}
 function majJauges(){
   const P = PROG.phases, n = P.length; if(!n) return;
-  const frac = (k) => !PROG.actif ? 1 : PROG.faits ? (PROG.faits.has(k) ? 1 : 0) : k < PROG.i ? 1 : k === PROG.i ? PROG.sub : 0;   /* envoi 125 : étapes en parallèle, comptées une à une */
-  const poids = (k) => POIDS_ETAPE[P[k].nom] || 2, total = P.reduce((s, _, k) => s + poids(k), 0);
-  const glob = P.reduce((s, _, k) => s + poids(k) * frac(k), 0) / total, pc = Math.min(100, Math.round(glob * 100));
+  const frac = (k) => { if(!PROG.actif || (PROG.faits && PROG.faits.has(k))) return 1;
+    if(PROG.debuts && PROG.debuts[k]) return Math.min(0.95, (Date.now() - PROG.debuts[k]) / 1000 / dureeAttendue(P[k].nom));
+    return 0; };
+  const ecoule = (Date.now() - (PROG.debut || Date.now())) / 1000, reste = resteAttendu();
+  const glob = !PROG.actif ? 1 : Math.min(0.99, ecoule / Math.max(1, ecoule + reste)), pc = Math.min(100, Math.round(glob * 100));
+  PROG.resteBrut = reste; majPoints();
   $("encours-pct").textContent = pc + " %"; PROG.glob = glob; afficherReste(); $("encours-jauge").style.width = (glob * 100).toFixed(1) + "%";
   niveauxVin(glob);   /* envoi 76 : verre vide à 24, rempli aux deux tiers à 5 ; envoi 102 : deux verres */
   document.querySelectorAll(".onglet").forEach((o) => { const j = o.querySelector(".jauge-onglet"); if(!j) return;
@@ -2109,9 +2151,9 @@ function majJauges(){
 function afficherReste(){
   const el = $("encours-reste"); if(!el) return;
   if(!PROG.actif){ el.textContent = ""; return; }
-  const ecoule = (Date.now() - PROG.debut) / 1000, g = PROG.glob || 0;
-  if(ecoule < 10 || g < 0.05){ el.textContent = "estimation en cours…"; return; }
-  const brut = ecoule / g * (1 - g); PROG.reste = PROG.reste == null ? brut : 0.7 * PROG.reste + 0.3 * brut;
+  const ecoule = (Date.now() - PROG.debut) / 1000;
+  if(ecoule < 5){ el.textContent = "estimation en cours…"; return; }
+  const brut = resteAttendu(); PROG.reste = PROG.reste == null ? brut : 0.6 * PROG.reste + 0.4 * brut;   /* envoi 126 : modèle par chaînes d'étapes */
   const r = Math.max(0, PROG.reste), m = Math.floor(r / 60), sec = Math.round((r % 60) / 15) * 15;
   el.textContent = r < 60 ? "moins d’une minute restante" : "environ " + (sec === 60 ? m + 1 : m) + " min" + (sec && sec < 60 ? " " + sec + " s" : "") + " restante" + ((sec === 60 ? m + 1 : m) > 1 || sec ? "s" : "");
 }
@@ -2124,7 +2166,7 @@ async function suiteAnalyse(){
   const cases = [...$("encours-cases").children];
   if(cases[0]) cases[0].className = "faite";
   /* envoi 125 : planificateur. Une étape part dès que celles dont elle dépend sont finies, six au plus en même temps. */
-  PROG.faits = new Set([0]); majJauges();
+  PROG.faits = new Set([0]); PROG.erreurs = 0; PROG.durees[0] = (Date.now() - PROG.debuts[0]) / 1000; majJauges();
   const nb = ETAPES_SUITE.length, etatEtape = new Array(nb).fill("attente"), finies = new Set(), enCours = new Set();
   const montrer = () => { const noms = ETAPES_SUITE.filter((_, i) => etatEtape[i] === "cours").map(([n]) => n);
     texte.textContent = "Analyse en cours — " + (finies.size + 1) + " étape" + (finies.size ? "s" : "") + " sur " + (nb + 1) + " terminée" + (finies.size ? "s" : "") + (noms.length ? " ; en cours : " + noms.join(", ") + "…" : "…");
@@ -2136,10 +2178,10 @@ async function suiteAnalyse(){
       if(finies.size === nb){ fin(); return; }
       for(let i = 0; i < nb && enCours.size < ETAPES_EN_MEME_TEMPS; i++){
         if(etatEtape[i] !== "attente" || !pret(i)) continue;
-        const [nom, f, cles] = ETAPES_SUITE[i]; etatEtape[i] = "cours"; enCours.add(i); if(cases[i + 1]) cases[i + 1].className = "courante";
-        Promise.resolve().then(f).then(() => { if(cases[i + 1]) cases[i + 1].className = "faite"; },
-          (e) => { if(cases[i + 1]) cases[i + 1].className = "erreur"; enErreur.push(nom + " (" + ((e && e.message) || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); })
-          .then(() => { etatEtape[i] = "finie"; enCours.delete(i); finies.add(nom); PROG.faits.add(i + 1);
+        const [nom, f, cles] = ETAPES_SUITE[i]; etatEtape[i] = "cours"; enCours.add(i); PROG.debuts[i + 1] = Date.now();
+        Promise.resolve().then(f).then(() => {},
+          (e) => { PROG.erreurs = (PROG.erreurs || 0) + 1; enErreur.push(nom + " (" + ((e && e.message) || e) + ")"); console.error("VITIS, étape « " + nom + " » :", e); })
+          .then(() => { etatEtape[i] = "finie"; enCours.delete(i); finies.add(nom); PROG.faits.add(i + 1); PROG.durees[i + 1] = (Date.now() - PROG.debuts[i + 1]) / 1000;
             attente(cles, false); if(groupeFini()) attente(["groupe"], false); majJauges(); montrer(); lancer(); });
       }
       montrer();
@@ -2150,6 +2192,13 @@ async function suiteAnalyse(){
   /* envoi 124 : une pièce lue pendant l'analyse (relevé du casier, attestation de l'INAO…) est reprise avant l'enregistrement */
   if(ETAT.piecesPendant){ ETAT.piecesPendant = false; texte.textContent = "Prise en compte des pièces déposées pendant l’analyse…";
     try{ afficher(); if(ETAT.bareme){ await valoriser(); await valoriserTerres(); } }catch(e){ enErreur.push("reprise des pièces déposées (" + (e.message || e) + ")"); } }
+  /* envoi 126 : durée de chaque étape, gardée sur ce poste (secondes par parcelle) pour l'estimation suivante, et montrée repliée */
+  try{ const P = PROG.phases, n = Math.max(1, PROG.n || 1), m = JSON.parse(localStorage.getItem(DUREES_CLE) || "{}");
+    P.forEach((p, k) => { if(PROG.durees[k] > 0) m[p.nom] = PROG.durees[k] / n; }); localStorage.setItem(DUREES_CLE, JSON.stringify(m)); }catch(e){}
+  { const P = PROG.phases, dz = $("encours-durees"), l = $("encours-durees-l");
+    if(dz && l){ const fs = (x) => x >= 60 ? Math.floor(x / 60) + " min " + Math.round(x % 60) + " s" : (x < 1 ? "moins d’1 s" : Math.round(x) + " s");
+      l.innerHTML = "<ol>" + P.map((p, k) => ({p, k, d: PROG.durees[k]})).filter((x) => x.d != null).sort((a, b) => b.d - a.d)
+        .map((x) => "<li>" + echap(x.p.nom) + " : <b>" + fs(x.d) + "</b></li>").join("") + "</ol>"; dz.hidden = false; } }
   PROG.actif = false; majJauges();
   niveauxVin(1); $("encours").classList.remove("passe"); $("encours").classList.add("fini"); document.title = PROG.titre;
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
@@ -2166,6 +2215,7 @@ async function suiteAnalyse(){
   clearTimeout(PROG.repli); if(!enErreur.length) PROG.repli = setTimeout(() => { const z = $("encours"); if(z.classList.contains("fini") && z.classList.contains("sante")) z.classList.add("replie"); }, 4200);
   e94FinAnalyse();
 }
+$("encours-durees").addEventListener("click", (e) => e.stopPropagation());   /* envoi 126 : déplier les durées ne replie pas le bandeau */
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
 $("encours-risques").addEventListener("click", (ev) => { ev.stopPropagation(); const R = ETAT.risques;
   onglet("protections"); const c = $("b-risques"), bloc = c && c.closest("details"); if(bloc) bloc.open = true; if(c) setTimeout(() => c.scrollIntoView({behavior: "smooth", block: "center"}), 60);
@@ -2287,16 +2337,19 @@ async function protections(){
   const lots = [];
   parCommune.forEach((l) => { for(let i = 0; i < l.length; i += 150) lots.push(l.slice(i, i + 150)); });
   let fait = 0;
-  for(const lot of lots){
-    etat("etat-protections", "Protections : " + fait + " / " + avecGeom.length + " parcelles…");
+  etat("etat-protections", "Protections : 0 / " + avecGeom.length + " parcelles…");
+  /* envoi 126 : l'étape la plus longue (88 s sur Lascombes) ; ses lots (150 parcelles d'une même commune) partent par trois */
+  const unLot = async (lot) => {
     try{
       const r = await fetch("/api/protections", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({parcelles: lot})});
       const d = await r.json(); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
       d.resultats.forEach((x) => ETAT.protections.set(x.ref, x.protections));
       ETAT.protIndispo.push(...(d.indisponibles || []));
     }catch(x){ ETAT.protIndispo.push({commune: lot[0].ref.slice(0, 5), couche: "toutes", motif: x.message || String(x)}); }
-    fait += lot.length;
-  }
+    fait += lot.length; etat("etat-protections", "Protections : " + fait + " / " + avecGeom.length + " parcelles…");
+  };
+  let prochain = 0; const ouvrier = async () => { while(prochain < lots.length) await unLot(lots[prochain++]); };
+  await Promise.all([ouvrier(), ouvrier(), ouvrier()]);
   etat("etat-protections", "");
   afficherProtections();
 }
