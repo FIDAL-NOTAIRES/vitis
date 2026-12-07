@@ -38,15 +38,17 @@
   main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
   /* barre fixe : fil d'étapes + société + bouton */
   .tete{position:sticky;top:0;z-index:5;background:var(--fond);border-bottom:1px solid var(--trait);margin:0 -16px 18px;padding:10px 16px}
-  .etapes{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
-  .etape{all:unset;display:flex;gap:8px;align-items:center;padding:6px 12px 6px 6px;border-radius:999px;font-size:14px;color:var(--gris);cursor:default}
-  .etape .rond{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--trait);font-weight:700;font-size:13px}
-  .etape.faite{color:var(--texte);cursor:pointer}
-  .etape.faite .rond{background:var(--vert);border-color:var(--vert);color:#fff}
+  /* envoi 101 : le fil du dossier remplace les trois ronds numérotés */
+  .etapes{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center;font-size:14px}
+  .etape{all:unset;padding:5px 10px;border-radius:8px;color:var(--gris);cursor:default;border-bottom:2px solid transparent}
+  .etape.faite{color:var(--texte);cursor:pointer;text-decoration:underline;text-decoration-color:var(--trait);text-underline-offset:4px}
   .etape.faite:hover{background:var(--bordeaux-clair)}
-  .etape.active{color:var(--accent-texte);font-weight:600}
-  .etape.active .rond{background:var(--bordeaux);border-color:var(--bordeaux);color:#fff}
-  .fleche{color:var(--trait)}
+  .etape:focus-visible{outline:2px solid var(--bordeaux);outline-offset:2px}
+  .etape.active{color:var(--accent-texte);font-weight:700;border-radius:8px 8px 0 0;border-bottom-color:var(--bordeaux)}
+  .fleche{color:var(--gris)}
+  .fil-nom{font-weight:700;color:var(--texte);max-width:38ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .fil-vues{display:inline-flex;align-items:center;gap:2px}
+  .fil-vues .barre{flex:none;width:1px;height:16px;background:var(--gris);opacity:.6;font-size:0;margin:0 2px}
   .qui{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:8px}
   .qui .nom{font:600 15px Georgia,serif;margin-right:auto}
   .qui .nom small{display:block;font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
@@ -450,8 +452,10 @@
   .reglages .accord{margin:0}
   .reglages #accord-google{flex:1 1 420px}
   .reglages #accord-texte{flex:1 1 240px}
-  .accord.perimetre{flex:none;flex-wrap:nowrap;gap:10px;border-left-color:var(--bordeaux)}
-  .inter.choix,.inter.choix[aria-checked="true"]{background:var(--bordeaux);cursor:pointer}
+  .accord.perimetre{flex:none;flex-wrap:nowrap;gap:10px;border-left-color:var(--gris)}
+  .accord.perimetre.tout{border-left-color:var(--vert)}
+  .inter.choix{background:var(--gris);cursor:pointer}
+  .inter.choix[aria-checked="true"]{background:var(--vert);cursor:pointer}
   .perimetre .cote{color:var(--gris);cursor:pointer;user-select:none}
   .perimetre .cote.actif{color:var(--texte);font-weight:700}
   .perimetre .per-note{flex-basis:100%;font-size:12.5px;color:var(--orange)}
@@ -509,13 +513,14 @@
 <main>
   <div class="reglages">
   <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span><button type="button" class="b" id="b-accord-go" hidden>Activer l’accord Google</button></div>
-  <div class="accord perimetre" id="perimetre" hidden title="Périmètre de l’analyse : les seules parcelles en nature de vigne, ou toutes les parcelles de la société"><span class="cote actif" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="false" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" checked hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
+  <div class="accord perimetre tout" id="perimetre" hidden title="Périmètre de l’analyse : par principe tout le patrimoine foncier de la société ; à défaut, les seules parcelles en nature de vigne"><span class="cote" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="true" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote actif" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
   </div>
   <div class="tete">
-    <nav class="etapes" aria-label="Étapes">
-      <button class="etape active" data-etape="1"><span class="rond">1</span>Société</button><span class="fleche">›</span>
-      <button class="etape" data-etape="2"><span class="rond">2</span>Parcelles</button><span class="fleche">›</span>
-      <button class="etape" data-etape="3"><span class="rond">3</span>Analyse</button>
+    <nav class="etapes" aria-label="Fil du dossier">
+      <button class="etape active" data-etape="1" title="Revenir à la liste des dossiers et à la recherche d’une société">Dossiers</button>
+      <span class="fleche fil-suite" hidden>›</span><span class="fil-nom fil-suite" id="fil-nom" hidden></span>
+      <span class="fleche fil-suite" hidden>›</span>
+      <span class="fil-vues fil-suite" hidden><button class="etape" data-etape="2">Parcelles</button><span class="barre" aria-hidden="true">|</span><button class="etape" data-etape="3">Analyse</button></span>
     </nav>
     <div class="qui" id="qui" hidden>
       <div class="nom" id="qui-societe"></div>
@@ -908,11 +913,16 @@ function etat(id, t, erreur){ $(id).textContent = t || ""; $(id).className = "et
 /* ---------- le fil d'étapes : une seule étape affichée à la fois ---------- */
 function allerA(n){
   [1, 2, 3].forEach((k) => { $("v" + k).hidden = k !== n; });
+  /* envoi 101 (07/12/2026, JFD : « oui ») : fil « Dossiers › SOCIÉTÉ › Parcelles | Analyse » à la place des ronds 1 2 3 */
+  const soc = ETAT.societe;
+  document.querySelectorAll(".fil-suite").forEach((e) => { e.hidden = !soc; });
+  $("fil-nom").textContent = soc ? soc.denomination : ""; $("fil-nom").title = soc ? soc.denomination + " — SIREN " + soc.siren : "";
   document.querySelectorAll(".etape").forEach((b) => {
-    const k = Number(b.dataset.etape);
+    const k = Number(b.dataset.etape), ouverte = k === 1 || ETAT.faites.has(k);
     b.classList.toggle("active", k === n);
-    b.classList.toggle("faite", k !== n && ETAT.faites.has(k));
-    b.querySelector(".rond").textContent = (k !== n && ETAT.faites.has(k)) ? "✓" : String(k);
+    b.classList.toggle("faite", k !== n && ouverte);
+    if(k === n) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+    if(k !== 1) b.title = ouverte ? "" : (k === 2 ? "Les parcelles se chargent…" : "Lancez d’abord l’analyse");
   });
   window.scrollTo({top: 0});
 }
@@ -1040,7 +1050,7 @@ async function choisir(soc, init){
     $("aide-parcelles").textContent = "Source : " + d.source + (d.millesime ? ", millésime " + d.millesime : "") + "." + (d.tronque ? " Liste tronquée par REDPAR." : "")
       + " Le fichier ne connaît que la propriété et les droits réels ou de gestion (usufruit, nue-propriété, emphytéose, bail à construction, gestionnaire…) : le preneur à bail rural, qui n’a qu’un droit personnel, n’y figure jamais. Les vignes exploitées sans être détenues sont repérées après l’analyse, par le croisement avec le registre parcellaire graphique (onglet « Supposées louées ») et par le relevé du casier.";
     etat("etat-parcelles", d.total ? "" : "Aucune parcelle au nom de cette société dans le fichier des propriétaires.");
-    $("vignes-seules").checked = d.vignes > 0; majPerimetre();
+    $("vignes-seules").checked = false; majPerimetre();   /* envoi 101 : par principe, on audite tout le foncier */
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
     $("qui-societe").innerHTML = echap(soc.denomination) + "<small>SIREN " + echap(soc.siren) + " — " + nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne</small>";
     allerA(2);
@@ -1053,7 +1063,7 @@ async function choisir(soc, init){
 function majPerimetre(note){
   const vignes = $("vignes-seules").checked;
   $("b-perimetre").setAttribute("aria-checked", vignes ? "false" : "true");
-  $("per-vignes").classList.toggle("actif", vignes); $("per-tout").classList.toggle("actif", !vignes);
+  $("per-vignes").classList.toggle("actif", vignes); $("per-tout").classList.toggle("actif", !vignes); $("perimetre").classList.toggle("tout", !vignes);
   $("per-note").hidden = !(note && ETAT.resultats && ETAT.resultats.size);
 }
 function choisirPerimetre(vignes){ if($("vignes-seules").checked === vignes) return; $("vignes-seules").checked = vignes; majPerimetre(true); }
