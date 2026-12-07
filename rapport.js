@@ -693,7 +693,8 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       new TextRun({ children: [PageNumber.CURRENT], font: POLICE, size: 16, color: GRIS }), t(" / ", { size: 16, color: GRIS }),
       new TextRun({ children: [PageNumber.TOTAL_PAGES], font: POLICE, size: 16, color: GRIS })] })] });
     const tete = new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: ImageRun
-      ? [new ImageRun({ data: octets(LOGO_FIDAL), transformation: { width: 73, height: 36 } })]
+      /* envoi 83 (07/12/2026, JFD « 1 ») : la note interne porte le nouveau logo réuni, comme le rapport d'audit */
+      ? [new ImageRun({ data: octets(LOGO_REUNI), transformation: { width: 118, height: Math.round(118 * LOGO_REUNI_H / LOGO_REUNI_L) } })]
       : [t("FIDAL Notaires", { size: 16, bold: true, color: ACCENT })] })] });
     return new Document({ creator: "FIDAL Notaires — VITIS", title: "VITIS — note interne — " + (soc.denomination || ""),
       styles: { default: { document: { run: { font: POLICE, size: 20 } } } },
