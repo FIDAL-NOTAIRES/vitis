@@ -596,6 +596,9 @@
   .fam-c details{margin-top:4px;font-size:12.5px}
   .fam-c summary{cursor:pointer;color:var(--accent-texte)}
   .fam-c .v-l{margin:4px 0 0;padding-left:0;list-style:none}
+  .e94-avis{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:3px 0 6px 50px;font-size:12px}
+  .e94-avis .fait{color:var(--texte)}.e94-avis .fait b{color:#9B1B30}
+  .e94-avis .e94-motif input{font-size:12px;padding:3px 6px}
   .fam-niv{font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;color:var(--texte);flex:none;margin-top:3px}
   .accord{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 18px;background:var(--papier);border:1px solid var(--trait);border-left:4px solid #C99A00;border-radius:10px;padding:10px 16px;margin:0 0 12px;font-size:14px}
   .accord.fait{border-left-color:var(--vert)}
@@ -2898,7 +2901,7 @@ function voyants(){
   /* envoi 74 : sept familles en lignes (rond, nom, phrase, niveau) ; le détail des alertes se déplie */
   const NIV_FAM = {canard: "rien", jaune: "faible", orange: "moyen", carmin: "élevé"};
   z.innerHTML = '<div class="syn-t">Les sept familles<small>voyants</small></div><div class="fam-g">' + ETAT.voyants.familles.map((f, i) => '<div class="fam v-' + f.couleur + '" data-fam="' + i + '"><span class="v-rond"></span><div class="fam-c"><b>' + echap(f.nom) + "</b><p>" + echap(f.phrase) + "</p>"
-    + (f.alertes.length ? "<details><summary>" + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") + '</summary><ul class="v-l">' + f.alertes.map((x) => '<li><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul></details>" : "")
+    + (f.alertes.length ? "<details><summary>" + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") + '</summary><ul class="v-l">' + f.alertes.map((x) => '<li data-n="' + x.n + '" data-niv="' + x.niveau + '"><span class="niv niv-' + x.niveau + '">' + LIB_NIVEAU[x.niveau] + "</span> " + echap(x.lib) + " (" + x.nb + ")</li>").join("") + "</ul></details>" : "")
     + '</div><span class="fam-niv">' + NIV_FAM[f.couleur] + "</span></div>").join("") + "</div>"
     + '<p class="aide" style="margin:10px 0 0">Seuls les risques élevés passent sur la note client' + (ETAT.voyants.eleves.length ? " : " + ETAT.voyants.eleves.length + " ici." : " : aucun ici.") + "</p>";
   /* envoi 127 (JFD : « mettre les 7 familles à un autre endroit, avec leur raccourci ») : les familles passent sous les pièces qu'on
@@ -5922,15 +5925,17 @@ function e94NoteReunion(d){
   const blocs = (d.dossiers || []).map((x) => { const o = x.ouverture || {}, P = Object.values(x.pieces || {}), dem = P.filter((p) => p.statut === "demandee");
     const age = (p) => Math.floor((auj - Date.parse(p.demandee_le || 0)) / 864e5), vieux = dem.filter((p) => age(p) > 15), jeunes = dem.filter((p) => age(p) <= 15);
     const a = e94Alerte(x.ouvert_le, o.delai, dem.length), nonDem = (x.compte || {}).orange || 0, gestes = (d.gestes || []).filter((g) => g.siren === x.siren);
-    const points = dem.length + (a && a.niveau ? 1 : 0) + (nonDem ? 1 : 0) + (!o.kivia ? 1 : 0);
+    const cp = x.compteur || {}, signales = Object.entries(cp.avis || {}).filter(([k, v]) => v && v.choix === "alerte" && !(cp.levees || {})[k]).map(([, v]) => v);
+    const points = dem.length + (a && a.niveau ? 1 : 0) + (nonDem ? 1 : 0) + (!o.kivia ? 1 : 0) + signales.length;
     const n = (x.contacts || {}).notaire || {}, c = (x.contacts || {}).collaborateur || {};
     const liste = (l) => "<ul>" + l.map((p) => "<li>" + E(p.libelle || "pièce") + " — demandée le " + e94Jour(p.demandee_le) + (p.dest_nom ? ", destinataire : " + E(p.dest_nom) : "") + " (" + age(p) + " j)" + (p.relances ? ", " + p.relances + " relance" + (p.relances > 1 ? "s" : "") : ", relance à proposer") + "</li>").join("") + "</ul>";
     return {nom: x.denomination || x.siren, points, notaire: [n.prenom, n.nom].filter(Boolean).join(" ") || "Notaire non indiqué", collab: c.sans ? "Sans collaborateur" : ([c.prenom, c.nom].filter(Boolean).join(" ") || "Sans collaborateur"), kivia: o.kivia || "", html: "<section><h2>" + E(x.denomination || x.siren) + " <small>(" + points + " point" + (points > 1 ? "s" : "") + ")</small></h2>"
       + "<p class=\"m\">SIREN " + E(x.siren) + (o.kivia ? " · Kivia n° " + E(o.kivia) : "") + (o.operation ? " · " + E(e94LibOp(o.operation)) : "") + " · notaire : " + E([n.prenom, n.nom].filter(Boolean).join(" ") || "?") + (c.nom ? " · collaborateur : " + E([c.prenom, c.nom].filter(Boolean).join(" ")) : "") + "</p>"
+      + (signales.length ? "<h3>Points signalés au notaire (" + signales.length + ")</h3><ul>" + signales.map((v) => '<li class="sg">' + E(v.libelle || "alerte de risque élevé") + " — signalé par " + E(v.par || "?") + " le " + e94Jour(v.le) + ", à lever par le notaire</li>").join("") + "</ul>" : "")
       + (!o.kivia ? '<p class="al">Fiche du dossier à compléter (numéro Kivia, opération, délai).</p>' : "") + (a && a.niveau ? '<p class="al">' + E(a.texte) + "</p>" : "")
       + (vieux.length ? "<h3>En attente depuis plus de quinze jours (" + vieux.length + ")</h3>" + liste(vieux) : "") + (jeunes.length ? "<h3>En attente depuis moins de quinze jours (" + jeunes.length + ")</h3>" + liste(jeunes) : "")
       + (nonDem ? "<p>" + nonDem + " pièce" + (nonDem > 1 ? "s" : "") + " à demander, non encore demandée" + (nonDem > 1 ? "s" : "") + ".</p>" : "")
-      + (gestes.length ? "<h3>Décisions des huit derniers jours</h3><ul>" + gestes.map((g) => { let t = ""; try{ const j = JSON.parse(g.detail); t = [j.divergence || j.information, j.motif].filter(Boolean).join(" — "); }catch(e){} return "<li>" + E(g.geste) + " par " + E(g.qui || "?") + " le " + e94Jour(g.le) + (t ? " : " + E(t) : "") + "</li>"; }).join("") + "</ul>" : "")
+      + (gestes.length ? "<h3>Décisions des huit derniers jours</h3><ul>" + gestes.map((g) => { let t = ""; try{ const j = JSON.parse(g.detail); t = [j.divergence || j.information || j.alerte, j.motif].filter(Boolean).join(" — "); }catch(e){} return "<li>" + E(g.geste) + " par " + E(g.qui || "?") + " le " + e94Jour(g.le) + (t ? " : " + E(t) : "") + "</li>"; }).join("") + "</ul>" : "")
       + (!points && !gestes.length ? "<p class=\"m\">Rien en attente.</p>" : "") + "</section>"}; });
   /* envoi 99 (07/12/2026, JFD : « dans la marge à gauche ce serait mieux de mettre les réf notaire par notaire et pour chaque notaire
      collab par collab ») : la note est rangée par notaire puis par collaborateur ; la marge de gauche porte le notaire, le
@@ -5954,7 +5959,7 @@ function e94NoteReunion(d){
     + ".rang{display:grid;grid-template-columns:210px minmax(0,1fr);gap:0 22px;border-top:1px solid #C9CED6;padding:12px 0}"
     + "aside{border-right:3px solid #6E1F30;padding-right:14px;font-size:12.5px}aside .mn{font:600 13px Georgia,serif;color:#6E1F30}aside .mc{font-weight:700;margin:2px 0 6px}aside ul{list-style:none;margin:0;padding:0}aside li{margin:0 0 4px;line-height:1.35}aside i{color:#5b6675;font-style:normal}"
     + ".dossiers section{page-break-inside:avoid;margin:0 0 14px}"
-    + ".m{color:#5b6675;margin:2px 0}.al{border-left:4px solid #A01040;padding:4px 10px;margin:6px 0;background:#fbf1f4}ul{margin:2px 0 6px;padding-left:20px}.garde{page-break-after:always}.garde ul ul{margin:0 0 6px}button{font:inherit;padding:6px 14px}"
+    + ".m{color:#5b6675;margin:2px 0}li.sg{color:#A01040}.al{border-left:4px solid #A01040;padding:4px 10px;margin:6px 0;background:#fbf1f4}ul{margin:2px 0 6px;padding-left:20px}.garde{page-break-after:always}.garde ul ul{margin:0 0 6px}button{font:inherit;padding:6px 14px}"
     + "@media print{button{display:none}body{padding:0;max-width:none}.rang{grid-template-columns:150px minmax(0,1fr)}}</style></head><body>"
     + '<div class="garde"><p class="m">FIDAL Notaires — VITIS, audit du patrimoine viticole</p><h1>Note de réunion du ' + E(quand) + '</h1><p class="m">Générée le ' + new Date().toLocaleString("fr-FR") + ". Lecture seule : rien n’est envoyé, les relances sont proposées. Entre parenthèses : le nombre de points en attente.</p><button onclick=\"print()\">Imprimer</button>"
     + "<h3>Par notaire et par collaborateur</h3><ul>" + sommaire + "</ul></div>" + corps + "</body></html>";
@@ -5966,8 +5971,34 @@ $("b-reunion").addEventListener("click", async (e) => { const b = e.currentTarge
   }catch(x){ if(f) f.close(); etat("etat-recherche", "Note de réunion indisponible : " + (x.message || x), true); }
   finally{ b.disabled = false; b.textContent = avant; } });
 
+/* ---------- envoi 147 (07/12/2026, JFD « ok », 23 h 47) : « J'ALERTE LE NOTAIRE / JE N'ALERTE PAS » sur chaque alerte de risque élevé
+   (modèle MARTEAU). Le choix est noté dans le dossier (compteur.avis), donc inscrit au journal chaîné par le serveur (personne,
+   heure, motif) ; « Je n'alerte pas » exige un motif. Le choix NE LÈVE PAS la divergence grave : seul le notaire du dossier la lève
+   dans le compteur. Les alertes signalées et non encore levées remontent dans la note de réunion (« Points signalés au notaire »). */
+function e94Avis(){
+  const z = $("voyants"), D = ETAT.dossier; if(!z) return;
+  z.querySelectorAll(".e94-avis").forEach((x) => x.remove());
+  if(!D || !ETAT.voyants) return;
+  const avis = (D.compteur || {}).avis || {}, levees = (D.compteur || {}).levees || {};
+  z.querySelectorAll('li[data-niv="eleve"]').forEach((li) => { const n = +li.dataset.n, id = "a:" + n, x = ETAT.voyants.alertes.find((a) => a.n === n); if(!x) return;
+    const a = avis[id], l = levees[id], d = document.createElement("div"); d.className = "e94-avis"; li.after(d);
+    if(a) d.innerHTML = '<span class="fait">' + (a.choix === "alerte" ? "<b>Notaire alerté</b>" : "<b>Notaire non alerté</b>") + " par " + echap(a.par || "?") + " le " + e94Jour(a.le)
+      + (a.motif ? " : " + echap(a.motif) : "") + (l ? " — levée par " + echap(l.par || "?") : a.choix === "alerte" ? " — en attente de levée par le notaire" : "") + '</span><button type="button" class="e94-lien" data-refaire="1">Changer</button>';
+    else d.innerHTML = '<button type="button" class="e94-lien" data-choix="alerte">J’alerte le notaire</button><button type="button" class="e94-lien" data-choix="non">Je n’alerte pas</button>';
+    const noter = (choix, motif) => { D.compteur = D.compteur || {}; D.compteur.avis = D.compteur.avis || {};
+      D.compteur.avis[id] = {choix, motif: motif || "", par: moi() || "", le: new Date().toISOString(), libelle: x.lib + " (" + x.nb + ")"}; sauverDossier(); e94Maj(); };
+    d.addEventListener("click", (e) => { const b = e.target.closest("button"); if(!b) return;
+      if(b.dataset.refaire){ d.innerHTML = '<button type="button" class="e94-lien" data-choix="alerte">J’alerte le notaire</button><button type="button" class="e94-lien" data-choix="non">Je n’alerte pas</button>'; return; }
+      if(b.dataset.choix === "alerte"){ noter("alerte", ""); return; }
+      if(b.dataset.choix === "non"){ if(d.querySelector(".e94-motif")) return;
+        const m = document.createElement("div"); m.className = "e94-motif"; m.innerHTML = '<input type="text" placeholder="Motif (obligatoire)"><button type="button" class="b second" data-ok="1">Valider</button>'; d.appendChild(m);
+        const champ = m.querySelector("input"); champ.focus(); return; }
+      if(b.dataset.ok){ const champ = d.querySelector(".e94-motif input"), motif = champ.value.trim();
+        if(motif.length < 4){ champ.style.borderColor = "#FF982D"; champ.focus(); return; } noter("non", motif); } }); });
+}
+
 /* ---------- raccords avec l'existant ---------- */
-function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); }catch(x){ console.error("envoi 94", x); } }
+function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); e94Avis(); }catch(x){ console.error("envoi 94", x); } }
 function e94FinAnalyse(){ e94Locaux(); e94Maj(); }
 { const m = majDemandes; majDemandes = function(){ const r = m.apply(this, arguments); e94Maj(); return r; };
   const v = voyants; voyants = function(){ const r = v.apply(this, arguments); e94Maj(); return r; };
