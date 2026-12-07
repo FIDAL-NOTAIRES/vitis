@@ -354,6 +354,18 @@
   .encours[hidden] + .pendant{display:none}
   /* envoi 115 (07/12/2026, JFD : « ok go ») : la barre reste après l'analyse, à la même place, sous le titre « Actions du dossier » */
   .encours.fini + .pendant .pt-pendant,.encours:not(.fini) + .pendant .pt-fini{display:none}
+  /* envoi 116 (07/12/2026, JFD : « je veux que le texte soit plus lisible, on peut utiliser de la couleur ou une animation ») :
+     pendant l'analyse, le titre devient une pastille rubis (même vin que le bandeau) avec un point qui bat et un reflet qui passe ;
+     après l'analyse, « Actions du dossier » s'écrit en clair, sans animation. Animation coupée si le poste demande moins de mouvement. */
+  .pendant .pendant-t{font-size:14px;letter-spacing:1.4px}
+  .pendant .pt-pendant{position:relative;overflow:hidden;display:inline-flex;align-items:center;gap:9px;padding:6px 14px 6px 12px;border-radius:999px;color:#fff;background:linear-gradient(90deg,#C4203F,#7C0F27);box-shadow:0 2px 8px rgba(124,15,39,.35)}
+  .pendant .pt-pendant::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;flex:none;animation:pt-bat 1.4s ease-in-out infinite}
+  .pendant .pt-pendant::after{content:"";position:absolute;top:0;bottom:0;left:-40%;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:skewX(-20deg);animation:pt-reflet 2.6s ease-in-out infinite}
+  .pendant .pt-fini{font:400 19px/1.25 Georgia,"Times New Roman",serif;letter-spacing:0;text-transform:none;color:var(--texte)}
+  .pendant-s{font-size:14.5px}
+  @keyframes pt-bat{0%,100%{transform:scale(.7);opacity:.55}50%{transform:scale(1.15);opacity:1}}
+  @keyframes pt-reflet{0%{left:-40%}60%,100%{left:120%}}
+  @media (prefers-reduced-motion:reduce){.pendant .pt-pendant::before,.pendant .pt-pendant::after{animation:none}}
   /* envoi 107 (07/12/2026, JFD : « le nom du château il faut le rendre plus lisible, et le pendant ce temps il faut le rendre mieux organisé ») */
   .qui .nom{font:400 27px/1.15 Georgia,"Times New Roman",serif;letter-spacing:.3px;color:var(--texte)}
   .qui .nom small{font-size:13.5px;margin-top:3px;letter-spacing:0}
