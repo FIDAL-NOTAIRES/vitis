@@ -2512,7 +2512,8 @@ async function protections(){
   /* envoi 137 (JFD : « ok pour 4 ») : lots de 40 parcelles voisines (triées par section) au lieu de 150, cinq à la fois : sur
      Lascombes, les deux gros lots de Margaux-Cantenac passaient chacun dans un seul serveur ; ils se répartissent désormais sur
      plusieurs, et la boîte de chaque lot, plus petite, ramène moins de zones à croiser */
-  parCommune.forEach((l) => { l.sort((a, b) => a.ref.localeCompare(b.ref)); for(let i = 0; i < l.length; i += 40) lots.push(l.slice(i, i + 40)); });
+  /* envoi 140 (07/12/2026, JFD « ok ») : protections encore l'étape la plus longue (23 s) → lots de 20, HUIT à la fois */
+  parCommune.forEach((l) => { l.sort((a, b) => a.ref.localeCompare(b.ref)); for(let i = 0; i < l.length; i += 20) lots.push(l.slice(i, i + 20)); });
   let fait = 0;
   etat("etat-protections", "Protections : 0 / " + avecGeom.length + " parcelles…");
   /* envoi 126 : l'étape la plus longue (88 s sur Lascombes) ; ses lots (150 parcelles d'une même commune) partent par trois */
@@ -2526,7 +2527,7 @@ async function protections(){
     fait += lot.length; etat("etat-protections", "Protections : " + fait + " / " + avecGeom.length + " parcelles…");
   };
   let prochain = 0; const ouvrier = async () => { while(prochain < lots.length) await unLot(lots[prochain++]); };
-  await Promise.all([ouvrier(), ouvrier(), ouvrier(), ouvrier(), ouvrier()]);
+  await Promise.all(Array.from({length: 8}, ouvrier));
   etat("etat-protections", "");
   afficherProtections();
 }
