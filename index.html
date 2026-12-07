@@ -693,6 +693,7 @@
       <button type="button" class="b second" id="b-excel" hidden title="Classeur Excel : parcelles, supposées louées, locaux, pièces, justificatifs, journal">Excel</button>
       <button type="button" class="b second" id="b-zip" hidden title="Archive du dossier : classeur Excel, rapport Word s’il peut sortir, lectures des pièces, journal">Dossier (ZIP)</button>
       <button type="button" class="b second" id="b-rapport" hidden title="Rapport d’audit Word (charte FIDAL, bleu nuit)">Rapport Word</button>
+      <button type="button" class="b second" id="b-rapport-en" hidden title="Même rapport d’audit, en anglais, avec l’executive summary en tête">Rapport en anglais</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
     </div>
@@ -2167,7 +2168,7 @@ async function analyser(){
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
-  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
+  $("b-rapport").hidden = $("b-rapport-en").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   /* envoi 125 (07/12/2026, JFD : « sur la rapidité de l'analyse, on peut rien faire ? ») : les lots de 30 parcelles partent par
      trois à la fois (ils partaient un par un) ; l'ordre d'arrivée n'importe pas, chaque résultat est rangé sous sa référence. */
@@ -2193,7 +2194,7 @@ async function analyser(){
     if(leg && ct){ leg.classList.remove("leaflet-control", "legende-carte"); ct.after(leg); } }   /* envoi 128 : la légende survit à la carte */
   await suiteAnalyse();
   if(ETAT.cvi || ETAT.dr || ETAT.inao) afficherCVI();
-  $("b-rapport").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
+  $("b-rapport").hidden = $("b-rapport-en").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = false;   /* envoi 4 : rapport Word, une fois protections et supposées louées connues */
 }
 
 /* ---------- 01/12/2026 (demande de JFD) : enchaînement visible des étapes après l'analyse ----------
@@ -3830,7 +3831,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=39");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=40");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3853,7 +3854,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=39");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=40");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5468,19 +5469,20 @@ async function annexesRapport(suivi){
   return {plans, plansAFaire: false};
 }
 function chargerScript(src){ return new Promise((ok, ko) => { const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => ko(new Error("chargement impossible : " + src)); document.head.appendChild(s); }); }
-$("b-rapport").addEventListener("click", async () => {
-  const b = $("b-rapport"), avant = b.textContent; b.disabled = true; b.textContent = "Rapport en cours…";
+/* envoi 143 (07/12/2026, JFD) : bouton « Rapport en anglais » à côté de « Rapport Word », même rapport, langue « en » */
+["b-rapport", "b-rapport-en"].forEach((idB) => $(idB).addEventListener("click", async () => {
+  const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=39");
-    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport()}));
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=40");
+    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr"}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     const jour = new Date().toISOString().slice(0, 10);
-    a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + jour + ".docx"; a.click();
+    a.download = "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + jour + (en ? "_EN" : "") + ".docx"; a.click();
   }catch(x){ alert("Rapport impossible : " + (x.message || x)); }
   b.disabled = false; b.textContent = avant;
-});
+}));
 
 /* ---------- export du tableau (tableur) ---------- */
 $("b-export").addEventListener("click", () => {
@@ -5686,7 +5688,7 @@ function e94Alertes(){
   z.innerHTML = h.join("");
 }
 /* porte des sorties client : les deux boutons existants ne sont pas touchés, le clic est arrêté avant eux s'il le faut */
-["b-rapport", "b-client"].forEach((id) => $(id).addEventListener("click", (ev) => {
+["b-rapport", "b-rapport-en", "b-client"].forEach((id) => $(id).addEventListener("click", (ev) => {
   const S = e94Sortie(); if(S.ok) return;
   ev.stopImmediatePropagation(); ev.preventDefault(); E94.detail = true; onglet("synthese"); e94Compteur();
   const z = $("e94-compteur"); if(z){ z.scrollIntoView({behavior: "smooth", block: "center"}); z.style.outline = "2px solid var(--carmin)"; setTimeout(() => { z.style.outline = ""; }, 2500); }
@@ -5821,7 +5823,7 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=39");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=40");
         z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
