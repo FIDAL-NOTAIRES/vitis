@@ -6031,7 +6031,7 @@ function e94FinAnalyse(){ e94Locaux(); e94Maj(); }
    ici, numérotées à la suite de FUSION, et ne sont recalculées que si l'une est sans groupe, en conflit de numéro avec FUSION,
    ou si son contour, absent la dernière fois, est maintenant connu. Sans contours (dossier rouvert sans nouvelle analyse), rien
    n'est recalculé : seule la comparaison avec FUSION est faite. */
-const E149 = {BIB: "https://groupes-fidal.vercel.app/groupes.js", pret: null, etat: null, cours: false, relance: null};
+const E149 = {BIB: "https://groupes-livid.vercel.app/groupes.js", pret: null, etat: null, cours: false, relance: null};
 function e149Bib(){
   if(!E149.pret) E149.pret = chargerScript(E149.BIB).then(() => { if(!window.FidalGroupes) throw new Error("bibliothèque des groupes illisible"); return window.FidalGroupes; })
     .catch((e) => { E149.pret = null; throw e; });
