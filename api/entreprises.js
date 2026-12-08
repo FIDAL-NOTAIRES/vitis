@@ -117,6 +117,10 @@ function gestesDossier(avant, apres) {
   // envoi 147 : « J'alerte le notaire / Je n'alerte pas » sur une alerte de risque élevé (nouveau choix ou choix changé)
   for (const [k, e] of Object.entries(cb.avis || {})) { const av = (ca.avis || {})[k];
     if (!av || av.choix !== e.choix || av.le !== e.le) g.push([e.choix === 'alerte' ? 'notaire alerté' : 'notaire non alerté', { alerte: String(e.libelle || k).slice(0, 160), motif: String(e.motif || '').slice(0, 300) || null }]); }
+  // envoi 148 : validation de la version définitive par le notaire associé du dossier, et son retrait
+  { const va = ca.validation || null, vb = cb.validation || null;
+    if (vb && !vb.retiree && (!va || va.retiree || va.le !== vb.le)) g.push(['version définitive validée par le notaire', { taux: vb.taux ?? null }]);
+    else if (vb && vb.retiree && va && !va.retiree) g.push(['validation de la version définitive retirée', { motif: String(vb.motif_retrait || '').slice(0, 300) }]); }
   if (cb.accord && (!ca.accord || ca.accord.le !== cb.accord.le)) g.push([cb.accord.refus ? 'sortie client refusée par le notaire' : 'sortie client autorisée par le notaire', { taux: cb.accord.taux ?? null, motif: String(cb.accord.motif || '').slice(0, 300) }]);
   return g.slice(0, 40);
 }
@@ -192,7 +196,7 @@ async function dossiers(req, res, qui) {
         FROM vitis_dossiers ORDER BY denomination LIMIT 500`;
       const depuis = new Date(Date.now() - 8 * 864e5).toISOString();
       const j = await sql`SELECT siren, le, qui, geste, detail FROM vitis_journal WHERE le >= ${depuis}::timestamptz
-        AND geste IN ('divergence levée', 'information validée à la main', 'notaire alerté', 'notaire non alerté', 'sortie client autorisée par le notaire', 'sortie client refusée par le notaire') ORDER BY id`;
+        AND geste IN ('divergence levée', 'information validée à la main', 'notaire alerté', 'notaire non alerté', 'version définitive validée par le notaire', 'validation de la version définitive retirée', 'sortie client autorisée par le notaire', 'sortie client refusée par le notaire') ORDER BY id`;
       return res.status(200).json({ dossiers: r, gestes: j, le: new Date().toISOString() });
     }
     if (req.method === 'GET' && req.query.lectures != null) {
