@@ -12,6 +12,9 @@
 //                        note de réunion) ; POST {action:"clauses", siren, fichier, extraits, anonymisation} (sens des clauses d'un
 //                        bail par Claude, après anonymisation dans le navigateur) ; chaque geste est inscrit au journal
 //   Depuis l'envoi 87 (07/12/2026), chaque appel exige la connexion CARNET de la personne (voir _acces.js).
+//   envoi 149 (08/12/2026) : POST {action:"groupes", siren, etape:"lire"|"enregistrer", refs, groupes, version} — GROUPES DE
+//                        PARCELLES (unités foncières), repris de FUSION quand il existe, sinon calculés dans le navigateur par
+//                        la bibliothèque commune FidalGroupes ; conservés dans le dossier (donnees.groupes), gestes au journal
 //   GET  ?notaires=1     listes lues dans CARNET (envoi 60, 04/12/2026 ; collaborateurs ajoutés par l'envoi 65) :
 //                        notaires = associés et personnes dont la fonction contient « notaire » ; collaborateurs = les
 //                        autres personnes actives ; variables CARNET_URL et CARNET_CLE (clé de lecture « vitis »)
@@ -123,6 +126,116 @@ function gestesDossier(avant, apres) {
     else if (vb && vb.retiree && va && !va.retiree) g.push(['validation de la version définitive retirée', { motif: String(vb.motif_retrait || '').slice(0, 300) }]); }
   if (cb.accord && (!ca.accord || ca.accord.le !== cb.accord.le)) g.push([cb.accord.refus ? 'sortie client refusée par le notaire' : 'sortie client autorisée par le notaire', { taux: cb.accord.taux ?? null, motif: String(cb.accord.motif || '').slice(0, 300) }]);
   return g.slice(0, 40);
+}
+
+// ---------- envoi 149 (08/12/2026) : GROUPES DE PARCELLES (unités foncières) ----------
+// Arbitrages vocaux de JFD du 08/12/2026, les mêmes que pour MARTEAU :
+//   • MARTEAU et VITIS ont chacun la génération des groupes, avec LA MÊME bibliothèque que FUSION (FidalGroupes, chargée par la
+//     page) : mêmes règles partout, une correction profite aux trois outils ;
+//   • quand la société a un dossier FUSION, SES GROUPES L'EMPORTENT TOUJOURS. À chaque ouverture et à chaque analyse, VITIS
+//     compare ; une discordance se règle tout de suite par ALIGNEMENT D'OFFICE sur FUSION, sans voyant ni validation. Avant
+//     d'aligner, VITIS lit FUSION plus en détail (groupes faits à la main, numérotation définitive, derniers mouvements) ;
+//   • chaque changement est inscrit au journal chaîné avec la date et le détail ; aucun changement, rien au journal.
+// Même base Neon que FUSION : lecture directe de ses tables (fusion_dossier, fusion_parcelle), par référence à 14 caractères.
+// Les groupes ne s'écrivent QUE par cette action : l'enregistrement ordinaire du dossier les conserve tels quels.
+const normeRef = (r) => String(r ?? '').replace(/\s+/g, '').toUpperCase();
+async function lireFusionGroupes(sql, siren, refs) {
+  const [f] = await sql`SELECT id, denomination, etat->>'numerotation_definitive' AS definitive, modifie_le
+                          FROM fusion_dossier WHERE siren = ${siren}`;
+  if (!f) return { affectation: {}, dossier: null };
+  const rangs = await sql`SELECT idu, groupe FROM fusion_parcelle
+                           WHERE dossier_id = ${f.id} AND groupe IS NOT NULL AND idu = ANY(${refs}::text[])`;
+  const affectation = {};
+  for (const x of rangs) affectation[normeRef(x.idu)] = Number(x.groupe);
+  return { affectation, dossier: rangs.length ? { fusion_id: f.id, denomination: f.denomination, definitive: f.definitive || null,
+    modifie_le: f.modifie_le, groupes: new Set(rangs.map((x) => x.groupe)).size, parcelles: rangs.length } : null };
+}
+async function groupes(sql, siren, c, auteur, res) {
+  const refs = [...new Set((Array.isArray(c.refs) ? c.refs : []).map(normeRef).filter((r) => r.length === 14))];
+  if (refs.length > 20000) return res.status(413).json({ erreur: 'trop de parcelles' });
+  const [ligne] = await sql`SELECT donnees FROM vitis_dossiers WHERE siren = ${siren}`;
+  const ancien = (ligne && ligne.donnees && ligne.donnees.groupes) || null;
+  let fusion = { affectation: {}, dossier: null };
+  try { fusion = await lireFusionGroupes(sql, siren, refs); }
+  catch (e) { fusion.cause = 'tables FUSION illisibles : ' + e.message; }
+  if ((c.etape || 'lire') === 'lire') return res.status(200).json({ groupes: ancien, fusion });
+  if (c.etape !== 'enregistrer') return res.status(400).json({ erreur: 'etape attendue : lire | enregistrer' });
+
+  // Découpage proposé par la page ; FUSION l'emporte, revérifié ICI.
+  const perimetre = new Set(refs);
+  const avant = new Map(), sansContourAvant = new Set();
+  for (const g of (ancien && ancien.liste) || []) for (const r of g.refs || []) { avant.set(normeRef(r), Number(g.numero)); if (g.sans_contour) sansContourAvant.add(Number(g.numero)); }
+  const nouveau = new Map(), source = new Map(), sansContour = new Set();
+  for (const g of Array.isArray(c.groupes) ? c.groupes : []) {
+    const n = Number(g.numero);
+    if (!Number.isInteger(n) || n < 1 || n > 9999) continue;
+    if (g.sans_contour) sansContour.add(n);
+    for (const r of g.refs || []) { const k = normeRef(r); if (perimetre.has(k)) nouveau.set(k, n); }
+  }
+  for (const [k, n] of Object.entries(fusion.affectation)) if (perimetre.has(k)) { nouveau.set(k, n); source.set(n, 'FUSION'); sansContour.delete(n); }
+  for (const n of new Set(nouveau.values())) if (!source.has(n)) source.set(n, 'VITIS');
+  // une parcelle du périmètre oubliée par la page garde son groupe, sinon un groupe à elle seule
+  let suivant = Math.max(0, ...nouveau.values(), ...avant.values()) + 1;
+  for (const k of perimetre) if (!nouveau.has(k)) { const n = avant.get(k) || suivant++; nouveau.set(k, n); if (!source.has(n)) source.set(n, 'VITIS'); if (!avant.get(k)) sansContour.add(n); }
+
+  const deplacees = [], discordancesFusion = [];
+  for (const k of perimetre) {
+    const a = avant.has(k) ? avant.get(k) : null, b = nouveau.get(k);
+    if (a === b) continue;
+    deplacees.push({ parcelle: k, avant: a, apres: b });
+    if (a != null && fusion.affectation[k] != null) discordancesFusion.push({ parcelle: k, vitis: a, fusion: b });
+  }
+  const sorties = [...avant.keys()].filter((k) => !perimetre.has(k));   // parcelles qui ne sont plus au périmètre
+  const avantNums = new Set(avant.values()), apresNums = new Set(nouveau.values());
+  const crees = [...apresNums].filter((n) => !avantNums.has(n)).sort((a, b) => a - b);
+  const vides = [...avantNums].filter((n) => !apresNums.has(n)).sort((a, b) => a - b);
+  const premiere = !ancien || !avantNums.size;
+
+  const parNum = new Map();
+  for (const [k, n] of nouveau) (parNum.get(n) || parNum.set(n, []).get(n)).push(k);
+  const liste = [...parNum].sort((a, b) => a[0] - b[0]).map(([n, l]) => ({ numero: n, refs: l.sort(), source: source.get(n),
+    ...(sansContour.has(n) && source.get(n) !== 'FUSION' ? { sans_contour: true } : {}) }));
+  const memeContour = [...apresNums].every((n) => sansContour.has(n) === sansContourAvant.has(n));
+  // un groupe qui change d'origine (sorti de FUSION, ou repris par FUSION sans déplacement) est un changement à consigner
+  const sourceAvant = new Map(((ancien && ancien.liste) || []).map((g) => [Number(g.numero), g.source]));
+  const origines = liste.filter((g) => sourceAvant.has(g.numero) && sourceAvant.get(g.numero) !== g.source)
+    .map((g) => ({ groupe: g.numero, avant: sourceAvant.get(g.numero), apres: g.source }));
+  const etat = { le: new Date().toISOString(), bibliotheque: String(c.version || '').slice(0, 80) || (ancien && ancien.bibliotheque) || null,
+    fusion: fusion.dossier ? { siren, denomination: fusion.dossier.denomination, definitive: fusion.dossier.definitive,
+      modifie_le: fusion.dossier.modifie_le, groupes: fusion.dossier.groupes, parcelles: fusion.dossier.parcelles } : null,
+    fusion_cause: fusion.cause || null, liste };
+
+  if (!deplacees.length && !sorties.length && !origines.length && memeContour && ancien) {
+    // rien n'a bougé : on ne réécrit pas, on ne journalise pas (sinon chaque ouverture encombrerait le journal)
+    return res.status(200).json({ ok: true, changements: 0, groupes: ancien, fusion: fusion.dossier, fusion_cause: fusion.cause || null });
+  }
+
+  // Lecture approfondie de FUSION sur les discordances, avant d'aligner
+  let lectureFusion = null;
+  if (discordancesFusion.length && fusion.dossier) {
+    const nums = [...new Set(discordancesFusion.map((x) => x.fusion))];
+    try {
+      const grs = await sql`SELECT numero, manuel FROM fusion_groupe WHERE dossier_id = ${fusion.dossier.fusion_id} AND numero = ANY(${nums}::int[])`;
+      const mouvements = await sql`SELECT quoi, quand FROM fusion_journal WHERE dossier_id = ${fusion.dossier.fusion_id} ORDER BY quand DESC LIMIT 5`;
+      lectureFusion = { denomination: fusion.dossier.denomination, numerotation_definitive: fusion.dossier.definitive, modifie_le: fusion.dossier.modifie_le,
+        groupes_faits_a_la_main: grs.filter((g) => g.manuel).map((g) => g.numero), derniers_mouvements: mouvements.map((m) => ({ quoi: m.quoi, quand: m.quand })) };
+    } catch (e) { lectureFusion = { cause: 'journal FUSION illisible : ' + e.message }; }
+  }
+
+  await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify({ groupes: etat })}::jsonb)
+    ON CONFLICT (siren) DO UPDATE SET donnees = jsonb_set(vitis_dossiers.donnees, '{groupes}', ${JSON.stringify(etat)}::jsonb, true), maj_le = now()`;
+
+  const detail = { groupes: apresNums.size, depuis_fusion: liste.filter((g) => g.source === 'FUSION').length,
+    calcules: liste.filter((g) => g.source === 'VITIS').length, bibliotheque: etat.bibliotheque, crees, vides,
+    parcelles_deplacees: deplacees.length, sorties_du_perimetre: sorties.length, origines_changees: origines, deplacements: deplacees.slice(0, 120) };
+  let journal;
+  if (premiere) journal = await journaliser(sql, siren, auteur, 'groupes constitués', detail);
+  else if (discordancesFusion.length) journal = await journaliser(sql, siren, auteur, 'groupes alignés d’office sur FUSION (discordance levée)',
+    { ...detail, discordances: discordancesFusion.slice(0, 120), lecture_fusion: lectureFusion });
+  else journal = await journaliser(sql, siren, auteur, 'groupes mis à jour', detail);
+  return res.status(200).json({ ok: true, changements: deplacees.length + sorties.length + origines.length, premiere, discordances: discordancesFusion.length,
+    crees, vides, groupes: etat, fusion: fusion.dossier, fusion_cause: fusion.cause || null,
+    journal: journal && journal.erreur ? { erreur: journal.erreur } : undefined });
 }
 
 // ---------- envoi 94 : SENS DES CLAUSES D'UN BAIL RURAL PAR CLAUDE ----------
@@ -271,6 +384,7 @@ async function dossiers(req, res, qui) {
     }
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+    if (c && c.action === 'groupes') return groupes(sql, siren, c, auteur, res);   // envoi 149
     if (c && c.action === 'lectures') {
       const l = c.donnees && typeof c.donnees === 'object' ? c.donnees : {}, t = JSON.stringify(l);
       if (t.length > 3500000) return res.status(413).json({ erreur: 'lectures trop volumineuses' });
@@ -285,6 +399,8 @@ async function dossiers(req, res, qui) {
     const donnees = c.donnees && typeof c.donnees === 'object' ? c.donnees : {};
     if (JSON.stringify(donnees).length > 500000) return res.status(413).json({ erreur: 'dossier trop volumineux' });
     const ancien = await sql`SELECT donnees FROM vitis_dossiers WHERE siren = ${siren}`;
+    // envoi 149 : les groupes ne s'écrivent que par l'action « groupes » ; une page restée ouverte ne peut pas les écraser
+    if (ancien.length && ancien[0].donnees && ancien[0].donnees.groupes) donnees.groupes = ancien[0].donnees.groupes; else delete donnees.groupes;
     const r = await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify(donnees)}::jsonb)
       ON CONFLICT (siren) DO UPDATE SET denomination = EXCLUDED.denomination, donnees = EXCLUDED.donnees, maj_le = now()
       RETURNING siren, ouvert_le, maj_le`;
