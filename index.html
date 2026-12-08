@@ -648,6 +648,12 @@
   .e94-motif{flex-basis:100%;display:flex;gap:6px}
   .e94-motif input{flex:1;min-width:0;font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte)}
   .e94-bloc{margin-top:14px}
+  /* envoi 149 : groupes de parcelles */
+  .e149 summary{font-weight:600;cursor:pointer}.e149 table{min-width:560px}.e149 td{vertical-align:top}
+  .e149 .refs{font:12px/1.45 ui-monospace,Consolas,monospace;color:var(--gris)}
+  .e149 .src{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--trait)}
+  .e149 .src.fusion{border-color:var(--bordeaux);color:var(--bordeaux)}
+  .e149 .plans-b{font:inherit;font-size:13px;cursor:pointer;padding:3px 11px;border:1px solid var(--bordeaux);border-radius:8px;background:var(--papier);color:var(--bordeaux)}
   .e94-bloc pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:var(--fond);border:1px solid var(--trait);border-radius:8px;padding:8px 10px;margin:6px 0 0;max-height:260px;overflow:auto}
   .e94-j{width:100%;border-collapse:collapse;font-size:13px}.e94-j td{border-top:1px dotted var(--trait);padding:4px 6px;vertical-align:top}
   .hist-pastilles .p-delai{background:var(--carmin)}.hist-pastilles .p-delai.j15{background:#B25F00}
@@ -820,6 +826,9 @@
       <div class="defile"><table id="t-aoc" style="min-width:480px"><thead><tr><th>Appellation</th><th class="n">Parcelles</th><th class="n">Surface comprise (ha)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source des appellations : délimitation parcellaire des AOC viticoles de l’INAO (Licence ouverte), donnée à titre informatif. Les délimitations opposables sont celles des plans de l’INAO ; toutes les appellations ne sont pas encore numérisées.</p>
       </div>
+      <!-- envoi 149 (08/12/2026) : groupes de parcelles (unités foncières), repris de FUSION ou calculés par la bibliothèque commune -->
+      <details class="e94-bloc e149" id="e149-groupes"><summary>Groupes de parcelles (unités foncières) <span class="pastille" id="n-groupes">…</span></summary>
+        <div id="e149-corps"><p class="aide">Les groupes se constituent à la fin de l’analyse.</p></div></details>
       <div class="ligne" style="justify-content:flex-end;margin-bottom:6px"><button type="button" class="b second" id="b-export">Exporter le tableau</button></div>
       <div class="defile"><table id="t-parcelles"><thead><tr><th>Parcelle</th><th>Commune</th><th class="n">Cadastre (m²)</th><th class="n">Dessinée (m²)</th><th class="n">Vigne au registre (m²)</th><th>Appellations (part de la parcelle)</th><th class="n">Hors appellation (m²)</th></tr></thead><tbody></tbody></table></div>
       <p class="aide" id="aide-rpg"></p>
@@ -2388,6 +2397,7 @@ async function suiteAnalyse(){
   $("encours").classList.toggle("sante", !enErreur.length); $("encours").title = "Cliquer pour déplier ou replier";
   clearTimeout(PROG.repli); if(!enErreur.length) PROG.repli = setTimeout(() => { const z = $("encours"); if(z.classList.contains("fini") && z.classList.contains("sante")) z.classList.add("replie"); }, 4200);
   e94FinAnalyse();
+  e149Synchroniser("analyse");   /* envoi 149 : groupes de parcelles, FUSION l'emporte */
 }
 $("encours-durees").addEventListener("click", (e) => e.stopPropagation());   /* envoi 126 : déplier les durées ne replie pas le bandeau */
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
@@ -3221,6 +3231,7 @@ async function chargerDossier(soc, init){
   ETAT.dossier.dernier_acces = new Date().toISOString(); ETAT.dossier.denomination = soc.denomination; if(soc.siege) ETAT.dossier.siege = soc.siege;
   if(!ETAT.dossier.mode) ETAT.dossier.mode = "audit";
   remplirContacts(); majDemandes(); sauverDossier();
+  E149.etat = null; e149Afficher(); setTimeout(() => e149Synchroniser("ouverture"), 1500);   /* envoi 149 : comparaison avec FUSION à chaque ouverture */
   VERS.courante = null; chargerVersions(soc);   /* envoi 49 */
 }
 function sauverDossier(){
@@ -6012,6 +6023,93 @@ function e94Avis(){
 /* ---------- raccords avec l'existant ---------- */
 function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); e94Avis(); }catch(x){ console.error("envoi 94", x); } }
 function e94FinAnalyse(){ e94Locaux(); e94Maj(); }
+/* ---------- envoi 149 (08/12/2026, arbitrages vocaux de JFD du 08/12) : GROUPES DE PARCELLES (unités foncières) ----------
+   MARTEAU et VITIS fabriquent leurs groupes avec la bibliothèque commune de FUSION (FidalGroupes : limite commune d'au moins 1 m,
+   un simple coin ne compte pas, contours décalés de moins de 0,5 m rapprochés, une voie sépare). Quand la société a un dossier
+   FUSION, SES groupes l'emportent toujours : à chaque ouverture et à chaque analyse, VITIS compare et s'aligne d'office, sans
+   voyant ni validation ; le serveur le revérifie et l'inscrit au journal. Les parcelles que FUSION ne couvre pas sont regroupées
+   ici, numérotées à la suite de FUSION, et ne sont recalculées que si l'une est sans groupe, en conflit de numéro avec FUSION,
+   ou si son contour, absent la dernière fois, est maintenant connu. Sans contours (dossier rouvert sans nouvelle analyse), rien
+   n'est recalculé : seule la comparaison avec FUSION est faite. */
+const E149 = {BIB: "https://groupes-fidal.vercel.app/groupes.js", pret: null, etat: null, cours: false, relance: null};
+function e149Bib(){
+  if(!E149.pret) E149.pret = chargerScript(E149.BIB).then(() => { if(!window.FidalGroupes) throw new Error("bibliothèque des groupes illisible"); return window.FidalGroupes; })
+    .catch((e) => { E149.pret = null; throw e; });
+  return E149.pret;
+}
+const e149Norme = (r) => String(r || "").replace(/\s+/g, "").toUpperCase();
+async function e149Appel(corps){
+  const soc = ETAT.societe;
+  const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify(Object.assign({action: "groupes", siren: soc.siren, denomination: soc.denomination}, corps))});
+  const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); return d;
+}
+async function e149Synchroniser(motif){
+  const soc = ETAT.societe; if(!soc) return;
+  if(E149.cours){ E149.relance = motif; return; }   /* une synchronisation tourne : celle-ci sera rejouée à sa fin */
+  const geom = (ref) => { const x = ETAT.resultats && ETAT.resultats.get(ref); return (x && x.geometrie) || null; };
+  const parRef = new Map((ETAT.parcelles || []).map((p) => [e149Norme(p.ref), p]));
+  let refs = [...parRef.keys()].filter((r) => r.length === 14);
+  const stockes = ((ETAT.dossier && ETAT.dossier.groupes) || {}).liste || [];
+  if(!refs.length) refs = [...new Set(stockes.flatMap((g) => g.refs || []).map(e149Norme))];   /* dossier rouvert : le périmètre connu */
+  if(!refs.length){ e149Afficher(); return; }
+  E149.cours = true; e149Afficher();
+  try{
+    const lu = await e149Appel({etape: "lire", refs});
+    const aff = (lu.fusion && lu.fusion.affectation) || {}, nFusion = new Set(Object.values(aff));
+    const avant = new Map(), sansContourAvant = new Set();
+    ((lu.groupes && lu.groupes.liste) || []).forEach((g) => (g.refs || []).forEach((r) => { avant.set(e149Norme(r), g.numero); if(g.sans_contour) sansContourAvant.add(e149Norme(r)); }));
+    const hors = refs.filter((r) => aff[r] == null);
+    const aRefaire = hors.some((r) => !avant.has(r) || nFusion.has(avant.get(r)) || (sansContourAvant.has(r) && geom(r)));
+    const avecContours = hors.some((r) => geom(r));
+    let proposition = [], version = null, perimetre = refs;
+    if(hors.length && aRefaire && avecContours){
+      const B = await e149Bib(), maxF = Math.max(0, ...Object.values(aff));
+      const r = B.regrouper(hors.map((ref) => { const p = parRef.get(ref) || {}; return {ref, commune: ref.slice(0, 5), nomCommune: p.commune || "", geometrie: geom(ref)}; }), {premier: maxF + 1});
+      version = r.version;
+      proposition = r.groupes.map((g) => Object.assign({numero: g.numero, refs: g.refs}, g.sansGeometrie ? {sans_contour: true} : {}));
+    } else {
+      /* on garde le découpage enregistré ; sans contours, les parcelles encore sans groupe attendent la prochaine analyse */
+      const parNum = new Map(); hors.forEach((r) => { if(avant.has(r)) (parNum.get(avant.get(r)) || parNum.set(avant.get(r), []).get(avant.get(r))).push(r); });
+      proposition = [...parNum].map(([n, l]) => Object.assign({numero: n, refs: l}, l.every((r) => sansContourAvant.has(r)) ? {sans_contour: true} : {}));
+      if(!avecContours) perimetre = refs.filter((r) => aff[r] != null || avant.has(r));
+    }
+    const d = await e149Appel({etape: "enregistrer", refs: perimetre, groupes: proposition, version});
+    E149.etat = d; if(ETAT.dossier && d.groupes) ETAT.dossier.groupes = d.groupes;
+  }catch(e){ E149.etat = {erreur: e.message || String(e)}; console.error("VITIS, groupes :", e); }
+  E149.cours = false; e149Afficher();
+  if(E149.relance){ const m = E149.relance; E149.relance = null; if(ETAT.societe === soc) e149Synchroniser(m); }
+}
+function e149Afficher(){
+  const z = $("e149-corps"), n = $("n-groupes"); if(!z) return;
+  const G = (ETAT.dossier && ETAT.dossier.groupes) || null, L = (G && G.liste) || [], E = E149.etat || {};
+  if(n) n.textContent = E149.cours ? "…" : String(L.length);
+  if(E149.cours && !L.length){ z.innerHTML = '<p class="aide">Constitution des groupes en cours…</p>'; return; }
+  if(!L.length){ z.innerHTML = '<p class="aide">' + (E.erreur ? "Groupes non constitués : " + echap(E.erreur) + "." : "Les groupes se constituent à la fin de l’analyse.") + "</p>"; return; }
+  const parRef = new Map((ETAT.parcelles || []).map((p) => [e149Norme(p.ref), p])), nf2 = new Intl.NumberFormat("fr-FR", {maximumFractionDigits: 2});
+  const nbF = L.filter((g) => g.source === "FUSION").length, F = G.fusion;
+  const jour = (t) => { try{ return new Date(t).toLocaleDateString("fr-FR"); }catch(e){ return ""; } };
+  let tete = "<p class=\"aide\" style=\"margin-top:6px\">" + L.length + " groupe" + (L.length > 1 ? "s" : "") + " : "
+    + (nbF ? nbF + " repris de FUSION" + (F && F.definitive ? " (numérotation définitive)" : "") + (L.length - nbF ? ", " : "") : "")
+    + (L.length - nbF ? (L.length - nbF) + " calculé" + (L.length - nbF > 1 ? "s" : "") + " par VITIS avec la bibliothèque commune" + (G.bibliotheque ? " " + echap(G.bibliotheque) : "") : "")
+    + ". Quand un dossier FUSION existe pour la société, ses groupes l’emportent toujours ; toute discordance est alignée d’office et inscrite au journal du dossier."
+    + (G.le ? " Dernière mise à jour le " + jour(G.le) + "." : "") + "</p>";
+  if(G.fusion_cause) tete += '<p class="aide">FUSION n’a pas pu être lu : ' + echap(G.fusion_cause) + ".</p>";
+  if(E.erreur) tete += '<p class="aide">Dernière synchronisation en échec : ' + echap(E.erreur) + ".</p>";
+  if(E.discordances) tete += '<p class="aide"><b>' + E.discordances + " parcelle" + (E.discordances > 1 ? "s" : "") + " réalignée" + (E.discordances > 1 ? "s" : "") + " d’office sur FUSION</b> (voir le journal du dossier).</p>";
+  const lignes = L.map((g) => {
+    const P = g.refs.map((r) => parRef.get(e149Norme(r)) || {ref: r});
+    const communes = [...new Set(P.map((p) => p.commune || String(p.ref).slice(0, 5)))].sort((a, b) => a.localeCompare(b, "fr"));
+    const m2 = P.reduce((t, p) => t + (Number(p.contenance_m2) || 0), 0);
+    const court = g.refs.slice(0, 6).map((r) => String(r).slice(5).replace(/^0+/, "")).join(", ") + (g.refs.length > 6 ? "…" : "");
+    const nom = "Groupe " + String(g.numero).padStart(4, "0") + " — " + communes.join(", ");
+    return "<tr><td><b>" + String(g.numero).padStart(4, "0") + "</b></td><td>" + echap(communes.join(", ")) + "</td><td class=\"n\">" + g.refs.length
+      + '<div class="refs" title="' + echap(g.refs.join(", ")) + '">' + echap(court) + "</div></td><td class=\"n\">" + (m2 ? nf2.format(m2 / 10000) : "—") + "</td>"
+      + '<td><span class="src' + (g.source === "FUSION" ? " fusion" : "") + '">' + (g.source === "FUSION" ? "FUSION" : "VITIS") + "</span>" + (g.sans_contour ? ' <span class="mute">sans contour</span>' : "") + "</td>"
+      + '<td><button type="button" class="plans-b" data-plan-refs="' + g.refs.join(",") + '" data-plan-nom="' + echap(nom) + '" title="Les parcelles du groupe teintées sur un même plan, avec le tableau des contenances (PAINT)">Plan</button></td></tr>';
+  }).join("");
+  z.innerHTML = tete + '<div class="defile"><table><thead><tr><th>Groupe</th><th>Commune(s)</th><th class="n">Parcelles</th><th class="n">Cadastre (ha)</th><th>Origine</th><th></th></tr></thead><tbody>' + lignes + "</tbody></table></div>";
+}
 { const m = majDemandes; majDemandes = function(){ const r = m.apply(this, arguments); e94Maj(); return r; };
   const v = voyants; voyants = function(){ const r = v.apply(this, arguments); e94Maj(); return r; };
   const f = afficherFermages; afficherFermages = function(){ const r = f.apply(this, arguments); e94Titulaires(); return r; };
