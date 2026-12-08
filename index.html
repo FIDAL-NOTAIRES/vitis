@@ -3834,11 +3834,11 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=42");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=43");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
-    const doc = window.VITIS_NOTE_CLIENT(ETAT, window.jspdf.jsPDF, {points, notaire: C.notaire, collaborateur: C.collaborateur, client: C.client});
+    const doc = window.VITIS_NOTE_CLIENT(ETAT, window.jspdf.jsPDF, {points, notaire: C.notaire, collaborateur: C.collaborateur, client: C.client, version: e94Version()});
     const blob = doc.output("blob"), nom = nomNote("client", "pdf");
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
     const soc = ETAT.societe, version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
@@ -3857,7 +3857,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=42");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=43");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5477,8 +5477,8 @@ function chargerScript(src){ return new Promise((ok, ko) => { const s = document
   const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=42");
-    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr"}));
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=43");
+    const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr", version: e94Version()}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
     const jour = new Date().toISOString().slice(0, 10);
@@ -5650,6 +5650,11 @@ function e94Sortie(){
     ? "Justificatifs à " + c.taux + " %, sous le seuil de " + E94.SEUIL + " % : la sortie est bloquée tant que le notaire du dossier ne l’a pas autorisée, avec son motif."
     : "Justificatifs à " + c.taux + " % : la sortie demande l’accord du notaire du dossier."};
 }
+/* envoi 148 (07/12/2026, JFD « ok », 23 h 57) : VALIDATION DE LA VERSION DÉFINITIVE par le notaire associé du dossier (modèle MARTEAU :
+   réserve systématique levable par lui seul). Tant qu'elle n'est pas donnée, rapport Word (français et anglais) et note client portent
+   « version provisoire ». Le bouton ne s'ouvre que si la sortie est possible ; une divergence grave apparue après la validation la retire
+   (inscrit au journal), elle est alors à refaire. */
+function e94Version(){ const v = ((ETAT.dossier || {}).compteur || {}).validation; return v && !v.retiree ? {definitive: true, par: v.par || "", le: v.le} : {definitive: false}; }
 function e94Camembert(c){
   const ordre = ["justifie", "main", "incomplet", "sans", "divergence", "grave"], R = 34, P = 2 * Math.PI * R; let dec = 0;
   const arcs = c.total ? ordre.map((k) => { const part = c.n[k] / c.total * P, a = '<circle cx="45" cy="45" r="' + R + '" fill="none" stroke="' + E94.COUL[k] + '" stroke-width="14" stroke-dasharray="' + part.toFixed(2) + " " + (P - part).toFixed(2) + '" stroke-dashoffset="' + (-dec).toFixed(2) + '" transform="rotate(-90 45 45)"/>'; dec += part; return c.n[k] ? a : ""; }).join("")
@@ -5662,6 +5667,9 @@ function e94Compteur(){
   if(!ETAT.societe || !ETAT.dossier || !ETAT.piecesTexte){ z.hidden = true; return; }
   if(z.querySelector(".e94-motif input") && z.querySelector(".e94-motif input").value) return;   /* un motif est en cours de saisie */
   z.hidden = false; const S = e94Sortie(), c = S.c, notaire = e94EstNotaire(), acc = ((ETAT.dossier || {}).compteur || {}).accord;
+  { const D = ETAT.dossier, v = (D.compteur || {}).validation;
+    if(v && !v.retiree && c.n.grave){ D.compteur.validation = Object.assign({}, v, {retiree: true, retiree_le: new Date().toISOString(), motif_retrait: "divergence grave apparue après la validation"}); sauverDossier(); } }
+  const VAL = e94Version();
   const leg = [["justifie", "appuyées par une pièce lue"], ["main", "validées à la main"], ["incomplet", "pièce lue en partie"], ["sans", "sans pièce"], ["divergence", "contradictions"], ["grave", "divergences graves"]]
     .filter(([k]) => c.n[k]).map(([k, t]) => '<div><i style="background:' + E94.COUL[k] + '"></i>' + c.n[k] + " " + t + "</div>").join("");
   const ligne = (x) => '<li data-info="' + echap(x.id) + '"><span class="lib"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + E94.COUL[x.etat] + '"></i>' + echap(x.libelle)
@@ -5676,6 +5684,8 @@ function e94Compteur(){
     + (!S.ok && S.accord ? (notaire ? '<div class="e94-motif" style="margin-top:6px"><input type="text" id="e94-acc-motif" placeholder="Motif' + (c.taux < E94.SEUIL ? " (obligatoire)" : " (facultatif)") + '"><button type="button" class="b second" id="e94-acc-oui">J’autorise la sortie</button></div>'
       : '<p class="aide" style="margin:6px 0 0">L’accord se donne par le notaire du dossier, connecté à VITIS avec son compte.</p>') : "")
     + (acc && !acc.refus && S.ok && notaire ? '<p style="margin:6px 0 0"><button type="button" class="e94-lien" id="e94-acc-retirer">Retirer mon accord</button></p>' : "")
+    + '<p class="aide" style="margin:8px 0 0">' + (VAL.definitive ? "<b>Version définitive</b>, validée par " + echap(VAL.par || "?") + " le " + e94Jour(VAL.le) + "." + (notaire ? ' <button type="button" class="e94-lien" id="e94-val-retirer">Retirer ma validation</button>' : "")
+      : "<b>Version provisoire</b> : le rapport et la note client le portent tant que le notaire associé du dossier n’a pas validé." + (!S.ok ? "" : notaire ? ' <button type="button" class="b second" id="e94-val-oui">Je valide la version définitive</button>' : " La validation se donne par le notaire du dossier, connecté à VITIS avec son compte.")) + "</p>"
     + '<p style="margin:8px 0 0"><button type="button" class="e94-lien" id="e94-detail">' + (E94.detail ? "Fermer le détail" : "Détail (" + c.total + ")") + "</button></p>"
     + (E94.detail ? '<ul class="e94-liste">' + c.infos.slice().sort((a, b) => tri[a.etat] - tri[b.etat]).map(ligne).join("") + "</ul>" : "");
   $("e94-detail").addEventListener("click", () => { E94.detail = !E94.detail; e94Compteur(); });
@@ -5690,6 +5700,8 @@ function e94Compteur(){
   const oui = $("e94-acc-oui"); if(oui) oui.addEventListener("click", () => { const champ = $("e94-acc-motif"), motif = champ.value.trim();
     if(c.taux < E94.SEUIL && motif.length < 4){ champ.style.borderColor = "#FF982D"; champ.focus(); return; }
     const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif}; champ.value = ""; sauverDossier(); e94Maj(); });
+  const vo = $("e94-val-oui"); if(vo) vo.addEventListener("click", () => { const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.validation = {le: new Date().toISOString(), par: moi() || "", taux: c.taux}; sauverDossier(); e94Maj(); });
+  const vr = $("e94-val-retirer"); if(vr) vr.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.validation = Object.assign({}, D.compteur.validation, {retiree: true, retiree_le: new Date().toISOString(), motif_retrait: "validation retirée par " + (moi() || "?")}); sauverDossier(); e94Maj(); });
   const ret = $("e94-acc-retirer"); if(ret) ret.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif: "accord retiré", refus: true}; sauverDossier(); e94Maj(); });
 }
 function e94Alertes(){
@@ -5837,8 +5849,8 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=42");
-        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=43");
+        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport(), version: e94Version()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
     z.file("lectures_des_pieces.json", JSON.stringify(lecturesGardees(), null, 1)); notes.push("- lectures_des_pieces.json : ce que VITIS a tiré des pièces déposées (les PDF ne sont pas conservés).");
