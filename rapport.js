@@ -717,7 +717,11 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     corps.push(p([t(soc.denomination || "", { size: 36, bold: true })], { align: AlignmentType.CENTER, after: 80 }));
     corps.push(p([t(L("SIREN ") + (soc.siren || ""), { size: 22, color: GRIS })], { align: AlignmentType.CENTER, after: 80 }));
     if (soc.siege) corps.push(p([t(soc.siege, { size: 22, color: GRIS })], { align: AlignmentType.CENTER, after: 600 }));
-    corps.push(p([t(L("Rapport établi le ") + auj(), { size: 22 })], { align: AlignmentType.CENTER, after: 1200 }));
+    corps.push(p([t(L("Rapport établi le ") + auj(), { size: 22 })], { align: AlignmentType.CENTER, after: 300 }));
+    /* envoi 148 (07/12/2026, JFD « ok », 23 h 57) : version provisoire tant que le notaire associé du dossier n'a pas validé */
+    { const VV = (annexes && annexes.version) || {}, jr = VV.le ? new Date(VV.le).toLocaleDateString(EN ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
+      corps.push(p([t(VV.definitive ? (EN ? "Final version, approved by " + (VV.par || "the partner in charge") + (jr ? " on " + jr : "") : "Version définitive, validée par " + (VV.par || "le notaire associé") + (jr ? " le " + jr : ""))
+        : (EN ? "DRAFT — not yet approved by the partner in charge" : "VERSION PROVISOIRE — non encore validée par le notaire associé en charge du dossier"), { size: 22, bold: true, color: VV.definitive ? ACCENT : "9B1B30", brut: true })], { align: AlignmentType.CENTER, after: 900 })); }
     corps.push(p([t(L("Document de travail établi à partir de données publiques (fichier des propriétaires, délimitation parcellaire de l’INAO, registre parcellaire graphique, protections environnementales et patrimoniales). Les faits relevés le sont sans conclusion ; ils appellent les pièces réclamées au client."), { size: 18, italics: true, color: GRIS })], { align: AlignmentType.CENTER }));
     /* envoi 143 (JFD, 22 h 36) : surfaces gardées en ha, a, ca ; équivalence en acres indiquée en tête du rapport anglais */
     if (EN) corps.push(p([t("Areas are given in hectares (ha), ares (a) and centiares (ca), as in French land records: 1 hectare = 2.471 acres; 1 are = 100 m².", { size: 18, italics: true, color: GRIS, brut: true })], { align: AlignmentType.CENTER, before: 200 }));
@@ -1420,6 +1424,11 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     doc.setTextColor(0, 0, 0); doc.setFont("helvetica", "bold"); doc.setFontSize(10.5);
     doc.splitTextToSize(propre("Objet : note d’information sur le patrimoine viticole de la société " + (soc.denomination || "") + (soc.siren ? " (SIREN " + soc.siren + ")" : "")), larg).forEach((l) => { doc.text(l, G, y); y += 5; });
     y += 4;
+    /* envoi 148 : version provisoire tant que le notaire associé du dossier n'a pas validé */
+    { const VV = extra.version || {}; doc.setFontSize(10); doc.setFont("helvetica", "bold");
+      if (VV.definitive) { doc.setTextColor(...NUIT); doc.text(propre("Version définitive, validée par " + (VV.par || "le notaire associé") + (VV.le ? " le " + new Date(VV.le).toLocaleDateString("fr-FR") : "")), G, y); }
+      else { doc.setTextColor(155, 27, 48); doc.text(propre("VERSION PROVISOIRE — non encore validée par le notaire associé en charge du dossier"), G, y); }
+      y += 7; doc.setTextColor(0, 0, 0); }
     const para = (t, o = {}) => {
       doc.setFont("helvetica", o.gras ? "bold" : "normal"); doc.setFontSize(o.taille || 10.5); doc.setTextColor(...(o.couleur || [0, 0, 0]));
       const ls = doc.splitTextToSize(propre(t), larg - (o.retrait || 0));
