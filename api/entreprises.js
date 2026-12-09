@@ -496,7 +496,78 @@ async function notaires(res) {
   }
 }
 
+// ---------- envoi 153 (09/12/2026) : SYNTHÈSE D'ÉQUIPE DU JEUDI — même modèle que MARTEAU (arbitrages de JFD du 08/12) ----------
+// Une tâche planifiée (hors appli) appelle GET /api/entreprises?synthese=1&associe=<initiales ou nom>&cle=<VITIS_CLE_SYNTHESE> puis
+// réunit VITIS et MARTEAU dans UN SEUL brouillon de courriel par réunion, que l'associé envoie lui-même. Règles tranchées :
+//   • dossiers dont l'associé est le notaire, classés PAR COLLABORATEUR ; pour chaque dossier UNE LIGNE puis les POINTS À TRAITER ;
+//   • pièces résumées en UNE LIGNE (« N pièces à obtenir ») ; RIEN DE SENSIBLE (ni nom de personne, ni montant) ; AUCUN NOM D'OUTIL ;
+//   • fabriqué PAR LE CODE, sans IA ; le détail reste derrière le lien (#dossier-SIREN, sous connexion).
+// Dossiers retenus : ceux dont la version définitive n'est pas validée par le notaire (CHOIX DE CLAUDE : VITIS n'a pas de clôture).
+// La clé (variable VITIS_CLE_SYNTHESE, 24 caractères au moins) est exigée : sans elle, rien ne sort. Pas de connexion CARNET ici
+// (appel de machine), d'où le passage avant la garde de la fonction.
+const sansAccentS = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+const plurS = (n, un, plusieurs) => n + ' ' + (n > 1 ? plusieurs : un);
+function trouverPersonneS(personnes, nom) {
+  const n = sansAccentS(nom); if (!n) return null;
+  return personnes.find((p) => sansAccentS(p.initiales) === n)
+    || personnes.find((p) => sansAccentS(p.prenom + ' ' + p.nom) === n || sansAccentS(p.nom + ' ' + p.prenom) === n)
+    || personnes.find((p) => sansAccentS(p.nom) === n) || null;
+}
+async function annuaireS() {
+  const url = String(process.env.CARNET_URL || '').replace(/\/+$/, ''), cle = process.env.CARNET_CLE || '';
+  if (!url || !cle) return [];
+  try { const r = await fetch(url + '/api/carnet?action=lecture', { headers: { 'X-Carnet-Cle': cle } }); const d = await r.json().catch(() => ({}));
+    return r.ok ? (d.personnes || []).filter((p) => p && p.actif !== false) : []; } catch { return []; }
+}
+const parisJour = (d) => new Date(d).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' });
+function echeanceS(ouvert_le, delai) {
+  if (!ouvert_le || !delai) return null;
+  const j = new Date(new Date(ouvert_le).toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }) + 'T12:00:00Z'); j.setUTCDate(j.getUTCDate() + Number(delai)); return j;
+}
+async function syntheseEquipe(res, q) {
+  res.setHeader('Cache-Control', 'no-store');
+  const attendu = String(process.env.VITIS_CLE_SYNTHESE || '');
+  if (attendu.length < 24) return res.status(503).json({ erreur: 'synthèse fermée : VITIS_CLE_SYNTHESE absente sur le projet (24 caractères au moins)' });
+  if (String(q.cle ?? '') !== attendu) { await new Promise((ok) => setTimeout(ok, 600)); return res.status(403).json({ erreur: 'clé refusée' }); }
+  const associe = String(q.associe ?? '').trim();
+  if (!associe) return res.status(400).json({ erreur: 'associe requis (initiales ou nom)' });
+  const sql = base(); await table(sql);
+  const personnes = await annuaireS(), pA = trouverPersonneS(personnes, associe);
+  const noms = new Set([sansAccentS(associe)]);
+  if (pA) { noms.add(sansAccentS(pA.initiales)); noms.add(sansAccentS(pA.prenom + ' ' + pA.nom)); noms.add(sansAccentS(pA.nom)); }
+  const estAssocie = (n) => n && [n.initiales, [n.prenom, n.nom].filter(Boolean).join(' '), n.nom].some((x) => x && noms.has(sansAccentS(x)));
+  const lignes = await sql`SELECT siren, denomination, ouvert_le, donnees FROM vitis_dossiers ORDER BY denomination LIMIT 500`;
+  const urlBase = String(process.env.VITIS_URL || 'https://vitis-pi.vercel.app').replace(/\/+$/, '');
+  const parCollab = new Map(); let nb = 0;
+  for (const d of lignes) {
+    const D = d.donnees || {}, C = D.contacts || {}, cpt = D.compteur || {};
+    if (!estAssocie(C.notaire)) continue;
+    if (cpt.validation && !cpt.validation.retiree) continue;   // version définitive validée : dossier terminé
+    nb++;
+    const E = D.etat_compteur || null, k = D.compte || {}, pieces = (k.orange || 0) + (k.jaune || 0), o = D.ouverture || {};
+    const ech = echeanceS(D.ouvert_le || d.ouvert_le, o.delai), morceaux = [];
+    if (E && E.graves) morceaux.push(plurS(E.graves, 'discordance', 'discordances'));
+    if (E && E.divergences) morceaux.push(plurS(E.divergences, 'point en cours', 'points en cours'));
+    if (pieces) morceaux.push(plurS(pieces, 'pièce à obtenir', 'pièces à obtenir'));
+    const ligne = (morceaux.length ? morceaux.join(', ') : 'rien en attente') + (E && E.taux != null ? ' — justificatifs à ' + E.taux + ' %' : ' — analyse à relancer pour le compteur')
+      + (ech ? " — échéance de l'audit le " + parisJour(ech) : '') + (o.signature ? ' — signature prévue le ' + parisJour(o.signature) : '');
+    const points = (E ? (E.points || []) : []).map((x) => x.lib + ' : ' + (x.grave ? 'discordance' : 'point en cours'));
+    if (pieces) points.push(plurS(pieces, 'pièce à obtenir', 'pièces à obtenir') + (k.jaune ? ' (dont ' + k.jaune + ' demandée' + (k.jaune > 1 ? 's' : '') + ', non reçue' + (k.jaune > 1 ? 's' : '') + ')' : ''));
+    if (cpt.accord && cpt.accord.refus) points.push('Sortie client refusée par le notaire');
+    const col = C.collaborateur || {}, nomCol = col.sans ? '' : [col.prenom, col.nom].filter(Boolean).join(' '), cle = sansAccentS(nomCol) || '—';
+    if (!parCollab.has(cle)) { const p = nomCol ? trouverPersonneS(personnes, nomCol) : null;
+      parCollab.set(cle, { nom: p ? (p.prenom + ' ' + p.nom).trim() : (nomCol || 'Sans collaborateur désigné'), courriel: (p && p.courriel) || col.courriel || null, dossiers: [] }); }
+    parCollab.get(cle).dossiers.push({ reference: d.siren, denomination: d.denomination || '', ligne, points, lien: urlBase + '/#dossier-' + d.siren });
+  }
+  const collaborateurs = [...parCollab.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  return res.status(200).json({ outil: 'VITIS', genere_le: new Date().toISOString(),
+    associe: { cle: associe, nom: pA ? (pA.prenom + ' ' + pA.nom).trim() : associe, courriel: pA && pA.courriel ? pA.courriel : null },
+    destinataires: [...new Set(collaborateurs.map((c) => c.courriel).filter(Boolean))], sans_courriel: collaborateurs.filter((c) => !c.courriel).map((c) => c.nom),
+    dossiers: nb, collaborateurs });
+}
+
 export default async function handler(req, res) {
+  if (req.method === 'GET' && req.query?.synthese != null) return syntheseEquipe(res, req.query);   // envoi 153 : clé, pas de connexion
   // envoi 87 (07/12/2026) : toute la fonction est gardée par CARNET — la page joint la connexion de la personne
   // (en-tête X-Carnet-Jeton) ; sans droit sur VITIS, rien n'est lu ni écrit (dossiers, versions, notes, listes, annuaire).
   const qui = await verifierPersonne(req, 'vitis');
