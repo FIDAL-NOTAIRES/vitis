@@ -642,6 +642,7 @@
   .e94-leg{font-size:13px;line-height:1.6}
   .e94-leg i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
   .e94-liste{list-style:none;margin:8px 0 0;padding:0;font-size:13.5px}
+  .e94-grp-tout>summary,.e94-grp>summary{cursor:pointer;font-size:14px;padding:6px 0}.e94-grp{border-top:1px solid rgba(0,0,0,.08);margin-left:12px}.e94-grp .e94-liste{margin:2px 0 8px}   /* envoi 153 */
   .e94-liste li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline;padding:5px 0;border-top:1px dotted var(--trait)}
   .e94-liste li .lib{flex:1 1 260px;min-width:0}
   .e94-liste small{display:block;color:var(--gris)}
@@ -2842,8 +2843,13 @@ const LIB_NIVEAU = {faible: "faible", moyen: "moyen", eleve: "élevé"}, COULEUR
 const RANG_NIVEAU = {faible: 1, moyen: 2, eleve: 3};
 function alertesDossier(){
   const nb = new Map(), det = new Map();
-  const ajoute = (n, k, d) => { if(!k) return; nb.set(n, (nb.get(n) || 0) + k); if(d) det.set(n, d); };
-  const compte = (liste, test) => (liste || []).filter(test).length;
+  /* envoi 153 (09/12/2026, arbitrage JFD du 08/12 : compteur par groupe) : chaque alerte garde les parcelles en cause — celles des
+     lignes retenues par le dernier compte() fait juste avant ajoute() ; une alerte sans parcelle reste « commune au dossier » */
+  const refsA = new Map(); let derniers = null;
+  const refsDe = (x) => [x && x.ref].concat((x && x.refs) || []).map(e149Norme).filter((r) => r.length === 14);
+  const ajoute = (n, k, d) => { const lus = derniers; derniers = null; if(!k) return; nb.set(n, (nb.get(n) || 0) + k); if(d) det.set(n, d);
+    if(lus){ const S = refsA.get(n) || new Set(); lus.forEach((x) => refsDe(x).forEach((r) => S.add(r))); if(S.size) refsA.set(n, S); } };
+  const compte = (liste, test) => { const r = (liste || []).filter(test); derniers = r; return r.length; };
   const AR = ETAT.aRegarder || [], m = (re) => compte(AR, (x) => x.m.some((t) => re.test(t)));
   ajoute(1, m(/^droit de la société autre/));
   ajoute(6, m(/^surface dessinée différente/));
@@ -2883,7 +2889,7 @@ function alertesDossier(){
   if(AC){ ajoute(34, compte(AC.lignes, (x) => /^sans accès apparent/.test(x.constat))); ajoute(35, compte(AC.lignes, (x) => /^à vérifier/.test(x.constat))); }
   const B = ETAT.batiments && ETAT.batiments.lignes;
   if(B){ /* envoi 72 : lignes regroupées par autorisation ; on compte les constats (préfixés de la parcelle dans un groupe) */
-    const bm = (re) => B.reduce((t, x) => t + (x.constats || []).filter((c) => re.test(c)).length, 0);
+    const bm = (re) => { const n = B.reduce((t, x) => t + (x.constats || []).filter((c) => re.test(c)).length, 0); derniers = B.filter((x) => (x.constats || []).some((c) => re.test(c))); return n; };
     const nbAuts = B.reduce((t, x) => t + (x.autorisations || []).length, 0);
     ajoute(36, nbAuts); ajoute(37, bm(/bâti sans autorisation/)); ajoute(38, bm(/bâti IGN supérieur/)); }
   const P = ETAT.protections;
@@ -2902,7 +2908,7 @@ function alertesDossier(){
   const DV = ETAT.dvf; if(DV && DV.historique) ajoute(44, DV.historique.length);
   if(ETAT.appreciation && (ETAT.appreciation.regles || []).length) ajoute(45, 1);
   const H = ETAT.histo; if(H && H.lignes) ajoute(47, compte(H.lignes, (x) => x.mouvements.length));
-  return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null}));
+  return NIVEAUX_RISQUE.filter((t) => nb.get(t.n)).map((t) => Object.assign({}, t, {nb: nb.get(t.n), detail: det.get(t.n) || null, refs: refsA.has(t.n) ? [...refsA.get(t.n)] : []}));
 }
 function voyants(){
   if(!ETAT.resultats || !ETAT.resultats.size){ ETAT.voyants = null; const r = $("syn-fams"); if(r) r.hidden = true; return; }
@@ -3256,6 +3262,13 @@ function sauverDossier(){
     if(!ETAT.dossier.ouvert_le) ETAT.dossier.ouvert_le = new Date().toISOString();
     { const t = piecesDuDossier().filter((x) => x.statut !== "recue"), j = t.filter((x) => x.statut === "demandee").length;
       ETAT.dossier.compte = {orange: ETAT.piecesTexte ? t.length - j : ((ETAT.dossier.compte || {}).orange || 0), jaune: j}; }
+    /* envoi 153 (courriel de synthèse du jeudi, arbitrages JFD du 08/12) : état du compteur gardé dans le dossier pour la synthèse
+       fabriquée par le serveur. Seulement quand l'analyse est à l'écran (sinon les alertes manquent) ; libellés FIXES, sans nom de
+       personne ni montant : la contradiction d'un bail (nom du preneur) et la procédure collective (nature) sont ramenées au générique. */
+    if(ETAT.voyants && ETAT.piecesTexte){ try{ const c = e94Compte();
+      const sur = (x) => x.id.startsWith("d:preneur") ? "Bail consenti à un autre preneur que la société" : x.id === "g:procedure" ? "Procédure collective publiée au BODACC" : String(x.libelle || "").replace(/\s*\(\d+\)$/, "");
+      ETAT.dossier.etat_compteur = {le: new Date().toISOString(), taux: c.taux, total: c.total, graves: c.n.grave, divergences: c.n.divergence,
+        points: c.infos.filter((x) => x.etat === "grave" || x.etat === "divergence").map((x) => ({lib: sur(x).slice(0, 160), grave: x.etat === "grave"}))}; }catch(x){} }
     try{ localStorage.setItem("vitis-dossier-" + soc.siren, JSON.stringify(ETAT.dossier)); }catch(e){}
     if(ETAT.dossierSource === "navigateur") { majEtatDossier(); return; }
     try{
@@ -3679,6 +3692,8 @@ async function chargerHistorique(){
     HIST.liste = d.dossiers || []; HIST.erreur = null;
   }catch(x){ HIST.erreur = x.message || String(x); }
   HIST.charge = true; afficherHistorique(); proposerDossiers();
+  /* envoi 153 : lien direct du courriel de synthèse du jeudi — https://…/#dossier-SIREN ouvre ce dossier (sous connexion) */
+  { const m = /^#dossier-(\d{9})$/.exec(location.hash || ""); if(m && !HIST.lienOuvert){ HIST.lienOuvert = true; if(HIST.liste.some((x) => x.siren === m[1])) rouvrir(m[1]); } }
 }
 function ligneDossier(d){
   const c = d.compte || {}, n = (d.contacts || {}).notaire || {}, quand = d.dernier_acces || d.maj_le;
@@ -3860,7 +3875,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=44");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=45");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3883,7 +3898,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=44");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=45");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -3989,6 +4004,8 @@ async function valoriser(){
   try{
     if(!ETAT.bareme){ const r = await fetch("/bareme-vignes-2025.json?v=1"); if(!r.ok) throw new Error("barème introuvable (" + r.status + ")"); ETAT.bareme = await r.json(); }
   }catch(x){ etat("etat-valeur", "Valorisation indisponible : " + (x.message || x), true); return; }
+  /* envoi 153 (09/12/2026, arbitrage JFD : page de valeur, partie II) : barème précédent (2024), pour l'évolution sur un an ; son absence ne bloque rien */
+  if(ETAT.baremePrec === undefined){ try{ const r = await fetch("/bareme-vignes-2024.json?v=1"); ETAT.baremePrec = r.ok ? await r.json() : null; }catch(x){ ETAT.baremePrec = null; } }
   const B = ETAT.bareme, parDep = new Map();
   B.lignes.forEach(([dep, nom, dom, mini, maxi]) => { const l = parDep.get(dep) || []; l.push({nom, cle: sansAccent(nom), dom, mini, maxi}); parDep.set(dep, l); });
   const lignesPour = (dep, appellation) => {
@@ -4032,13 +4049,20 @@ async function valoriser(){
     const base = Math.min(vigne, meilleur.a.surface_m2 || vigne);
     if(minis.some((v) => v == null) || maxis.some((v) => v == null)){ nonDiffuse.push({ref: r.ref, commune: p.commune || "", libelle, base}); return; }
     const mini = Math.min(...minis), maxi = Math.max(...maxis);
-    evaluees.push({ref: r.ref, commune: p.commune || "", libelle, base, mini, maxi, bas: Math.round(base / 10000 * mini * 1000), haut: Math.round(base / 10000 * maxi * 1000), rapprochement: meilleur.m.rapprochement, source});
+    evaluees.push({ref: r.ref, commune: p.commune || "", libelle, base, mini, maxi, bas: Math.round(base / 10000 * mini * 1000), haut: Math.round(base / 10000 * maxi * 1000), rapprochement: meilleur.m.rapprochement, source,
+      dep, lignesB: meilleur.m.lignes.map((x) => ({nom: x.nom, dom: x.dom, mini: x.mini, maxi: x.maxi}))});   /* envoi 153 : lignes du barème retenues */
   });
   evaluees.sort((a, b) => a.ref.localeCompare(b.ref));
   const bas = evaluees.reduce((n, x) => n + x.bas, 0), haut = evaluees.reduce((n, x) => n + x.haut, 0), surf = evaluees.reduce((n, x) => n + x.base, 0);
   const parAoc = new Map(); evaluees.forEach((x) => { const e = parAoc.get(x.libelle) || {n: 0, s: 0, bas: 0, haut: 0}; e.n++; e.s += x.base; e.bas += x.bas; e.haut += x.haut; parAoc.set(x.libelle, e); });
   const recalees = evaluees.filter((x) => x.source !== "Géoplateforme").length;
-  ETAT.valorisation = {evaluees, bas, haut, surf, parAoc, sansVigne, sansLigne, nonDiffuse, bareme: {titre: B.titre, texte: B.texte, sources: B.sources},
+  /* envoi 153 : chaque ligne du barème retenue, avec sa valeur de l'année précédente (même département, même nom) */
+  const lignesBareme = new Map(), BP = ETAT.baremePrec, prec = new Map();
+  if(BP && BP.lignes){ const inco = new Set((BP.incoherentes || []).map(([d, n]) => d + "|" + sansAccent(n)));
+    BP.lignes.forEach(([d, nom, dom, mini, maxi]) => { const k = d + "|" + sansAccent(nom); if(!prec.has(k)) prec.set(k, {dom, mini, maxi, incoherente: inco.has(k)}); }); }
+  evaluees.forEach((x) => x.lignesB.forEach((l) => { const k = x.dep + "|" + l.nom, e = lignesBareme.get(k) || Object.assign({dep: x.dep, n: 0, s: 0, prec: prec.get(x.dep + "|" + sansAccent(l.nom)) || null}, l); e.n++; e.s += x.base; lignesBareme.set(k, e); }));
+  ETAT.valorisation = {evaluees, bas, haut, surf, parAoc, sansVigne, sansLigne, nonDiffuse, bareme: {titre: B.titre, texte: B.texte, sources: B.sources, annee: B.annee},
+    lignesBareme: [...lignesBareme.values()].sort((a, b) => b.s - a.s), baremePrec: BP ? {titre: BP.titre, texte: BP.texte, annee: BP.annee} : null,
     inao: ETAT.inao ? {numero: numInao, recalees, hors: horsInao, partiels: partielsInao.length} : null};
   const eur = (v) => nf.format(v) + " €";
   $("chiffres-valeur").innerHTML = chiffre(eur(bas), "bas du barème, total") + chiffre(eur(haut), "haut du barème, total") + chiffre(ha(surf) + " ha", "vigne évaluée") + chiffre(nf.format(evaluees.length), "parcelles évaluées");
@@ -5544,7 +5568,7 @@ function chargerScript(src){ return new Promise((ok, ko) => { const s = document
   const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=44");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=45");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr", version: e94Version()}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -5679,12 +5703,12 @@ function e94Infos(){
     else if(main[id]){ et = "main"; note = "validée à la main par " + (main[id].par || "?") + " : " + main[id].motif; }
     else if(x.statut === "demandee") note = "demandée le " + e94Jour(x.demandee_le);
     infos.push({id, libelle: x.libelle, etat: et, note, validable: et === "sans"}); });
-  const div = (id, libelle, grave, note) => { const l = levees[id];
-    infos.push({id, libelle, etat: l ? "main" : (grave ? "grave" : "divergence"), grave: !!grave, note: l ? "levée par " + (l.par || "?") + " : " + l.motif : note, levable: !l}); };
+  const div = (id, libelle, grave, note, refs) => { const l = levees[id];
+    infos.push({id, libelle, etat: l ? "main" : (grave ? "grave" : "divergence"), grave: !!grave, note: l ? "levée par " + (l.par || "?") + " : " + l.motif : note, levable: !l, refs: refs || []}); };
   const L = ETAT.liens; if(L && L.procedure_collective && L.procedure_collective.en_cours)
     div("g:procedure", "Procédure collective publiée au BODACC : " + L.procedure_collective.nature, true, "divergence grave : à lever par le notaire, pièces à l’appui (jugement, plan, accord du mandataire)");
   const R = ETAT.cviRapprochement; if(R && R.lignes) E94_CONTRADICTIONS.forEach(([motif, lib], i) => { const n = R.lignes.filter((x) => (x.m || []).some((t) => motif.test(t))).length;
-    if(n) div("d:cvi" + i, lib + " (" + n + ")", false, "le casier viticole et le fichier public se contredisent : à expliquer"); });
+    if(n) div("d:cvi" + i, lib + " (" + n + ")", false, "le casier viticole et le fichier public se contredisent : à expliquer", R.lignes.filter((x) => (x.m || []).some((t) => motif.test(t))).map((x) => e149Norme(x.ref))); });
   const B = ETAT.bauxRapprochement; if(B && B.autrePreneur) B.autrePreneur.forEach((b) => div("d:preneur:" + (b.fichier || ""), "Bail « " + (b.fichier || "") + " » consenti à un autre preneur que la société" + (b.preneur ? " (" + b.preneur + ")" : ""), false, "transmission du bail à justifier"));
   /* envoi 146 (07/12/2026, JFD « ok pour ta proposition », 23 h 43) : le compteur compte aussi chaque TYPE D'ALERTE relevé par
      l'analyse — risque faible = sans pièce (à valider à la main), moyen = divergence (à lever), élevé = divergence grave (levée par
@@ -5694,8 +5718,8 @@ function e94Infos(){
   if(VY && VY.alertes){ const DEJA = new Set([5, 2, 24, 25]);
     VY.alertes.forEach((x) => { if(DEJA.has(x.n)) return; const id = "a:" + x.n, lib = x.lib + " (" + x.nb + ")";
       if(x.niveau === "faible"){ const m = main[id];
-        infos.push({id, libelle: lib, etat: m ? "main" : "sans", note: m ? "validée à la main par " + (m.par || "?") + " : " + m.motif : "alerte de risque faible : à justifier par une pièce ou à valider à la main", validable: !m}); }
-      else div(id, lib, x.niveau === "eleve", x.niveau === "eleve" ? "risque élevé : divergence grave, à lever par le notaire du dossier, motif à l’appui" : "risque moyen : à lever, motif à l’appui"); });
+        infos.push({id, libelle: lib, etat: m ? "main" : "sans", note: m ? "validée à la main par " + (m.par || "?") + " : " + m.motif : "alerte de risque faible : à justifier par une pièce ou à valider à la main", validable: !m, refs: x.refs || []}); }
+      else div(id, lib, x.niveau === "eleve", x.niveau === "eleve" ? "risque élevé : divergence grave, à lever par le notaire du dossier, motif à l’appui" : "risque moyen : à lever, motif à l’appui", x.refs); });
     (VY.familles || []).filter((f) => !f.alertes.length).forEach((f) => infos.push({id: "f:" + f.k, libelle: f.nom + " : rien relevé", etat: "justifie", note: "aucune alerte dans cette famille au vu des sources interrogées"})); }
   return infos;
 }
@@ -5754,7 +5778,7 @@ function e94Compteur(){
     + '<p class="aide" style="margin:8px 0 0">' + (VAL.definitive ? "<b>Version définitive</b>, validée par " + echap(VAL.par || "?") + " le " + e94Jour(VAL.le) + "." + (notaire ? ' <button type="button" class="e94-lien" id="e94-val-retirer">Retirer ma validation</button>' : "")
       : "<b>Version provisoire</b> : le rapport et la note client le portent tant que le notaire associé du dossier n’a pas validé." + (!S.ok ? "" : notaire ? ' <button type="button" class="b second" id="e94-val-oui">Je valide la version définitive</button>' : " La validation se donne par le notaire du dossier, connecté à VITIS avec son compte.")) + "</p>"
     + '<p style="margin:8px 0 0"><button type="button" class="e94-lien" id="e94-detail">' + (E94.detail ? "Fermer le détail" : "Détail (" + c.total + ")") + "</button></p>"
-    + (E94.detail ? '<ul class="e94-liste">' + c.infos.slice().sort((a, b) => tri[a.etat] - tri[b.etat]).map(ligne).join("") + "</ul>" : "");
+    + (E94.detail ? '<ul class="e94-liste">' + c.infos.slice().sort((a, b) => tri[a.etat] - tri[b.etat]).map(ligne).join("") + "</ul>" + e94ParGroupe(c, tri) : "");
   $("e94-detail").addEventListener("click", () => { E94.detail = !E94.detail; e94Compteur(); });
   const geste = (id, cle, libBouton) => { const li = z.querySelector('li[data-info="' + CSS.escape(id) + '"]'); if(!li || li.querySelector(".e94-motif")) return;
     const d = document.createElement("div"); d.className = "e94-motif"; d.innerHTML = '<input type="text" placeholder="Motif (obligatoire)"><button type="button" class="b second">' + libBouton + "</button>"; li.appendChild(d);
@@ -5770,6 +5794,35 @@ function e94Compteur(){
   const vo = $("e94-val-oui"); if(vo) vo.addEventListener("click", () => { const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.validation = {le: new Date().toISOString(), par: moi() || "", taux: c.taux}; sauverDossier(); e94Maj(); });
   const vr = $("e94-val-retirer"); if(vr) vr.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.validation = Object.assign({}, D.compteur.validation, {retiree: true, retiree_le: new Date().toISOString(), motif_retrait: "validation retirée par " + (moi() || "?")}); sauverDossier(); e94Maj(); });
   const ret = $("e94-acc-retirer"); if(ret) ret.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif: "accord retiré", refus: true}; sauverDossier(); e94Maj(); });
+}
+/* envoi 153 (09/12/2026, arbitrage JFD du 08/12, vocal : « compteur de justificatifs par groupe, total du domaine en tête, détail
+   par groupe replié, comme MARTEAU ») : le total ci-dessus reste celui qui fait foi pour la sortie ; chaque groupe de parcelles
+   (onglet Parcelles) a son propre taux, calculé sur les informations qui touchent au moins une de ses parcelles. Une information
+   qui touche plusieurs groupes compte dans chacun (même état partout) ; celles sans parcelle (pièces, société, groupe juridique)
+   sont réunies sous « communes au dossier ». */
+function e94ParGroupe(c, tri){
+  const G = (ETAT.dossier && ETAT.dossier.groupes) || null, L = (G && G.liste) || [];
+  if(!L.length) return '<p class="aide" style="margin:8px 0 0">Détail par groupe : les groupes de parcelles ne sont pas encore constitués.</p>';
+  const parRef = new Map((ETAT.parcelles || []).map((p) => [e149Norme(p.ref), p]));
+  const taux = (liste) => { if(!liste.length) return null; const ok = liste.filter((x) => x.etat === "justifie" || x.etat === "main").length; return Math.floor(ok * 100 / liste.length); };
+  const bloc = (titre, liste, sous) => { const t = taux(liste), restent = liste.filter((x) => x.etat !== "justifie" && x.etat !== "main").sort((a, b) => tri[a.etat] - tri[b.etat]);
+    const graves = liste.filter((x) => x.etat === "grave").length, div = liste.filter((x) => x.etat === "divergence").length;
+    return '<details class="e94-grp"><summary><b>' + echap(titre) + "</b> — " + (t == null ? "rien à justifier" : t + " % (" + (liste.length - restent.length) + " / " + liste.length + ")")
+      + (graves ? ' <span style="color:' + E94.COUL.grave + '">· ' + graves + " grave" + (graves > 1 ? "s" : "") + "</span>" : "") + (div ? ' <span style="color:' + E94.COUL.divergence + '">· ' + div + " contradiction" + (div > 1 ? "s" : "") + "</span>" : "")
+      + (sous ? '<br><small class="aide">' + echap(sous) + "</small>" : "") + "</summary>"
+      + (restent.length ? '<ul class="e94-liste">' + restent.map((x) => '<li><span class="lib"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:' + E94.COUL[x.etat] + '"></i>' + echap(x.libelle) + "</span></li>").join("") + "</ul>"
+        : '<p class="aide" style="margin:4px 0 0">Tout est justifié.</p>') + "</details>"; };
+  const avecRefs = c.infos.filter((x) => (x.refs || []).length), sansRefs = c.infos.filter((x) => !(x.refs || []).length);
+  const grp = L.map((g) => { const S = new Set(g.refs.map(e149Norme)), liste = avecRefs.filter((x) => x.refs.some((r) => S.has(r)));
+    const communes = [...new Set(g.refs.map((r) => (parRef.get(e149Norme(r)) || {}).commune || String(r).slice(0, 5)))].sort((a, b) => a.localeCompare(b, "fr"));
+    return {g, liste, communes, t: taux(liste)}; });
+  grp.sort((a, b) => (a.t == null ? 101 : a.t) - (b.t == null ? 101 : b.t) || a.g.numero - b.g.numero);
+  const nbBas = grp.filter((x) => x.t != null && x.t < 100).length;
+  return '<details class="e94-grp-tout" style="margin-top:10px"><summary><b>Détail par groupe</b> — ' + L.length + " groupe" + (L.length > 1 ? "s" : "")
+    + (nbBas ? ", " + nbBas + " à compléter" : ", tous justifiés") + "</summary>"
+    + '<p class="aide" style="margin:6px 0">Le taux qui compte pour la sortie est le total ci-dessus. Groupes les moins justifiés en premier.</p>'
+    + grp.map((x) => bloc("Groupe " + String(x.g.numero).padStart(4, "0") + " — " + x.communes.join(", "), x.liste, x.g.refs.length + " parcelle" + (x.g.refs.length > 1 ? "s" : ""))).join("")
+    + bloc("Communes au dossier", sansRefs, "pièces et points qui ne visent pas une parcelle précise") + "</details>";
 }
 function e94Alertes(){
   const z = $("e94-alertes"); if(!z) return; const D = ETAT.dossier; if(!ETAT.societe || !D){ z.innerHTML = ""; return; }
@@ -5916,7 +5969,7 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=44");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=45");
         z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport(), version: e94Version()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
@@ -6166,6 +6219,7 @@ function e149Afficher(){
   }).join("");
   z.innerHTML = tete + '<div class="defile"><table><thead><tr><th>Groupe</th><th>Commune(s)</th><th class="n">Parcelles</th><th class="n">Cadastre (ha)</th><th>Origine</th><th></th></tr></thead><tbody>' + lignes + "</tbody></table></div>";
 }
+{ const g149 = e149Afficher; e149Afficher = function(){ const r = g149.apply(this, arguments); try{ e94Compteur(); }catch(x){} return r; }; }   /* envoi 153 */
 { const m = majDemandes; majDemandes = function(){ const r = m.apply(this, arguments); e94Maj(); return r; };
   const v = voyants; voyants = function(){ const r = v.apply(this, arguments); e94Maj(); return r; };
   const f = afficherFermages; afficherFermages = function(){ const r = f.apply(this, arguments); e94Titulaires(); return r; };
