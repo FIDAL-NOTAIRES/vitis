@@ -517,6 +517,7 @@
   .barre{height:6px;background:var(--trait);border-radius:3px;overflow:hidden;margin-top:8px}
   .barre i{display:block;height:100%;background:var(--bordeaux);width:0}
   /* envoi 3 : plan */
+  .carte-bloc{margin:0 0 16px;border:1px solid var(--trait);border-radius:10px;padding:10px 14px 12px}.carte-bloc>summary{cursor:pointer;font:600 17px Georgia,"Times New Roman",serif;padding:4px 0 10px}   /* envoi 156 */
   .carte{height:560px;border:1px solid var(--trait);border-radius:10px;overflow:hidden;background:var(--bordeaux-clair)}
   /* envoi 118 (07/12/2026, JFD : « change la couleur des parcelles à vérifier, avec les délimitations en orange ça se confond » : contour bleu cyan) ; la carte passait PAR-DESSUS l'en-tête collé en haut (fil, nom, « Actions du dossier ») quand on fait défiler ; elle reste désormais dessous */
   .carte{position:relative;z-index:0;isolation:isolate}
@@ -528,7 +529,7 @@
   @media (max-width:760px){.carte{height:420px}}
   @media print{
     body.impression-plan header,body.impression-plan .tete,body.impression-plan #v1,body.impression-plan #v2,
-    body.impression-plan .onglets,body.impression-plan #etat-analyse,body.impression-plan [data-panneau]:not([data-panneau="plan"]),
+    body.impression-plan .onglets,body.impression-plan #etat-analyse,body.impression-plan #controle-pieces,body.impression-plan .carte-bloc>summary,body.impression-plan [data-panneau]:not([data-panneau="plan"]),
     body.impression-plan .pas-imprime{display:none !important}
     body.impression-plan{background:#fff;color:#000}
     body.impression-plan main{max-width:none;padding:0}
@@ -782,6 +783,25 @@
     <h2>Analyse</h2>
     <div class="etat" id="etat-analyse" aria-live="polite"></div>
     <div class="controle" id="controle-pieces" hidden aria-live="polite"></div>
+    <!-- envoi 156 (09/12/2026, JFD : « quand l'analyse est terminée j'aimerais avoir la carte comme dans REDPAR ») : la carte des
+         parcelles quitte l'onglet Plans et se place ici, dépliée par défaut, repliable ; l'onglet Plans garde les extraits -->
+    <details class="carte-bloc" id="carte-bloc" open hidden><summary>Carte des parcelles</summary>
+      <p class="titre-impression" id="titre-impression"></p>
+      <div class="ligne pas-imprime" style="margin-bottom:10px">
+        <label for="plan-commune" class="petit">Commune</label><select id="plan-commune"></select>
+        <span style="flex:1"></span>
+        <button type="button" class="b second" id="b-imprimer">Imprimer le plan</button>
+      </div>
+      <div class="carte" id="carte"></div>
+      <div class="legende" id="legende-carte">
+        <span><i style="background:rgba(94,18,36,.38);border-color:#5E1224"></i>Parcelle détenue, en vigne</span>
+        <span><i style="background:rgba(107,98,102,.18);border-color:#6B6266"></i>Parcelle détenue, autre nature</span>
+        <span><i style="background:transparent;border-color:#00C2EE;border-width:2px"></i>Parcelle à regarder (onglet Écarts)</span>
+        <span><i style="background:rgba(60,208,112,.08);border-color:#3CD070;border-style:dashed;border-width:2px"></i>Vigne déclarée au registre</span>
+        <span><i style="background:rgba(31,95,158,.3);border-color:#1F5F9E"></i>Supposée louée</span>
+      </div>
+      <p class="aide">Fonds : plan cadastral (PCI vecteur) et photographies aériennes de l’IGN, par la Géoplateforme. Seules les parcelles analysées sont dessinées. Ce plan est un document de travail : l’extrait officiel du plan cadastral se commande sur <a href="https://www.cadastre.gouv.fr" target="_blank" rel="noopener">cadastre.gouv.fr</a>.</p>
+    </details>
     <div class="onglets" role="tablist">
       <button class="onglet" role="tab" data-onglet="synthese" aria-selected="true">Synthèse</button>
       <button class="onglet" role="tab" data-onglet="parcelles" aria-selected="false">Parcelles<span class="pastille" id="n-parcelles">0</span></button>
@@ -984,21 +1004,7 @@
     <div data-panneau="plan" hidden>
       <div class="plans-arbre pas-imprime" id="plans-produits" hidden></div>
       <div class="plans-arbre pas-imprime" id="plans-arbre"></div>
-      <p class="titre-impression" id="titre-impression"></p>
-      <div class="ligne pas-imprime" style="margin-bottom:10px">
-        <label for="plan-commune" class="petit">Commune</label><select id="plan-commune"></select>
-        <span style="flex:1"></span>
-        <button type="button" class="b second" id="b-imprimer">Imprimer le plan</button>
-      </div>
-      <div class="carte" id="carte"></div>
-      <div class="legende" id="legende-carte">
-        <span><i style="background:rgba(94,18,36,.38);border-color:#5E1224"></i>Parcelle détenue, en vigne</span>
-        <span><i style="background:rgba(107,98,102,.18);border-color:#6B6266"></i>Parcelle détenue, autre nature</span>
-        <span><i style="background:transparent;border-color:#00C2EE;border-width:2px"></i>Parcelle à regarder (onglet Écarts)</span>
-        <span><i style="background:rgba(60,208,112,.08);border-color:#3CD070;border-style:dashed;border-width:2px"></i>Vigne déclarée au registre</span>
-        <span><i style="background:rgba(31,95,158,.3);border-color:#1F5F9E"></i>Supposée louée</span>
-      </div>
-      <p class="aide">Fonds : plan cadastral (PCI vecteur) et photographies aériennes de l’IGN, par la Géoplateforme. Seules les parcelles analysées sont dessinées. Ce plan est un document de travail : l’extrait officiel du plan cadastral se commande sur <a href="https://www.cadastre.gouv.fr" target="_blank" rel="noopener">cadastre.gouv.fr</a>.</p>
+
     </div>
 
     <div data-panneau="pieces" hidden>
@@ -1996,6 +2002,7 @@ function allerA(n){
     if(k !== 1) b.title = ouverte ? "" : (k === 2 ? "Les parcelles se chargent…" : "Lancez d’abord l’analyse");
   });
   window.scrollTo({top: 0});
+  if(n === 3){ try{ majCarteAnalyse(); }catch(e){} }   /* envoi 156 */
 }
 document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", () => {
   const k = Number(b.dataset.etape);
@@ -2411,7 +2418,15 @@ async function suiteAnalyse(){
   clearTimeout(PROG.repli); if(!enErreur.length) PROG.repli = setTimeout(() => { const z = $("encours"); if(z.classList.contains("fini") && z.classList.contains("sante")) z.classList.add("replie"); }, 4200);
   e94FinAnalyse();
   e149Synchroniser("analyse");   /* envoi 149 : groupes de parcelles, FUSION l'emporte */
+  majCarteAnalyse();   /* envoi 156 : la carte s'affiche dès la fin de l'analyse */
 }
+/* envoi 156 : carte des parcelles en tête de l'analyse, comme dans REDPAR — visible dès qu'il y a des résultats (analyse faite ou version rouverte) */
+function majCarteAnalyse(){
+  const z = $("carte-bloc"); if(!z) return;
+  const ok = !!(ETAT.resultats && ETAT.resultats.size); z.hidden = !ok;
+  if(ok && z.open) ouvrirPlan();
+}
+$("carte-bloc").addEventListener("toggle", () => { if($("carte-bloc").open) majCarteAnalyse(); });
 $("encours-durees").addEventListener("click", (e) => e.stopPropagation());   /* envoi 126 : déplier les durées ne replie pas le bandeau */
 $("encours").addEventListener("click", () => { const z = $("encours"); if(z.classList.contains("fini")) z.classList.toggle("replie"); });
 $("encours-risques").addEventListener("click", (ev) => { ev.stopPropagation(); const R = ETAT.risques;
