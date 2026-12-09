@@ -9,6 +9,13 @@
 //   GET /api/rne?bilan=ID         → PDF des comptes annuels
 //   GET /api/rne?essai_be=SIREN   → ESSAI (envoi 62, 04/12/2026) : le compte de l'étude reçoit-il les bénéficiaires
 //                                   effectifs ? Ne rend QUE des comptes et des noms de rubriques, aucune donnée personnelle.
+//                                   Envoi 150 : rend aussi la structure (noms des rubriques, sans valeur) et ce que la lecture a trouvé.
+//   GET /api/rne?be=SIREN         → envoi 150 (09/12/2026) : BÉNÉFICIAIRES EFFECTIFS, relais unique de la suite (arbitrage JFD du
+//                                   09/12) : VITIS est le seul outil qui se connecte à l'INPI ; MARTEAU, REDPAR et FUSION l'appellent.
+//                                   Accès : la personne connectée à VITIS (CARNET, en-tête X-Carnet-Jeton), OU un autre outil de
+//                                   l'étude, de serveur à serveur, avec le jeton machine (en-tête X-Fidal-Jeton = variable RBE_JETON,
+//                                   même valeur sur vitis, marteau, redpar et fusion). Jamais sans l'un des deux : données personnelles
+//                                   d'accès restreint (L. 561-46 du code monétaire et financier). Réponse jamais mise en cache.
 //
 // Source : documentation technique INPI « Accéder aux actes » v3.0 (mai 2024) et
 // « Accéder aux comptes annuels » v4 (mai 2024) : connexion POST /api/sso/login
@@ -17,6 +24,9 @@
 // GET /api/bilans/{id}/download. Quota INPI : 10 000 appels par jour.
 // Identifiants : variables Vercel RNE_USERNAME et RNE_PASSWORD (jamais dans le code).
 // Les documents marqués « deleted » sont écartés, comme l'exige la licence.
+
+import { timingSafeEqual } from 'node:crypto';
+import { verifierPersonne } from './_acces.js';
 
 const RNE = 'https://registre-national-entreprises.inpi.fr';
 const PLAFOND = 4.4 * 1024 * 1024; // une fonction Vercel ne rend pas plus de 4,5 Mo
@@ -50,6 +60,103 @@ async function appel(chemin, brut) {
   }
 }
 
+
+/* ---------- envoi 150 : lecture des bénéficiaires effectifs dans la fiche RNE (formalité) ----------
+   Lecture tolérante : les noms de rubriques de l'INPI sont cherchés par motif, pour ne pas casser si la formalité varie.
+   Rien n'est inventé : une donnée absente reste null. */
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+function trouverListe(x, prof) {
+  if (!x || typeof x !== 'object' || prof > 8) return null;
+  if (Array.isArray(x.beneficiairesEffectifs)) return x.beneficiairesEffectifs;
+  for (const v of Object.values(x)) { const t = v && typeof v === 'object' ? trouverListe(v, prof + 1) : null; if (t) return t; }
+  return null;
+}
+function feuilles(x, prefixe, sortie, prof) {   // { 'a.b.c': valeur } pour toutes les valeurs simples
+  if (!x || typeof x !== 'object' || prof > 6) return sortie;
+  for (const [k, v] of Object.entries(x)) {
+    const c = prefixe ? prefixe + '.' + k : k;
+    if (v && typeof v === 'object' && !Array.isArray(v)) feuilles(v, c, sortie, prof + 1);
+    else if (Array.isArray(v)) { if (v.every((e) => e == null || typeof e !== 'object')) sortie[c] = v; else v.forEach((e, i) => feuilles(e, c + '[' + i + ']', sortie, prof + 1)); }
+    else sortie[c] = v;
+  }
+  return sortie;
+}
+const dernier = (c) => c.split('.').pop().replace(/\[\d+\]$/, '');
+function chercher(f, motif, exclure) {
+  for (const [c, v] of Object.entries(f)) { const k = dernier(c);
+    if (motif.test(k) && !(exclure && exclure.test(c)) && v != null && v !== '' && !(Array.isArray(v) && !v.length)) return v; }
+  return null;
+}
+const nombre = (v) => { if (v == null || v === '' || typeof v === 'boolean') return null; const n = Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : null; };
+const dateIso = (v) => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(v || '')); return m ? m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '') : null; };
+const LIB_MODES = [
+  [/^detentionPartDirecte$/i, 'détention directe du capital'],
+  [/^detentionPartIndirecte$/i, 'détention indirecte du capital'],
+  [/^detentionVoteDirecte$|^detentionVotesDirecte$/i, 'droits de vote détenus directement'],
+  [/^detentionVoteIndirecte$|^detentionVotesIndirecte$/i, 'droits de vote détenus indirectement'],
+  [/PouvoirDecisionAG|decisionAssemblee/i, 'pouvoir de décision en assemblée générale'],
+  [/PouvoirNom|NomMembre|nominationRevocation|revocation/i, 'pouvoir de nommer ou de révoquer les dirigeants'],
+  [/AutresMoyensControle|autreMoyen/i, 'autres moyens de contrôle'],
+  [/RepresentantLegal/i, 'représentant légal (à défaut de bénéficiaire par le capital ou le contrôle)'],
+  [/fiducie|trust/i, 'fiducie ou dispositif juridique comparable'],
+];
+function libelleMode(k) {
+  for (const [m, l] of LIB_MODES) if (m.test(k)) return l;
+  return k.replace(/^detention/i, 'détention ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().trim();
+}
+function lireBeneficiaire(item) {
+  const b = (item && item.beneficiaire) || {}, mod = (item && item.modalite) || {};
+  const fb = feuilles(b, '', {}, 0), fm = feuilles(mod, '', {}, 0), fi = feuilles(item, '', {}, 0);
+  const pren = chercher(fb, /^prenoms?$/i);
+  const naissance = dateIso(chercher(fb, /^dateDeNaissance$|^dateNaissance$/i));
+  const nationalite = chercher(fb, /^nationalite$/i) || chercher(fb, /nationalite/i);
+  const pays = chercher(fb, /^pays$/i, /naissance/i) || chercher(fb, /^codePays$/i, /naissance/i);
+  let capital = nombre(chercher(fm, /^detentionPartTotale$|partTotale|pourcentageCapital|partCapital/i));
+  if (capital == null) { const d = nombre(chercher(fm, /^partDirecte$|pourcentageDetentionDirecte|partDirectePleinePropriete/i)), i = nombre(chercher(fm, /^partIndirecte$|pourcentageDetentionIndirecte/i));
+    if (d != null || i != null) capital = (d || 0) + (i || 0); }
+  let votes = nombre(chercher(fm, /^detentionVoteTotal$|^detentionVotesTotal$|voteTotal|votesTotal|pourcentageVote|droitsDeVote/i));
+  if (votes == null) { const d = nombre(chercher(fm, /^voteDirecte$|^votesDirectes?$|partVoteDirecte/i)), i = nombre(chercher(fm, /^voteIndirecte$|^votesIndirectes?$|partVoteIndirecte/i));
+    if (d != null || i != null) votes = (d || 0) + (i || 0); }
+  const modes = [];
+  for (const [c, v] of Object.entries(fm)) { const k = dernier(c);
+    if (v === true && !/^beneficiaireRepresentantLegal$/i.test(k)) { const l = libelleMode(k); if (!modes.includes(l)) modes.push(l); } }
+  const representant = fm.beneficiaireRepresentantLegal === true || chercher(fm, /RepresentantLegal/i) === true;
+  if (representant && !modes.length) modes.push(libelleMode('beneficiaireRepresentantLegal'));
+  const declare = dateIso(chercher(fi, /^dateEffet|^dateDebut|^dateDeclaration|^dateGreffe|^dateEffetDetention|^dateDeEffet/i, /naissance|dateFin/i));
+  const fin = dateIso(chercher(fi, /^dateFin|^dateSortie|^dateCessation|^dateDeFin/i));
+  const actifDit = chercher(fi, /^actif$|^estActif$|^indicateurActif$/i);
+  return {
+    nom: chercher(fb, /^nom$/i) || null, nom_usage: chercher(fb, /^nomUsage$/i) || null,
+    prenoms: Array.isArray(pren) ? pren.join(' ') : pren || null,
+    naissance: naissance ? (naissance.length >= 7 ? MOIS[Number(naissance.slice(5, 7)) - 1] + ' ' + naissance.slice(0, 4) : naissance.slice(0, 4)) : null,   // mois et année seulement
+    nationalite: nationalite || null, pays_residence: pays || null,
+    capital_pct: capital, votes_pct: votes, modes, representant_legal: representant,
+    declare_le: declare, fin_le: fin,
+    actif: actifDit === false ? false : actifDit === true ? true : !fin,
+  };
+}
+function lireBeneficiaires(d) {
+  const liste = trouverListe(d, 0) || [];
+  const lus = liste.map(lireBeneficiaire).filter((x) => x.nom || x.prenoms);
+  // deux fiches identiques (même personne, même date) : une seule
+  const vus = new Set(), uniques = [];
+  lus.forEach((x) => { const k = [x.nom, x.prenoms, x.naissance, x.declare_le, x.fin_le].join('|'); if (!vus.has(k)) { vus.add(k); uniques.push(x); } });
+  uniques.sort((a, b) => (b.actif - a.actif) || String(b.declare_le || '').localeCompare(String(a.declare_le || '')));
+  const annonce = (function cherche(x, p) { if (!x || typeof x !== 'object' || p > 6) return null; if (typeof x.nombreBeneficiairesEffectifsActifs === 'number') return x.nombreBeneficiairesEffectifsActifs;
+    for (const v of Object.values(x)) { const t = v && typeof v === 'object' ? cherche(v, p + 1) : null; if (t != null) return t; } return null; })(d, 0);
+  return { beneficiaires: uniques, fiches_lues: liste.length, nombre_actifs_annonce: annonce };
+}
+function structure(liste) {   // noms des rubriques sans aucune valeur, pour le contrôle de lecture
+  const cles = new Set();
+  (liste || []).forEach((it) => Object.keys(feuilles(it, '', {}, 0)).forEach((c) => cles.add(c.replace(/\[\d+\]/g, '[]'))));
+  return [...cles].sort();
+}
+function jetonMachineValide(req) {
+  const attendu = String(process.env.RBE_JETON || ''), recu = String((req.headers && req.headers['x-fidal-jeton']) || '');
+  if (attendu.length < 32 || recu.length !== attendu.length) return false;
+  return timingSafeEqual(Buffer.from(recu), Buffer.from(attendu));
+}
+
 const jour = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slice(0, 10) : null);
 const TYPES_BILAN = { C: 'complets', S: 'simplifiés', K: 'consolidés', B: 'banque', A: 'assurance', AC: 'agricoles complets', AS: 'agricoles simplifiés' };
 
@@ -74,6 +181,32 @@ export default async function handler(req, res) {
       return res.status(200).send(buf);
     }
 
+    // 1 ter) envoi 150 : bénéficiaires effectifs (relais unique de la suite)
+    if (q.be != null) {
+      res.setHeader('Cache-Control', 'private, no-store');
+      const s = String(q.be).replace(/\D/g, '');
+      if (s.length !== 9) return res.status(400).json({ erreur: 'be : siren requis (9 chiffres)' });
+      let appelant = null;
+      if (jetonMachineValide(req)) appelant = 'outil : ' + String(req.headers['x-fidal-outil'] || 'non précisé').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 20);
+      else {
+        const qui = await verifierPersonne(req, 'vitis');
+        if (!qui.ok) { if (qui.expire) res.setHeader('X-Acces', 'carnet'); return res.status(qui.code).json({ erreur: qui.message }); }
+        appelant = 'VITIS';
+      }
+      const d = await (await appel(`/api/companies/${s}`)).json();
+      const lu = lireBeneficiaires(d);
+      const den = (function cherche(x, p) { if (!x || typeof x !== 'object' || p > 6) return null; if (typeof x.denomination === 'string' && x.denomination.trim()) return x.denomination.trim();
+        for (const v of Object.values(x)) { const t = v && typeof v === 'object' ? cherche(v, p + 1) : null; if (t) return t; } return null; })(d, 0);
+      console.log('[rbe] consultation', s, 'par', appelant);   // trace de l'usage (conditions d'accès de l'INPI), sans aucune donnée personnelle
+      return res.status(200).json({
+        siren: s, denomination: den, ...lu,
+        actifs: lu.beneficiaires.filter((x) => x.actif).length,
+        interroge_le: new Date().toISOString(),
+        source: 'Registre national des entreprises — INPI, données des bénéficiaires effectifs (accès réservé, art. L. 561-46 du code monétaire et financier)',
+        usage: 'Accès réservé à l’étude au titre de ses obligations de vigilance (LCB-FT) : à ne pas transmettre au client ni à un tiers.',
+      });
+    }
+
     // 1 bis) ESSAI bénéficiaires effectifs (envoi 62) : on lit la fiche de la société (GET /api/companies/{siren}) et on
     // cherche toute rubrique dont le nom évoque les bénéficiaires effectifs. Réponse réduite à des chemins et des comptes.
     if (q.essai_be != null) {
@@ -91,8 +224,14 @@ export default async function handler(req, res) {
         }
       })(d, '', 0);
       const remplis = trouves.filter((t) => t.nombre > 0);
+      // envoi 150 : contrôle de la lecture, toujours sans aucune valeur personnelle (présence des champs seulement)
+      const lu = lireBeneficiaires(d);
+      const controle = lu.beneficiaires.map((x) => ({ actif: x.actif, nom: !!x.nom, prenoms: !!x.prenoms, naissance: !!x.naissance, nationalite: !!x.nationalite,
+        pays_residence: !!x.pays_residence, capital: x.capital_pct != null, votes: x.votes_pct != null, modes: x.modes.length, representant_legal: x.representant_legal,
+        declare_le: !!x.declare_le, fin_le: !!x.fin_le }));
       return res.status(200).json({
         siren: s, fiche_lue: true, rubriques_beneficiaires: trouves,
+        structure: structure(trouverListe(d, 0)), lecture: { fiches_lues: lu.fiches_lues, retenues: lu.beneficiaires.length, nombre_actifs_annonce: lu.nombre_actifs_annonce, controle },
         verdict: remplis.length ? 'le compte reçoit des données de bénéficiaires effectifs'
           : trouves.length ? 'rubriques présentes mais vides : accès aux bénéficiaires effectifs probablement non accordé'
           : 'aucune rubrique de bénéficiaires effectifs dans la fiche : accès non accordé à ce compte',
