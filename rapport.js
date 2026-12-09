@@ -23,6 +23,47 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
      dans la ligne de périmètre. Les phrases produites par l'analyse (motifs, constats, phrases des familles) restent en français : envoi 144. */
   let LANG = "fr";
   const DICO = {
+" an": " year",
+"2. Valorisation indicative des vignes": "2. Indicative valuation of the vineyards",
+"Page limitée à la valorisation des vignes.": "This page is limited to the valuation of the vines.",
+"Elle n’évalue ni les bâtiments (chai, cuvier, logements), ni les stocks de vin, ni le matériel, ni les marques, ni les terres hors vigne : ce n’est pas une valeur du domaine ni des titres de la société.": "It does not value the buildings (winery, vat room, housing), the wine stocks, the equipment, the trade marks or the land other than vineyards: it is not a value of the estate or of the company's shares.",
+"I. Composition et nature des vignes": "I. Composition and nature of the vines",
+"Données du relevé du casier viticole": "Data from the casier viticole extract",
+" édité le ": " issued on ",
+", CVI n° ": ", CVI no. ",
+" : ": ": ",
+" ha plantés pour l’exploitation, dont ": " ha planted for the holding, of which ",
+" ha sur les parcelles détenues par la société (base de la valorisation) et ": " ha on plots held by the company (basis of the valuation) and ",
+" ha exploités sur des parcelles d’autrui (non évalués).": " ha farmed on plots owned by others (not valued).",
+"Plantée (ha)": "Planted (ha)",
+"Densité moyenne (pieds/ha)": "Average density (vines/ha)",
+"moins de 4 ans (jeunes vignes)": "under 4 years (young vines)",
+"4 à 14 ans": "4 to 14 years",
+"15 à 29 ans": "15 to 29 years",
+"30 ans et plus": "30 years and over",
+"Âge des vignes": "Age of the vines",
+"campagne de plantation non lue": "planting season not read",
+"Âges calculés à partir de la campagne de plantation déclarée ; surfaces plantées du relevé, qui peuvent différer de la contenance cadastrale.": "Ages calculated from the declared planting season; planted areas from the extract, which may differ from the cadastral area.",
+"Relevé du casier viticole non déposé : la composition exacte des vignes (cépages, âge, densités) n’est pas connue. La valorisation repose sur les parcelles en nature de vigne au cadastre, sans contrôle de ce qui est réellement planté ; elle reste à reprendre sur le relevé du casier.": "Casier viticole extract not filed: the exact composition of the vines (grape varieties, age, densities) is not known. The valuation relies on the plots shown as vineyard in the cadastre, without checking what is actually planted; it must be revisited on the casier extract.",
+"II. Barème officiel : dernière et avant-dernière années": "II. Official scale: latest and previous years",
+"Valeurs en euros par hectare, hors taxes et frais d’acte, pour des vignes libres à la vente. Dominante : prix le plus souvent pratiqué ; minimum : 95 % des prix sont supérieurs ; maximum : 5 % des prix sont supérieurs. Barème ": "Values in euros per hectare, exclusive of taxes and conveyancing costs, for vineyards sold with vacant possession. Dominant: price most often charged; minimum: 95% of prices are higher; maximum: 5% of prices are higher. Scale ",
+"Barème ": "Scale ",
+"Barème de l’année précédente non disponible : l’évolution ne peut pas être montrée.": "Previous year's scale not available: the change cannot be shown.",
+"Ligne du barème": "Scale line",
+"Année": "Year",
+"Dominante": "Dominant",
+"Minimum": "Minimum",
+"Maximum": "Maximum",
+"Évolution de la dominante": "Change in the dominant value",
+"valeur imprimée incohérente": "inconsistent printed value",
+"absente de l’année précédente": "not in the previous year",
+"Barres : fourchette du minimum au maximum ; trait : dominante. Gris : ": "Bars: range from minimum to maximum; line: dominant value. Grey: ",
+" ; bordeaux : ": "; burgundy: ",
+" (huit lignes les plus étendues en surface)": " (the eight lines covering the largest areas)",
+"Aucune ligne du barème appliquée : aucune parcelle évaluée.": "No scale line applied: no plot valued.",
+"III. Synthèse : fourchettes par appellation": "III. Summary: ranges by appellation",
+"Total des vignes évaluées": "Total of the vines valued",
+"Total limité aux vignes évaluées : fourchette arithmétique, à titre indicatif, sans valeur moyenne.": "Total limited to the vines valued: arithmetical range, for information only, without an average value.",
 "Audit du patrimoine viticole": "Wine estate audit",
 "SIREN ": "SIREN ",
 "Rapport établi le ": "Report prepared on ",
@@ -590,6 +631,25 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
   /* envoi 79 (07/12/2026, JFD : « le logo FIDAL, il faut mettre le nouveau ») : logo réuni FIDAL Notaires / Notaires de France
      (Drive, trame courrier, sous-dossier « nouveau logo », logo 2.png, réduit à 720 × 219) — rapport d'audit Word seulement */
   const LOGO_REUNI = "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", LOGO_REUNI_L = 720, LOGO_REUNI_H = 219;
+  /* envoi 153 : visuel de l'évolution du barème (navigateur seulement ; absent hors navigateur) */
+  function dessinerEvolution(LB, an0, an1) {
+    try {
+      const l = 1200, hl = 74, h = 40 + LB.length * hl + 20, c = document.createElement("canvas"); c.width = l; c.height = h;
+      const g = c.getContext("2d"); g.fillStyle = "#FFFFFF"; g.fillRect(0, 0, l, h); g.font = "22px Arial"; g.textBaseline = "middle";
+      const x0 = 420, x1 = l - 120, fmt = (v) => v >= 1000 ? (Math.round(v / 100) / 10).toLocaleString("fr-FR") + " M€" : v + " k€";
+      g.fillStyle = "#5C6670"; g.fillText("€ par hectare (milliers) — " + an0 + " en gris, " + an1 + " en bordeaux", 20, 22);
+      LB.forEach((r, i) => { const y = 50 + i * hl, q = r.prec && !r.prec.incoherente ? r.prec : null;
+        const vals = [r.mini, r.maxi, r.dom].concat(q ? [q.mini, q.maxi, q.dom] : []).filter((v) => v != null), m = Math.max(1, ...vals), X = (v) => x0 + (x1 - x0) * v / m;
+        g.fillStyle = "#0F2238"; g.font = "bold 21px Arial"; const nom = (r.nom + " (" + r.dep + ")"); g.fillText(nom.length > 34 ? nom.slice(0, 33) + "…" : nom, 20, y + 22);
+        const barre = (a, b, d, yy, coul) => { if (a == null || b == null) { g.fillStyle = "#5C6670"; g.font = "19px Arial"; g.fillText("ND", x0, yy + 9); return; }
+          g.fillStyle = coul; g.fillRect(X(a), yy, Math.max(3, X(b) - X(a)), 18); if (d != null) { g.fillStyle = "#000000"; g.fillRect(X(d) - 2, yy - 4, 4, 26); }
+          g.fillStyle = "#5C6670"; g.font = "18px Arial"; g.fillText(fmt(b), Math.min(X(b) + 8, l - 110), yy + 9); };
+        if (q) barre(q.mini, q.maxi, q.dom, y + 4, "#B9C0C8"); else { g.fillStyle = "#5C6670"; g.font = "18px Arial"; g.fillText(an0 + " : —", x0, y + 13); }
+        barre(r.mini, r.maxi, r.dom, y + 32, "#5E1224");
+        g.strokeStyle = "#DADFE4"; g.beginPath(); g.moveTo(20, y + hl - 8); g.lineTo(l - 20, y + hl - 8); g.stroke(); });
+      return { png: octets(c.toDataURL("image/png").split(",")[1]), l, h };
+    } catch (e) { return null; }
+  }
   function octets(b64) {
     if (typeof atob === "function") { const b = atob(b64), o = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) o[i] = b.charCodeAt(i); return o; }
     return new Uint8Array(Buffer.from(b64, "base64"));
@@ -856,12 +916,64 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
         n1.forEach((x) => corps.push(p(x, { size: 17, italics: true, color: GRIS, before: 60 })));
       }
       A1.regles.forEach((t) => corps.push(puce(t))); }
-    corps.push(titre(L("2. Valorisation indicative")));
+    /* envoi 153 (09/12/2026, arbitrages vocaux de JFD du 09/12) : PAGE DE VALEUR dédiée, LIMITÉE AUX VIGNES (le relevé du casier et le
+       barème suffisent pour une fourchette du foncier viticole, pas pour le domaine entier). I. Composition et nature des vignes (données
+       exactes du casier) ; II. barème officiel, dernier et avant-dernier, avec l'évolution sur un an ; III. synthèse : fourchettes par
+       appellation, avec un total. Le barème des terres et les ventes DVF restent à la suite, hors de cette page. */
+    corps.push(new Paragraph({ children: [new PageBreak()] }));
+    corps.push(titre(L("2. Valorisation indicative des vignes")));
+    corps.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: [new TableCell({
+      children: [p([t(L("Page limitée à la valorisation des vignes."), { bold: true, color: VIGNE, size: 19 }), t(" " + L("Elle n’évalue ni les bâtiments (chai, cuvier, logements), ni les stocks de vin, ni le matériel, ni les marques, ni les terres hors vigne : ce n’est pas une valeur du domaine ni des titres de la société."), { size: 19 })], { after: 0 })],
+      shading: { type: ShadingType.CLEAR, color: "auto", fill: "F6ECEE" }, margins: { top: 100, bottom: 100, left: 140, right: 140 },
+      borders: { top: { style: BorderStyle.SINGLE, size: 6, color: VIGNE }, bottom: { style: BorderStyle.SINGLE, size: 6, color: VIGNE }, left: { style: BorderStyle.SINGLE, size: 24, color: VIGNE }, right: { style: BorderStyle.SINGLE, size: 6, color: VIGNE } } })] })] }));
+    { /* I. composition et nature des vignes */
+      corps.push(sous(L("I. Composition et nature des vignes")));
+      const C = ETAT.cvi, an = new Date().getFullYear();
+      if (C && (C.plantees || []).length) {
+        const det = C.plantees.filter((x) => x.detenue !== false), tous = C.plantees, som = (l) => l.reduce((n, x) => n + (x.surface_m2 || 0), 0);
+        const totT = som(tous), totD = som(det), ageDe = (x) => { const m = /(\d{4})$/.exec(x.campagne || ""); return m ? Math.max(0, an - +m[1]) : null; };
+        corps.push(p(L("Données du relevé du casier viticole") + (C.edite_le ? L(" édité le ") + C.edite_le : "") + (C.cvi ? L(", CVI n° ") + C.cvi : "") + L(" : ") + ha(totT) + L(" ha plantés pour l’exploitation, dont ") + ha(totD) + L(" ha sur les parcelles détenues par la société (base de la valorisation) et ") + ha(totT - totD) + L(" ha exploités sur des parcelles d’autrui (non évalués)."), { size: 19 }));
+        /* par appellation : surface plantée du casier sur les parcelles évaluées, rangée sous l'appellation retenue pour la valorisation */
+        if (V && V.evaluees.length) { const cviRef = ETAT.cviParParcelle || new Map(), parA = new Map();
+          V.evaluees.forEach((x) => { const e = parA.get(x.libelle) || { n: 0, m2: 0 }; e.n++; e.m2 += cviRef.get(x.ref) || x.base; parA.set(x.libelle, e); });
+          corps.push(tableau([L("Appellation retenue"), L("Parcelles"), L("Plantée (ha)"), L("Part")], [...parA].sort((a, b) => b[1].m2 - a[1].m2).map(([n, e]) => [n, nf.format(e.n), ha(e.m2), Math.round(e.m2 * 100 / ([...parA.values()].reduce((s2, y) => s2 + y.m2, 0) || 1)) + " %"]), [1, 2, 3], [52, 14, 18, 16])); }
+        const cep = new Map(); det.forEach((x) => { const e = cep.get(x.cepage || "—") || { m2: 0, aP: 0, aM: 0, dP: 0, dM: 0 }; e.m2 += x.surface_m2 || 0; const a = ageDe(x);
+          if (a != null) { e.aP += a * x.surface_m2; e.aM += x.surface_m2; } if (x.densite) { e.dP += x.densite * x.surface_m2; e.dM += x.surface_m2; } cep.set(x.cepage || "—", e); });
+        if (cep.size) corps.push(tableau([L("Cépage"), L("Surface (ha)"), L("Part"), L("Âge moyen"), L("Densité moyenne (pieds/ha)")], [...cep].sort((a, b) => b[1].m2 - a[1].m2).map(([n, e]) => [n, ha(e.m2), Math.round(e.m2 * 100 / (totD || 1)) + " %", e.aM ? Math.round(e.aP / e.aM) + (Math.round(e.aP / e.aM) <= 1 ? L(" an") : L(" ans")) : "—", e.dM ? nf.format(Math.round(e.dP / e.dM)) : "—"]), [1, 2, 3, 4], [34, 16, 12, 16, 22]));
+        const tr = [[L("moins de 4 ans (jeunes vignes)"), 0, 3], [L("4 à 14 ans"), 4, 14], [L("15 à 29 ans"), 15, 29], [L("30 ans et plus"), 30, 999]].map(([n, a, b]) => [n, som(det.filter((x) => { const g = ageDe(x); return g != null && g >= a && g <= b; }))]);
+        const sansAge = som(det.filter((x) => ageDe(x) == null));
+        corps.push(tableau([L("Âge des vignes"), L("Surface (ha)"), L("Part")], tr.concat(sansAge ? [[L("campagne de plantation non lue"), sansAge]] : []).map(([n, m2]) => [n, ha(m2), Math.round(m2 * 100 / (totD || 1)) + " %"]), [1, 2], [52, 24, 24]));
+        corps.push(p(L("Âges calculés à partir de la campagne de plantation déclarée ; surfaces plantées du relevé, qui peuvent différer de la contenance cadastrale."), { size: 17, italics: true, color: GRIS, before: 60 }));
+      } else {
+        corps.push(p(L("Relevé du casier viticole non déposé : la composition exacte des vignes (cépages, âge, densités) n’est pas connue. La valorisation repose sur les parcelles en nature de vigne au cadastre, sans contrôle de ce qui est réellement planté ; elle reste à reprendre sur le relevé du casier."), { size: 19, color: ORANGE }));
+        if (V && V.evaluees.length) corps.push(tableau([L("Appellation retenue"), L("Parcelles"), L("Vigne au cadastre (ha)")], [...V.parAoc].sort((a, b) => b[1].s - a[1].s).map(([n, e]) => [n, nf.format(e.n), ha(e.s)]), [1, 2], [60, 16, 24]));
+      }
+    }
+    { /* II. barème officiel : dernier et avant-dernier */
+      corps.push(sous(L("II. Barème officiel : dernière et avant-dernière années")));
+      const LB = (V && V.lignesBareme) || [], an1 = (V && V.bareme && V.bareme.annee) || 2025, P0 = V && V.baremePrec, an0 = (P0 && P0.annee) || an1 - 1;
+      const kE = (v) => v == null ? "ND" : nf.format(v * 1000);
+      const evol = (a, b) => (a == null || b == null || !a) ? "—" : ((b - a) / a * 100 >= 0 ? "+" : "") + (Math.round((b - a) / a * 1000) / 10).toLocaleString(LOC()) + " %";
+      corps.push(p(L("Valeurs en euros par hectare, hors taxes et frais d’acte, pour des vignes libres à la vente. Dominante : prix le plus souvent pratiqué ; minimum : 95 % des prix sont supérieurs ; maximum : 5 % des prix sont supérieurs. Barème ") + an1 + " : " + ((V && V.bareme && V.bareme.texte) || "") + "." + (P0 ? " " + L("Barème ") + an0 + " : " + P0.texte + "." : " " + L("Barème de l’année précédente non disponible : l’évolution ne peut pas être montrée.")), { size: 18 }));
+      if (LB.length) {
+        corps.push(tableau([L("Ligne du barème"), L("Année"), L("Dominante"), L("Minimum"), L("Maximum"), L("Évolution de la dominante")],
+          LB.flatMap((l) => { const q = l.prec, lib = l.nom + " (" + l.dep + ")";
+            return (q ? [[lib, String(an0), q.incoherente ? L("valeur imprimée incohérente") : kE(q.dom), q.incoherente ? "—" : kE(q.mini), q.incoherente ? "—" : kE(q.maxi), ""]] : [])
+              .concat([[q ? "" : lib, String(an1), kE(l.dom), kE(l.mini), kE(l.maxi), q && !q.incoherente ? evol(q.dom, l.dom) : (P0 ? L("absente de l’année précédente") : "—")]]); }), [2, 3, 4, 5], [34, 9, 14, 13, 14, 16]));
+        /* visuel : pour chaque ligne, la fourchette (minimum à maximum) des deux années et la dominante, à la même échelle */
+        const img = (typeof document !== "undefined" && ImageRun) ? dessinerEvolution(LB.slice(0, 8), an0, an1) : null;
+        if (img) { corps.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120 }, children: [new ImageRun({ data: img.png, transformation: { width: 600, height: Math.round(600 * img.h / img.l) } })] }));
+          corps.push(p(L("Barres : fourchette du minimum au maximum ; trait : dominante. Gris : ") + an0 + L(" ; bordeaux : ") + an1 + (LB.length > 8 ? L(" (huit lignes les plus étendues en surface)") : "") + ".", { size: 16, italics: true, color: GRIS, align: AlignmentType.CENTER })); }
+      } else corps.push(p(L("Aucune ligne du barème appliquée : aucune parcelle évaluée.")));
+    }
+    corps.push(sous(L("III. Synthèse : fourchettes par appellation")));
+
     corps.push(p(L("Fourchette tirée du barème indicatif de la valeur vénale des vignes en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026, tableau 4 ; sources Groupe Safer et Agreste), parcelle par parcelle : l’appellation du barème la mieux valorisée parmi celles qui couvrent la parcelle, appliquée à la surface en vigne (relevé du casier viticole s’il est déposé, sinon contenance des parcelles en nature de vigne au cadastre), dans la limite de la surface comprise dans cette appellation. Seuls le minimum et le maximum du barème sont retenus, sans valeur moyenne. Valeurs hors taxes et frais d’acte, pour des vignes libres à la vente. Élément d’appréciation et non estimation : l’âge des vignes, l’encépagement et l’état du vignoble pèsent sur la valeur réelle.")));
     if (V && V.evaluees.length) {
       corps.push(tableau([L("Appellation retenue (ligne du barème)"), L("Parcelles"), L("Vigne évaluée (ha)"), L("Bas (€)"), L("Haut (€)")],
         [...V.parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([n, e]) => [n, nf.format(e.n), ha(e.s), nf.format(e.bas), nf.format(e.haut)])
-          .concat([["Total", nf.format(V.evaluees.length), ha(V.surf), nf.format(V.bas), nf.format(V.haut)]]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
+          .concat([[L("Total des vignes évaluées"), nf.format(V.evaluees.length), ha(V.surf), nf.format(V.bas), nf.format(V.haut)]]), [1, 2, 3, 4], [40, 12, 16, 16, 16]));
+      corps.push(p(L("Total limité aux vignes évaluées : fourchette arithmétique, à titre indicatif, sans valeur moyenne."), { size: 17, bold: true, color: VIGNE, before: 60 }));
       const notes = [];
       if (V.inao) notes.push(L("Attestation de délimitation de l’INAO") + (V.inao.numero ? " n° " + V.inao.numero : "") + L(" : elle prime sur la délimitation numérisée pour les parcelles qu’elle couvre ; ") + V.inao.recalees + L(" parcelle(s) évaluée(s) sur ses appellations") + (V.inao.partiels ? L(", dont ") + V.inao.partiels + L(" partiellement en AOC (surface comprise selon la Géoplateforme)") : "") + (V.inao.hors.length ? " ; " + V.inao.hors.length + L(" hors AOC, évaluée(s) au barème des terres") : "") + L(". Source indiquée parcelle par parcelle en annexe."));
       if (V.sansVigne.length) notes.push(V.sansVigne.length + L(" parcelle(s) en nature de vigne au cadastre et en aire d’appellation, absente(s) du relevé du casier : non évaluée(s)."));
