@@ -243,6 +243,14 @@
   .onglet:focus-visible{outline:2px solid var(--bordeaux);outline-offset:-2px}
   @media (max-width:760px){.onglets{grid-template-columns:repeat(3,minmax(0,1fr))}}
   @media (max-width:480px){.onglets{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  /* envoi 157 (09/12/2026, JFD : « tous les onglets sur une ligne ») : une seule rangée ; si l'écran est trop étroit, elle défile de côté */
+  @media (min-width:761px){
+    .onglets{display:flex;flex-wrap:nowrap;gap:0 2px;overflow-x:auto;scrollbar-width:thin}
+    .onglets .onglet{flex:1 1 auto;min-width:auto;flex-direction:column;justify-content:flex-end;line-height:1.2;padding:8px 3px 7px;font-size:12.5px;hyphens:none;overflow-wrap:normal}
+    .onglets .onglet .pastille{margin:3px 0 0;font-size:11px}
+  }
+  /* envoi 157 (JFD : « une fois l'analyse terminée toutes les fonctions sur une ligne ») : boutons du dossier resserrés, sans retour à la ligne */
+  @media (min-width:761px){ .qui > .b{white-space:nowrap;padding:9px 13px;font-size:14px} .qui{gap:8px} }
   /* 01/12/2026 (demande de JFD) : voir que l'analyse tourne encore — bandeau dans la barre fixe, pastilles en attente */
   /* 01/12 (JFD : « pas assez visible », puis « un bandeau qui rappelle le vin ») : verre qui se remplit, grains qui mûrissent */
   .encours{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;margin-top:10px;padding:10px 18px;border-radius:12px;background:linear-gradient(100deg,#4A0E1C,var(--bordeaux) 60%,#7A1830);color:#fff;font:700 16px Georgia,"Times New Roman",serif;box-shadow:0 4px 14px rgba(94,18,36,.35)}
@@ -2003,6 +2011,7 @@ function allerA(n){
   });
   window.scrollTo({top: 0});
   if(n === 3){ try{ majCarteAnalyse(); }catch(e){} }   /* envoi 156 */
+  try{ majLibelleAnalyse(); }catch(e){}   /* envoi 157 */
 }
 document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", () => {
   const k = Number(b.dataset.etape);
@@ -2421,7 +2430,15 @@ async function suiteAnalyse(){
   majCarteAnalyse();   /* envoi 156 : la carte s'affiche dès la fin de l'analyse */
 }
 /* envoi 156 : carte des parcelles en tête de l'analyse, comme dans REDPAR — visible dès qu'il y a des résultats (analyse faite ou version rouverte) */
+/* envoi 157 : une fois l'analyse faite, le bouton d'analyse devient « Relancer l'analyse » (plus court : tout tient sur une ligne) */
+function majLibelleAnalyse(){
+  const b = $("b-analyser"); if(!b) return;
+  const fait = !!(ETAT.resultats && ETAT.resultats.size);
+  b.textContent = fait ? "Relancer l’analyse" : "Analyser les appellations et les surfaces";
+  b.title = fait ? "Relancer l’analyse des appellations et des surfaces" : "";
+}
 function majCarteAnalyse(){
+  majLibelleAnalyse();
   const z = $("carte-bloc"); if(!z) return;
   const ok = !!(ETAT.resultats && ETAT.resultats.size); z.hidden = !ok;
   if(ok && z.open) ouvrirPlan();
