@@ -935,12 +935,19 @@
     </div>
 
     <div data-panneau="groupe" hidden>
-      <div class="explication">Organigramme reconstitué à partir de l’annuaire officiel des entreprises : on remonte de dirigeant personne morale en dirigeant personne morale (président de SAS, gérant…), puis on relève les sociétés que dirigent les sociétés de cette chaîne. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital. Le registre des bénéficiaires effectifs est d’accès restreint : il se réclame, avec les statuts et le registre des mouvements de titres.</div>
+      <div class="explication">Organigramme reconstitué à partir de l’annuaire officiel des entreprises : on remonte de dirigeant personne morale en dirigeant personne morale (président de SAS, gérant…), puis on relève les sociétés que dirigent les sociétés de cette chaîne. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital. Les bénéficiaires effectifs sont lus au registre (accès réservé à l’étude, ci-dessous) ; les statuts et le registre des mouvements de titres restent à réclamer.</div>
       <div class="etat" id="etat-groupe" aria-live="polite"></div>
       <h3>Remontée vers la société mère</h3>
       <div class="defile"><table id="t-chaine" style="min-width:620px"><thead><tr><th>Niveau</th><th>Société</th><th>SIREN</th><th>Lien avec le niveau inférieur</th><th>Siège</th></tr></thead><tbody></tbody></table></div>
       <h3>Sociétés dirigées par les sociétés de la chaîne</h3>
       <div class="defile"><table id="t-filiales" style="min-width:620px"><thead><tr><th>Société</th><th>SIREN</th><th>Dirigée par</th><th>Siège</th><th>Activité</th></tr></thead><tbody></tbody></table></div>
+      <!-- envoi 150 (09/12/2026, arbitrage JFD) : bénéficiaires effectifs lus au registre (accès RBE accordé par l'INPI le 09/12) -->
+      <h3>Bénéficiaires effectifs de la société auditée</h3>
+      <div class="explication" style="border-left-color:var(--orange,#C9731C)"><b>Accès réservé à l’étude</b> au titre de ses obligations de vigilance (lutte contre le blanchiment) : ces données ne figurent ni sur la note client ni dans le rapport d’audit, et ne se transmettent pas. Elles sont reprises dans la note interne.</div>
+      <div class="etat" id="etat-rbe" aria-live="polite"></div>
+      <div class="defile"><table id="t-rbe" style="min-width:860px"><thead><tr><th>Bénéficiaire</th><th>Mode de contrôle</th><th class="n">Capital</th><th class="n">Droits de vote</th><th>Nationalité</th><th>Pays de résidence</th><th>Représentant légal</th><th>Déclaré le</th></tr></thead><tbody></tbody></table></div>
+      <div id="rbe-anciens"></div>
+      <p class="aide">Source : Registre national des entreprises (INPI), données des bénéficiaires effectifs, telles que déclarées par la société. La déclaration n’est pas contrôlée sur le fond : la confronter aux statuts et au registre des mouvements de titres.</p>
       <h3>Actes et comptes annuels déposés au RNE</h3>
       <div class="etat" id="etat-rne" aria-live="polite"></div>
       <div class="defile"><table id="t-rne" style="min-width:620px"><thead><tr><th>Société</th><th>SIREN</th><th>Derniers statuts déposés</th><th class="n">Actes</th><th>Derniers comptes (clôture)</th></tr></thead><tbody></tbody></table></div>
@@ -2133,7 +2140,7 @@ function sonderVues(){
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
   if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   ETAT.echeanceTexte = ""; majEnteteSociete();   /* envoi 134 */
   $("titre-parcelles").textContent = "Parcelles détenues par " + soc.denomination;
@@ -2179,7 +2186,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.rbe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-rapport-en").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   /* envoi 125 (07/12/2026, JFD : « sur la rapidité de l'analyse, on peut rien faire ? ») : les lots de 30 parcelles partent par
@@ -2222,6 +2229,7 @@ const ETAPES_SUITE = [
   ["actes et comptes au RNE", () => rne(), []],
   ["marques, dessins et modèles", () => marques(), []],
   ["sociétés liées (BODACC)", () => liensBodacc(), []],
+  ["bénéficiaires effectifs (registre)", () => beneficiaires(), []],   /* envoi 150 */
   ["urbanisme", () => urbanisme(), ["urbanisme"]],
   ["accès et enclavement", () => acces(), []],
   ["bâtiments et autorisations", () => batiments(), ["batiments"]],
@@ -3845,7 +3853,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=43");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=44");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -3868,7 +3876,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=43");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=44");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -4138,6 +4146,36 @@ async function groupe(){
   $("n-groupe").textContent = nb;
   etat("etat-groupe", d.chaine.length > 1 ? "Société de tête apparente : " + d.chaine[d.chaine.length - 1].denomination + " (" + (d.chaine.length - 1) + " niveau" + (d.chaine.length > 2 ? "x" : "") + " au-dessus)." : "Aucun dirigeant personne morale : pas de société mère apparente dans l’annuaire.");
   piecesAReclamer();
+}
+
+/* ---------- envoi 150 (09/12/2026, arbitrage JFD) : BÉNÉFICIAIRES EFFECTIFS ----------
+   Lus au registre par /api/rne?be=SIREN (connexion CARNET exigée côté serveur). Affichés dans l'onglet Groupe et repris dans la
+   note interne ; jamais sur la note client ni dans le rapport d'audit. Bénéficiaires actifs en tableau, anciens repliés. */
+const dateRbe = (d) => !d ? "—" : d.length === 7 ? d.slice(5, 7) + "/" + d.slice(0, 4) : dateFrRne(d);
+const pctRbe = (v) => v == null ? "—" : nf.format(v) + " %";
+function ligneRbe(x){
+  const nom = [x.prenoms, x.nom].filter(Boolean).join(" ") + (x.nom_usage && x.nom_usage !== x.nom ? " (nom d’usage " + x.nom_usage + ")" : "");
+  return "<tr><td><b>" + echap(nom || "—") + "</b>" + (x.naissance ? '<br><span class="aide">né(e) en ' + echap(x.naissance) + "</span>" : "") + "</td><td>" + (x.modes.length ? x.modes.map(echap).join("<br>") : '<span class="aide">non précisé</span>')
+    + '</td><td class="n">' + pctRbe(x.capital_pct) + '</td><td class="n">' + pctRbe(x.votes_pct) + "</td><td>" + echap(x.nationalite || "—") + "</td><td>" + echap(x.pays_residence || "—")
+    + "</td><td>" + (x.representant_legal ? "oui" : "non") + "</td><td>" + dateRbe(x.declare_le)
+    + (x.fin_le ? '<br><span class="aide">fin le ' + dateRbe(x.fin_le) + "</span>" : "") + "</td></tr>";
+}
+async function beneficiaires(){
+  ETAT.rbe = null;
+  etat("etat-rbe", "Registre des bénéficiaires effectifs…");
+  let d;
+  try{ const r = await accesAppel("/api/rne?be=" + encodeURIComponent(ETAT.societe.siren)); d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); }
+  catch(x){ etat("etat-rbe", "Bénéficiaires effectifs indisponibles : " + (x.message || x), true); $("t-rbe").tBodies[0].innerHTML = ""; $("rbe-anciens").innerHTML = ""; return; }
+  ETAT.rbe = d; afficherBeneficiaires();
+}
+function afficherBeneficiaires(){
+  const d = ETAT.rbe; if(!d) return;
+  const actifs = d.beneficiaires.filter((x) => x.actif), anciens = d.beneficiaires.filter((x) => !x.actif);
+  $("t-rbe").tBodies[0].innerHTML = actifs.map(ligneRbe).join("") || '<tr><td colspan="8" class="aide">' + (d.fiches_lues ? "Aucun bénéficiaire effectif actif dans la déclaration." : "Aucune déclaration de bénéficiaires effectifs au registre pour cette société.") + "</td></tr>";
+  $("rbe-anciens").innerHTML = anciens.length ? '<details class="rne"><summary>Déclarations antérieures <span>' + anciens.length + " bénéficiaire" + (anciens.length > 1 ? "s" : "") + " qui ne l’" + (anciens.length > 1 ? "sont" : "est") + ' plus</span></summary><div class="defile"><table style="min-width:860px"><thead><tr><th>Bénéficiaire</th><th>Mode de contrôle</th><th class="n">Capital</th><th class="n">Droits de vote</th><th>Nationalité</th><th>Pays de résidence</th><th>Représentant légal</th><th>Déclaré le</th></tr></thead><tbody>' + anciens.map(ligneRbe).join("") + "</tbody></table></div></details>" : "";
+  const ecart = d.nombre_actifs_annonce != null && d.nombre_actifs_annonce !== actifs.length;
+  etat("etat-rbe", actifs.length + " bénéficiaire" + (actifs.length > 1 ? "s" : "") + " effectif" + (actifs.length > 1 ? "s" : "") + " actif" + (actifs.length > 1 ? "s" : "") + " au registre" + (anciens.length ? ", " + anciens.length + " antérieur" + (anciens.length > 1 ? "s" : "") : "") + " (interrogé le " + new Date(d.interroge_le).toLocaleString("fr-FR") + ")."
+    + (ecart ? " Le registre annonce " + d.nombre_actifs_annonce + " bénéficiaire" + (d.nombre_actifs_annonce > 1 ? "s" : "") + " actif" + (d.nombre_actifs_annonce > 1 ? "s" : "") + " : vérifier sur data.inpi.fr." : ""), ecart);
 }
 
 /* ---------- envoi 14 (01/12/2026) : actes et comptes annuels au RNE (INPI) ----------
@@ -5488,7 +5526,7 @@ function chargerScript(src){ return new Promise((ok, ko) => { const s = document
   const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=43");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=44");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr", version: e94Version()}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -5860,7 +5898,7 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=43");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=44");
         z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport(), version: e94Version()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
