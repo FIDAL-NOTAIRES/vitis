@@ -37,7 +37,8 @@
     header h1{font-size:30px}header p{letter-spacing:2px;font-size:11.5px}header .picto{display:none}}
   main{max-width:1100px;margin:0 auto;padding:0 16px 60px}
   /* barre fixe : fil d'étapes + société + bouton */
-  .tete{position:sticky;top:0;z-index:5;background:var(--fond);border-bottom:1px solid var(--trait);margin:0 -16px 18px;padding:10px 16px}
+  /* envoi 155 (09/12/2026, JFD) : le haut (fil Dossiers › société, nom, réglages) ne reste plus collé en haut de l’écran : il défile avec la page */
+  .tete{position:static;z-index:5;background:var(--fond);border-bottom:1px solid var(--trait);margin:0 -16px 18px;padding:10px 16px}
   /* envoi 101 : le fil du dossier remplace les trois ronds numérotés */
   .etapes{display:flex;gap:4px 8px;flex-wrap:wrap;align-items:center;font-size:14px}
   .etape{all:unset;padding:5px 10px;border-radius:8px;color:var(--gris);cursor:default;border-bottom:2px solid transparent}
