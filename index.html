@@ -2140,7 +2140,7 @@ function sonderVues(){
 async function choisir(soc, init){
   ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
   if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   ETAT.echeanceTexte = ""; majEnteteSociete();   /* envoi 134 */
   $("titre-parcelles").textContent = "Parcelles détenues par " + soc.denomination;
@@ -2186,7 +2186,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
-  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.rbe = null; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
+  ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-rapport-en").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
   /* envoi 125 (07/12/2026, JFD : « sur la rapidité de l'analyse, on peut rien faire ? ») : les lots de 30 parcelles partent par
@@ -3158,7 +3158,14 @@ function piecesAReclamer(){
     const R = ETAT.rne ? ETAT.rne.lignes.filter((x) => x.role === "société auditée" || x.role.startsWith("chaîne")) : [];
     const avec = R.filter((x) => x.statuts), sans = R.filter((x) => !x.erreur && !x.statuts).map((x) => x.denomination || x.siren);
     if(avec.length) pieces.push("Statuts : déposés au RNE et téléchargeables dans l’onglet Groupe pour " + avec.map((x) => (x.denomination || x.siren) + " (dépôt du " + dateFrRne(x.statuts.depose_le) + ")").join(", ") + " ; à faire confirmer à jour par le client." + (sans.length ? " Aucuns statuts déposés pour " + sans.join(", ") + " : à réclamer." : ""));
-    pieces.push((avec.length ? "Registre" : "Statuts à jour, registre") + " des mouvements de titres et extrait du registre des bénéficiaires effectifs" + (chaine.length ? " de la société et des sociétés de la chaîne de contrôle apparente (" + chaine.join(", ") + ")" : "") + " ; organigramme juridique du groupe.");
+    /* envoi 152 (09/12/2026, arbitrage JFD) : bénéficiaires effectifs lus au registre (au moins un actif) → l'extrait n'est plus
+       réclamé pour la société auditée ; il l'est si la lecture échoue ou si le registre ne déclare aucun bénéficiaire actif.
+       Les sociétés de la chaîne ne sont pas lues au registre : leur extrait reste réclamé. */
+    const rbeLu = rbeLuAuRegistre();
+    pieces.push((avec.length ? "Registre" : "Statuts à jour, registre") + " des mouvements de titres"
+      + (rbeLu ? (chaine.length ? " de la société et des sociétés de la chaîne de contrôle apparente (" + chaine.join(", ") + ") ; extrait du registre des bénéficiaires effectifs de ces dernières (celui de la société est lu au registre, onglet Groupe)" : "")
+        : " et extrait du registre des bénéficiaires effectifs" + (chaine.length ? " de la société et des sociétés de la chaîne de contrôle apparente (" + chaine.join(", ") + ")" : ""))
+      + " ; organigramme juridique du groupe.");
   }
   if(ETAT.marques && (ETAT.marques.vigueur.length || ETAT.marques.modelesVigueur.length)){ const nm = ETAT.marques.vigueur.length, nd = ETAT.marques.modelesVigueur.length;
     pieces.push("Propriété industrielle : justificatifs de titularité et de renouvellement, contrats de licence, de coexistence ou de cession portant sur " + [nm ? "les " + nm + " marque" + (nm > 1 ? "s" : "") + " en vigueur" : "", nd ? "les " + nd + " dessin" + (nd > 1 ? "s" : "") + " ou modèle" + (nd > 1 ? "s" : "") + " en vigueur" : ""].filter(Boolean).join(" et ") + " relevés (onglet Groupe), et titularité des noms de domaine associés."); }
@@ -4165,8 +4172,19 @@ async function beneficiaires(){
   etat("etat-rbe", "Registre des bénéficiaires effectifs…");
   let d;
   try{ const r = await accesAppel("/api/rne?be=" + encodeURIComponent(ETAT.societe.siren)); d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); }
-  catch(x){ etat("etat-rbe", "Bénéficiaires effectifs indisponibles : " + (x.message || x), true); $("t-rbe").tBodies[0].innerHTML = ""; $("rbe-anciens").innerHTML = ""; return; }
-  ETAT.rbe = d; afficherBeneficiaires();
+  catch(x){ etat("etat-rbe", "Bénéficiaires effectifs indisponibles : " + (x.message || x), true); $("t-rbe").tBodies[0].innerHTML = ""; $("rbe-anciens").innerHTML = ""; ETAT.rbeEchec = true; piecesAReclamer(); return; }
+  ETAT.rbe = d; ETAT.rbeEchec = false; afficherBeneficiaires();
+  /* envoi 152 : trace dans le dossier (journal côté serveur : première lecture, ou nombre d'actifs changé) */
+  { const n = d.beneficiaires.filter((x) => x.actif).length;
+    ETAT.dossier.rbe = {lu_le: d.interroge_le || new Date().toISOString(), actifs: n}; sauverDossier(); }
+  piecesAReclamer();
+}
+/* envoi 152 : vrai si la société auditée a au moins un bénéficiaire effectif actif lu au registre — lecture de cette analyse,
+   ou à défaut (dossier rouvert sans nouvelle analyse) la dernière lecture gardée dans le dossier */
+function rbeLuAuRegistre(){
+  if(ETAT.rbeEchec) return false;
+  if(ETAT.rbe) return ETAT.rbe.beneficiaires.some((x) => x.actif);
+  const R = ETAT.dossier && ETAT.dossier.rbe; return !!(R && R.lu_le && R.actifs > 0);
 }
 function afficherBeneficiaires(){
   const d = ETAT.rbe; if(!d) return;
