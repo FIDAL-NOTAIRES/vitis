@@ -124,6 +124,9 @@ function gestesDossier(avant, apres) {
   { const va = ca.validation || null, vb = cb.validation || null;
     if (vb && !vb.retiree && (!va || va.retiree || va.le !== vb.le)) g.push(['version définitive validée par le notaire', { taux: vb.taux ?? null }]);
     else if (vb && vb.retiree && va && !va.retiree) g.push(['validation de la version définitive retirée', { motif: String(vb.motif_retrait || '').slice(0, 300) }]); }
+  // envoi 152 : bénéficiaires effectifs lus au registre — inscrits à la première lecture, ou si le nombre d'actifs change
+  { const ra = A.rbe || {}, rb = B.rbe || {};
+    if (rb.lu_le && (!ra.lu_le || ra.actifs !== rb.actifs)) g.push(['bénéficiaires effectifs lus au registre', { actifs: rb.actifs ?? null, le: String(rb.lu_le).slice(0, 40), avant: ra.lu_le ? (ra.actifs ?? null) : null }]); }
   if (cb.accord && (!ca.accord || ca.accord.le !== cb.accord.le)) g.push([cb.accord.refus ? 'sortie client refusée par le notaire' : 'sortie client autorisée par le notaire', { taux: cb.accord.taux ?? null, motif: String(cb.accord.motif || '').slice(0, 300) }]);
   return g.slice(0, 40);
 }
