@@ -1247,6 +1247,22 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
       ["Encépagement", ETAT.cvi && ETAT.cviRapprochement ? "relevé du casier viticole déposé (" + ha(ETAT.cviRapprochement.tot) + " ha plantés)" : "relevé du casier viticole à réclamer"],
     ], [], [55, 45]));
 
+    /* envoi 150 (09/12/2026) : bénéficiaires effectifs — note interne seulement (accès réservé à l'étude, jamais au client) */
+    const RB = ETAT.rbe;
+    corps.push(sous("Bénéficiaires effectifs (registre, accès réservé à l’étude)"));
+    if (!RB) corps.push(p("Registre des bénéficiaires effectifs non interrogé ou sans réponse.", { italics: true, color: GRIS }));
+    else {
+      const actifsRB = RB.beneficiaires.filter((x) => x.actif);
+      const pc = (v) => v == null ? "—" : nf.format(v) + " %";
+      const dRB = (d) => !d ? "—" : d.length === 7 ? d.slice(5, 7) + "/" + d.slice(0, 4) : d.split("-").reverse().join("/");
+      if (actifsRB.length) corps.push(tableau(["Bénéficiaire", "Mode de contrôle", "Capital", "Votes", "Nationalité", "Résidence", "Rep. légal", "Déclaré le"],
+        actifsRB.map((x) => [[x.prenoms, x.nom].filter(Boolean).join(" ") + (x.naissance ? " (né(e) en " + x.naissance + ")" : ""), x.modes.join(" ; ") || "non précisé", pc(x.capital_pct), pc(x.votes_pct), x.nationalite || "—", x.pays_residence || "—", x.representant_legal ? "oui" : "non", dRB(x.declare_le)]),
+        [2, 3], [22, 24, 8, 8, 10, 10, 8, 10]));
+      else corps.push(p(RB.fiches_lues ? "Aucun bénéficiaire effectif actif dans la déclaration." : "Aucune déclaration de bénéficiaires effectifs au registre.", { italics: true, color: GRIS }));
+      const anc = RB.beneficiaires.length - actifsRB.length;
+      corps.push(note("Registre national des entreprises (INPI), données des bénéficiaires effectifs, interrogé le " + new Date(RB.interroge_le).toLocaleDateString("fr-FR") + (anc ? " ; " + anc + " bénéficiaire(s) de déclarations antérieures non repris" : "") + ". Données d’accès réservé (art. L. 561-46 du code monétaire et financier), déclarées par la société et non contrôlées sur le fond : à ne pas transmettre."));
+    }
+
     /* 2. fourchette de valeur (note interne seulement) */
     corps.push(titre("2. Fourchette de valeur indicative"));
     corps.push(p("Usage interne seulement : la fourchette, trop large pour être communiquée, ne figure jamais sur la note client. Barème indicatif de la valeur vénale des terres agricoles en 2025 (décision du 10 août 2026, Journal officiel du 19 août 2026), appliqué parcelle par parcelle.", { size: 18 }));
