@@ -10,7 +10,8 @@
 //   GET /api/rne?essai_be=SIREN   → ESSAI (envoi 62, 04/12/2026) : le compte de l'étude reçoit-il les bénéficiaires
 //                                   effectifs ? Ne rend QUE des comptes et des noms de rubriques, aucune donnée personnelle.
 //                                   Envoi 150 : rend aussi la structure (noms des rubriques, sans valeur) et ce que la lecture a trouvé.
-//   GET /api/rne?be=SIREN         → envoi 150 (09/12/2026) : BÉNÉFICIAIRES EFFECTIFS, relais unique de la suite (arbitrage JFD du
+//   GET /api/rne?be=SIREN         → envoi 150 (accès élargi par l'envoi 151 : connexion de FUSION ou MARTEAU, voir autoriser())
+//                                   envoi 150 (09/12/2026) : BÉNÉFICIAIRES EFFECTIFS, relais unique de la suite (arbitrage JFD du
 //                                   09/12) : VITIS est le seul outil qui se connecte à l'INPI ; MARTEAU, REDPAR et FUSION l'appellent.
 //                                   Accès : la personne connectée à VITIS (CARNET, en-tête X-Carnet-Jeton), OU un autre outil de
 //                                   l'étude, de serveur à serveur, avec le jeton machine (en-tête X-Fidal-Jeton = variable RBE_JETON,
@@ -89,19 +90,55 @@ function chercher(f, motif, exclure) {
 }
 const nombre = (v) => { if (v == null || v === '' || typeof v === 'boolean') return null; const n = Number(String(v).replace(',', '.').replace(/[^0-9.]/g, '')); return Number.isFinite(n) ? n : null; };
 const dateIso = (v) => { const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?/.exec(String(v || '')); return m ? m[1] + '-' + m[2] + (m[3] ? '-' + m[3] : '') : null; };
-const LIB_MODES = [
-  [/^detentionPartDirecte$/i, 'détention directe du capital'],
-  [/^detentionPartIndirecte$/i, 'détention indirecte du capital'],
-  [/^detentionVoteDirecte$|^detentionVotesDirecte$/i, 'droits de vote détenus directement'],
-  [/^detentionVoteIndirecte$|^detentionVotesIndirecte$/i, 'droits de vote détenus indirectement'],
-  [/PouvoirDecisionAG|decisionAssemblee/i, 'pouvoir de décision en assemblée générale'],
-  [/PouvoirNom|NomMembre|nominationRevocation|revocation/i, 'pouvoir de nommer ou de révoquer les dirigeants'],
-  [/AutresMoyensControle|autreMoyen/i, 'autres moyens de contrôle'],
-  [/RepresentantLegal/i, 'représentant légal (à défaut de bénéficiaire par le capital ou le contrôle)'],
-  [/fiducie|trust/i, 'fiducie ou dispositif juridique comparable'],
-];
+// envoi 151 : libellés calés sur les rubriques réelles de l'INPI (structure relevée sur Lascombes le 09/12/2026)
+const LIB_MODES = {
+  detention25pCapital: 'plus de 25 % du capital',
+  detention25pDroitVote: 'plus de 25 % des droits de vote',
+  detentionPartDirecte: 'capital détenu directement',
+  detentionPartIndirecte: 'capital détenu indirectement',
+  detentionCapitalIndirecteIndivision: 'capital détenu indirectement, en indivision',
+  detentionCapitalIndirectesPersonnesMorales: 'capital détenu indirectement, par des personnes morales',
+  detentionVoteDirecte: 'droits de vote détenus directement',
+  detentionVoteIndirecte: 'droits de vote détenus indirectement',
+  detentionVoteIndirecteIndivision: 'droits de vote détenus indirectement, en indivision',
+  detentionVoteIndirectePersonnesMorales: 'droits de vote détenus indirectement, par des personnes morales',
+  detentionPouvoirDecisionAG: 'pouvoir de décision en assemblée générale',
+  detentionPouvoirNommageMembresConseilAdmin: 'pouvoir de nommer ou de révoquer les dirigeants',
+  detentionAutresMoyensControle: 'autres moyens de contrôle',
+  beneficiaireRepresentantLegal: 'représentant légal (à défaut de bénéficiaire par le capital ou le contrôle)',
+  representantLegalPlacementSansGestionDelegue: 'représentant légal d’un placement collectif sans gestion déléguée',
+  partsDirectesPleinePropriete: 'parts détenues directement en pleine propriété',
+  partsDirectesNuePropriete: 'parts détenues directement en nue-propriété',
+  partsIndirectesIndivision: 'parts détenues indirectement, en indivision',
+  partsIndirectesIndivisionPleinePropriete: 'parts détenues indirectement en indivision, en pleine propriété',
+  partsIndirectesIndivisionNuePropriete: 'parts détenues indirectement en indivision, en nue-propriété',
+  partsIndirectesPersonnesMorales: 'parts détenues indirectement, par des personnes morales',
+  partsIndirectesPmoralesPleinePropriete: 'parts détenues par des personnes morales, en pleine propriété',
+  partsIndirectesPmoralesNuePropriete: 'parts détenues par des personnes morales, en nue-propriété',
+  voteDirectePleinePropriete: 'droits de vote directs en pleine propriété',
+  voteDirecteNuePropriete: 'droits de vote directs en nue-propriété',
+  voteDirecteUsufruit: 'droits de vote directs en usufruit',
+  voteIndirecteIndivision: 'droits de vote indirects, en indivision',
+  voteIndirecteIndivisionPleinePropriete: 'droits de vote indirects en indivision, en pleine propriété',
+  voteIndirecteIndivisionNuePropriete: 'droits de vote indirects en indivision, en nue-propriété',
+  voteIndirecteIndivisionUsufruit: 'droits de vote indirects en indivision, en usufruit',
+  voteIndirectePersonnesMorales: 'droits de vote indirects, par des personnes morales',
+  voteIndirectePmoralesPleinePropriete: 'droits de vote par des personnes morales, en pleine propriété',
+  voteIndirectePmoralesNuePropriete: 'droits de vote par des personnes morales, en nue-propriété',
+  voteIndirectePmoralesUsufruit: 'droits de vote par des personnes morales, en usufruit',
+  vocationTitulaireDirectePleinePropriete: 'vocation à devenir titulaire, directement, en pleine propriété',
+  vocationTitulaireDirecteNuePropriete: 'vocation à devenir titulaire, directement, en nue-propriété',
+  vocationTitulaireIndirecteIndivision: 'vocation à devenir titulaire, indirectement, en indivision',
+  vocationTitulaireIndirectePleinePropriete: 'vocation à devenir titulaire, indirectement, en pleine propriété',
+  vocationTitulaireIndirecteNuePropriete: 'vocation à devenir titulaire, indirectement, en nue-propriété',
+  vocationTitulaireIndirectePersonnesMorales: 'vocation à devenir titulaire, par des personnes morales',
+  vocationTitulaireIndirectePmoralesPleinePropriete: 'vocation à devenir titulaire, par des personnes morales, en pleine propriété',
+  vocationTitulaireIndirectePmoralesNuePropriete: 'vocation à devenir titulaire, par des personnes morales, en nue-propriété',
+};
+// rubriques doublons (suffixe Rdd) et totaux chiffrés : jamais lus comme un mode
+const MODE_ECARTE = /Rdd$|^detentionPartTotale$|^detentionVoteTotal$|Present$/;
 function libelleMode(k) {
-  for (const [m, l] of LIB_MODES) if (m.test(k)) return l;
+  if (LIB_MODES[k]) return LIB_MODES[k];
   return k.replace(/^detention/i, 'détention ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().trim();
 }
 function lireBeneficiaire(item) {
@@ -119,10 +156,12 @@ function lireBeneficiaire(item) {
     if (d != null || i != null) votes = (d || 0) + (i || 0); }
   const modes = [];
   for (const [c, v] of Object.entries(fm)) { const k = dernier(c);
-    if (v === true && !/^beneficiaireRepresentantLegal$/i.test(k)) { const l = libelleMode(k); if (!modes.includes(l)) modes.push(l); } }
+    if (v === true && !/^beneficiaireRepresentantLegal$/i.test(k) && !MODE_ECARTE.test(k)) { const l = libelleMode(k); if (!modes.includes(l)) modes.push(l); } }
+  // modalitesDeControle : liste de libellés ou de codes, reprise telle quelle quand elle est lisible
+  { const mc = mod.modalitesDeControle; (Array.isArray(mc) ? mc : mc ? [mc] : []).forEach((x) => { const t = typeof x === 'string' ? x : x && (x.libelle || x.modalite || x.code); if (t && !/^\d+$/.test(String(t)) && !modes.includes(String(t))) modes.push(String(t)); }); }
   const representant = fm.beneficiaireRepresentantLegal === true || chercher(fm, /RepresentantLegal/i) === true;
   if (representant && !modes.length) modes.push(libelleMode('beneficiaireRepresentantLegal'));
-  const declare = dateIso(chercher(fi, /^dateEffet|^dateDebut|^dateDeclaration|^dateGreffe|^dateEffetDetention|^dateDeEffet/i, /naissance|dateFin/i));
+  const declare = dateIso(item && item.dateDebut) || dateIso(chercher(fi, /^dateEffet|^dateDebut|^dateDeclaration|^dateGreffe|^dateEffetDetention|^dateDeEffet/i, /naissance|dateFin|Present$/i));
   const fin = dateIso(chercher(fi, /^dateFin|^dateSortie|^dateCessation|^dateDeFin/i));
   const actifDit = chercher(fi, /^actif$|^estActif$|^indicateurActif$/i);
   return {
@@ -151,6 +190,54 @@ function structure(liste) {   // noms des rubriques sans aucune valeur, pour le 
   (liste || []).forEach((it) => Object.keys(feuilles(it, '', {}, 0)).forEach((c) => cles.add(c.replace(/\[\d+\]/g, '[]'))));
   return [...cles].sort();
 }
+// envoi 151 : les autres outils appellent ce relais DEPUIS LA PAGE de la personne, avec la preuve de connexion de leur outil :
+//   FUSION  → connexion CARNET (X-Carnet-Jeton) + X-Fidal-Outil: fusion — CARNET dit si la personne a accès à FUSION ;
+//   MARTEAU → jeton Google de la connexion du matin (Authorization: Bearer …) — le compte doit être de l'étude (RBE_DOMAINES,
+//             à défaut « fidal.notaires.fr »), vérifié auprès de Google ;
+//   serveur à serveur → X-Fidal-Jeton (RBE_JETON), gardé pour un appel sans personne.
+// Origines admises (pages des outils) : RBE_ORIGINES, à défaut la liste ci-dessous.
+const ORIGINES = (process.env.RBE_ORIGINES || 'https://vitis-pi.vercel.app,https://fusion-three-kappa.vercel.app,https://marteau-rho.vercel.app,https://redpar-frontend.vercel.app')
+  .split(',').map((x) => x.trim()).filter(Boolean);
+const OUTILS_CARNET = ['vitis', 'fusion', 'marteau', 'redpar'];
+const comptes = new Map();   // jeton Google → { le, courriel }
+async function compteGoogle(jeton) {
+  const v = comptes.get(jeton);
+  if (v && Date.now() - v.le < 5 * 60 * 1000) return v.courriel;
+  let courriel = null;
+  try {
+    const r = await fetch('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)', { headers: { Authorization: 'Bearer ' + jeton }, signal: AbortSignal.timeout(8000) });
+    if (r.ok) courriel = ((await r.json()).user || {}).emailAddress || null;
+    if (!courriel) { const t = await fetch('https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=' + encodeURIComponent(jeton), { signal: AbortSignal.timeout(8000) });
+      if (t.ok) { const d = await t.json(); if (d.email && String(d.email_verified) !== 'false') courriel = d.email; } }
+  } catch { return null; }
+  if (comptes.size > 300) comptes.delete(comptes.keys().next().value);
+  if (courriel) comptes.set(jeton, { le: Date.now(), courriel });
+  return courriel;
+}
+async function autoriser(req) {   // → { ok, appelant } ou { ok:false, code, message, expire }
+  if (jetonMachineValide(req)) return { ok: true, appelant: 'outil : ' + String(req.headers['x-fidal-outil'] || 'non précisé').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 20) };
+  const bearer = (String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i) || [])[1];
+  if (bearer) {
+    const courriel = await compteGoogle(bearer);
+    const domaines = String(process.env.RBE_DOMAINES || 'fidal.notaires.fr').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (courriel && domaines.includes(courriel.toLowerCase().split('@')[1])) return { ok: true, appelant: 'compte Google de l’étude (' + String(req.headers['x-fidal-outil'] || 'outil').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 20) + ')' };
+    return { ok: false, code: 403, message: courriel ? 'Ce compte Google n’est pas un compte de l’étude.' : 'Connexion Google expirée : rouvrez la connexion du matin.' };
+  }
+  const outil = String(req.headers['x-fidal-outil'] || 'vitis').toLowerCase();
+  const qui = await verifierPersonne(req, OUTILS_CARNET.includes(outil) ? outil : 'vitis');
+  return qui.ok ? { ok: true, appelant: outil.toUpperCase() } : qui;
+}
+function cors(req, res) {
+  const o = req.headers && req.headers.origin;
+  if (o && ORIGINES.includes(o)) {
+    res.setHeader('Access-Control-Allow-Origin', o); res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, X-Carnet-Jeton, X-Fidal-Outil');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Acces');
+    res.setHeader('Access-Control-Max-Age', '86400');
+  }
+  return !o || ORIGINES.includes(o);
+}
 function jetonMachineValide(req) {
   const attendu = String(process.env.RBE_JETON || ''), recu = String((req.headers && req.headers['x-fidal-jeton']) || '');
   if (attendu.length < 32 || recu.length !== attendu.length) return false;
@@ -161,8 +248,13 @@ const jour = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? String(d).slic
 const TYPES_BILAN = { C: 'complets', S: 'simplifiés', K: 'consolidés', B: 'banque', A: 'assurance', AC: 'agricoles complets', AS: 'agricoles simplifiés' };
 
 export default async function handler(req, res) {
-  if (req.method !== 'GET') return res.status(405).json({ erreur: 'GET attendu' });
   const q = req.query || {};
+  if (q.be != null || req.method === 'OPTIONS') {   // envoi 151 : seule la lecture des bénéficiaires est ouverte aux autres pages
+    const admise = cors(req, res);
+    if (req.method === 'OPTIONS') return res.status(admise ? 204 : 403).end();
+    if (!admise) return res.status(403).json({ erreur: 'origine non admise' });
+  }
+  if (req.method !== 'GET') return res.status(405).json({ erreur: 'GET attendu' });
   try {
     // 1) téléchargement d'un document
     const id = String(q.acte || q.bilan || '');
@@ -186,13 +278,9 @@ export default async function handler(req, res) {
       res.setHeader('Cache-Control', 'private, no-store');
       const s = String(q.be).replace(/\D/g, '');
       if (s.length !== 9) return res.status(400).json({ erreur: 'be : siren requis (9 chiffres)' });
-      let appelant = null;
-      if (jetonMachineValide(req)) appelant = 'outil : ' + String(req.headers['x-fidal-outil'] || 'non précisé').replace(/[^A-Za-z0-9 _-]/g, '').slice(0, 20);
-      else {
-        const qui = await verifierPersonne(req, 'vitis');
-        if (!qui.ok) { if (qui.expire) res.setHeader('X-Acces', 'carnet'); return res.status(qui.code).json({ erreur: qui.message }); }
-        appelant = 'VITIS';
-      }
+      const qui = await autoriser(req);
+      if (!qui.ok) { if (qui.expire) res.setHeader('X-Acces', 'carnet'); return res.status(qui.code).json({ erreur: qui.message }); }
+      const appelant = qui.appelant;
       const d = await (await appel(`/api/companies/${s}`)).json();
       const lu = lireBeneficiaires(d);
       const den = (function cherche(x, p) { if (!x || typeof x !== 'object' || p > 6) return null; if (typeof x.denomination === 'string' && x.denomination.trim()) return x.denomination.trim();
@@ -228,7 +316,7 @@ export default async function handler(req, res) {
       const lu = lireBeneficiaires(d);
       const controle = lu.beneficiaires.map((x) => ({ actif: x.actif, nom: !!x.nom, prenoms: !!x.prenoms, naissance: !!x.naissance, nationalite: !!x.nationalite,
         pays_residence: !!x.pays_residence, capital: x.capital_pct != null, votes: x.votes_pct != null, modes: x.modes.length, representant_legal: x.representant_legal,
-        declare_le: !!x.declare_le, fin_le: !!x.fin_le }));
+        declare_le: !!x.declare_le, fin_le: !!x.fin_le, libelles_modes: x.modes }));
       return res.status(200).json({
         siren: s, fiche_lue: true, rubriques_beneficiaires: trouves,
         structure: structure(trouverListe(d, 0)), lecture: { fiches_lues: lu.fiches_lues, retenues: lu.beneficiaires.length, nombre_actifs_annonce: lu.nombre_actifs_annonce, controle },
