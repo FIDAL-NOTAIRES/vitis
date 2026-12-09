@@ -23,7 +23,7 @@
   body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
   /* 01/12/2026 (demande de JFD) : bandeau d'ouverture aligné sur REDPAR — carte arrondie, marque FIDAL / NOTAIRES,
      filet vertical, titre VITIS, sous-titre espacé en capitales, pictogramme (grappe) à droite ; bordeaux au lieu du bleu nuit */
-  header{width:min(1068px,calc(100% - 32px));margin:20px auto 18px;background:var(--papier);
+  header{cursor:pointer;width:min(1068px,calc(100% - 32px));margin:20px auto 18px;background:var(--papier);
     color:var(--texte);border:1px solid var(--trait);border-bottom:3px solid var(--bordeaux);border-radius:14px;padding:24px 34px;display:flex;align-items:center;gap:28px}
   header .marque{display:flex;align-items:baseline;gap:8px;white-space:nowrap}
   header .marque .fidal{font:400 27px/1 Georgia,"Times New Roman",serif;letter-spacing:1px}
@@ -674,7 +674,7 @@
 <body>
 <!-- envoi 86 : voile d'accès. VITIS ne s'affiche qu'une fois la personne reconnue par CARNET et son droit sur VITIS vérifié. -->
 <div id="acces-voile"><div class="acces-carte" id="acces-carte"><h2>VITIS</h2><p class="acces-msg">Vérification de votre accès…</p></div></div>
-<header>
+<header id="bandeau-haut" role="link" tabindex="0" title="Retour à l’accueil (liste des dossiers)">
   <div class="marque" aria-label="FIDAL Notaires"><span class="fidal">FIDAL</span><span class="oblique">/</span><span class="notaires">NOTAIRES</span></div>
   <div class="titre"><h1>VITIS</h1><p>Audit du patrimoine viticole</p></div>
   <svg class="picto" viewBox="0 0 44 52" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -2000,6 +2000,9 @@ document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", (
   const k = Number(b.dataset.etape);
   if(ETAT.faites.has(k) || k === 1) allerA(k);
 }));
+/* envoi 154 (09/12/2026, JFD) : un clic sur le bandeau du haut ramène à l'accueil (liste des dossiers et recherche), comme « Dossiers » */
+{ const h = $("bandeau-haut"); if(h){ h.addEventListener("click", () => allerA(1));
+    h.addEventListener("keydown", (e) => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); allerA(1); } }); } }
 /* ---------- les onglets de l'analyse ---------- */
 function onglet(nom){
   document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
