@@ -101,6 +101,36 @@ async function journaliser(sql, siren, qui, geste, detail) {
     return r[0] || null;
   } catch (e) { return { erreur: String((e && e.message) || e) }; }
 }
+// envoi 180 : ce qui a changé entre deux analyses du dossier, en phrases courtes (couleurs des familles, alertes, pièces à réclamer,
+// pièces déposées). `etat` est joint par la page à chaque version : { familles: [[k, couleur, nom]], alertes: [[n, nb, niveau, lib]],
+// manquantes: [texte court], depots: [fichier] }. Le détail est borné pour tenir dans une ligne de journal (4 000 caractères).
+const RANG_COULEUR = { canard: 0, jaune: 1, orange: 2, carmin: 3 }, RANG_NIV = { faible: 1, moyen: 2, eleve: 3 };
+function ecartsAnalyses(A, B) {
+  const L = [], k = { aggravees: 0, ameliorees: 0, nouvelles: 0, levees: 0, pieces_obtenues: 0, pieces_nouvelles: 0, depots: 0 };
+  const fa = new Map((A.familles || []).map((f) => [f[0], f]));
+  for (const f of B.familles || []) { const g = fa.get(f[0]); if (!g || g[1] === f[1]) continue;
+    const pire = (RANG_COULEUR[f[1]] ?? 0) > (RANG_COULEUR[g[1]] ?? 0); k[pire ? 'aggravees' : 'ameliorees']++;
+    L.push((pire ? '▲ ' : '▼ ') + 'famille « ' + String(f[2] || f[0]).slice(0, 50) + ' » : ' + g[1] + ' → ' + f[1]); }
+  const aa = new Map((A.alertes || []).map((x) => [x[0], x])), ab = new Map((B.alertes || []).map((x) => [x[0], x]));
+  const lib = (x) => String(x[3] || 'alerte n° ' + x[0]).slice(0, 70);
+  for (const [n, x] of ab) { const y = aa.get(n);
+    if (!y) { k.nouvelles++; L.push('+ nouvelle alerte (' + ({ faible: 'faible', moyen: 'moyen', eleve: 'élevé' }[x[2]] || x[2]) + ') : ' + lib(x) + ' (' + x[1] + ')'); }
+    else if (y[1] !== x[1]) L.push((x[1] > y[1] ? '▲ ' : '▼ ') + lib(x) + ' : ' + y[1] + ' → ' + x[1]); }
+  for (const [n, y] of aa) if (!ab.has(n)) { k.levees++; L.push('− alerte disparue : ' + lib(y) + ' (était ' + y[1] + ')'); }
+  const ma = new Set(A.manquantes || []), mb = new Set(B.manquantes || []);
+  for (const t of ma) if (!mb.has(t)) { k.pieces_obtenues++; L.push('✓ pièce plus à réclamer : ' + String(t).slice(0, 80)); }
+  for (const t of mb) if (!ma.has(t)) { k.pieces_nouvelles++; L.push('+ nouvelle pièce à réclamer : ' + String(t).slice(0, 80)); }
+  const da = new Set(A.depots || []);
+  for (const f of B.depots || []) if (!da.has(f)) { k.depots++; L.push('✓ pièce déposée depuis : ' + String(f).slice(0, 80)); }
+  // l'ordre de gravité d'abord (familles, puis alertes), puis les pièces ; borné pour le journal
+  const lignes = []; let t = 0;
+  for (const l of L) { if (t + l.length > 2600) { lignes.push('… et ' + (L.length - lignes.length) + ' autre(s) écart(s)'); break; } lignes.push(l); t += l.length + 4; }
+  const morceaux = [[k.aggravees, 'famille aggravée', 'familles aggravées'], [k.ameliorees, 'famille améliorée', 'familles améliorées'], [k.nouvelles, 'nouvelle alerte', 'nouvelles alertes'],
+    [k.levees, 'alerte disparue', 'alertes disparues'], [k.pieces_obtenues, 'pièce obtenue', 'pièces obtenues'], [k.pieces_nouvelles, 'pièce de plus à réclamer', 'pièces de plus à réclamer'],
+    [k.depots, 'pièce déposée', 'pièces déposées']].filter((m) => m[0]).map((m) => m[0] + ' ' + (m[0] > 1 ? m[2] : m[1]));
+  const autres = L.length && !morceaux.length ? [L.length + ' changement(s) de nombre de cas'] : [];
+  return { lignes, compte: k, resume: morceaux.concat(autres).join(', ') || 'aucun changement' };
+}
 const LIB_OPERATION = { vente_biens: 'vente des biens', cession_titres: 'cession des parts ou actions', fusion_apport: 'fusion, apport ou scission', transmission: 'transmission à titre gratuit', autre: 'autre ou non arrêtée' };
 // Ce qui a changé entre deux états du dossier, en gestes lisibles : c'est le SERVEUR qui compare, la page n'a rien à déclarer.
 function gestesDossier(avant, apres) {
@@ -402,12 +432,22 @@ async function dossiers(req, res, qui) {
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
       const contenu = String(c.contenu || '');
       if (contenu.length > 3000000) return res.status(413).json({ erreur: 'version trop volumineuse' });
+      // envoi 180 (arbitrage de JFD du 08/12, comme MARTEAU) : ÉCARTS ENTRE DEUX AUDITS, dans le JOURNAL seulement (jamais dans le
+      // rapport) ; référence = l'analyse immédiatement précédente, même faite le même jour
+      const avant = await sql`SELECT n, cree_le, resume FROM vitis_versions WHERE siren = ${siren} ORDER BY n DESC LIMIT 1`;
       const r = await sql`INSERT INTO vitis_versions (siren, n, auteur, mode, resume, contenu)
         VALUES (${siren}, (SELECT COALESCE(MAX(n), 0) + 1 FROM vitis_versions WHERE siren = ${siren}), ${String(c.auteur || '')}, ${String(c.mode || '')},
           ${JSON.stringify(c.resume && typeof c.resume === 'object' ? c.resume : {})}::jsonb, ${contenu})
         RETURNING id, n, cree_le`;
       await journaliser(sql, siren, auteur, 'analyse terminée', { version: r[0] && r[0].n, mode: String(c.mode || '') });
-      return res.status(200).json({ version: r[0] });
+      let ecarts = null;
+      const ea = avant[0] && avant[0].resume && avant[0].resume.etat, eb = c.resume && c.resume.etat;
+      if (ea && eb && r[0]) try {   // une comparaison impossible ne doit jamais faire échouer l'enregistrement de la version
+        ecarts = ecartsAnalyses(ea, eb);
+        await journaliser(sql, siren, auteur, ecarts.lignes.length ? 'écarts depuis l’analyse précédente' : 'aucun écart depuis l’analyse précédente',
+          { version: r[0].n, reference: avant[0].n, reference_le: avant[0].cree_le, resume: ecarts.resume, ...ecarts.compte, lignes: ecarts.lignes });
+      } catch (e) { ecarts = { erreur: String((e && e.message) || e) }; }
+      return res.status(200).json({ version: r[0], ecarts });
     }
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
