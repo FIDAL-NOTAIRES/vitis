@@ -170,16 +170,18 @@ async function groupes(sql, siren, c, auteur, res) {
   catch (e) { fusion.cause = 'tables FUSION illisibles : ' + e.message; }
   if ((c.etape || 'lire') === 'lire') return res.status(200).json({ groupes: ancien, fusion });
   if (c.etape !== 'enregistrer') return res.status(400).json({ erreur: 'etape attendue : lire | enregistrer' });
+  if (c.motif === 'correction' && fusion.dossier) return res.status(409).json({ erreur: 'cette société a un dossier FUSION : ses groupes font foi, la correction se fait dans FUSION' });   // envoi 163
 
   // Découpage proposé par la page ; FUSION l'emporte, revérifié ICI.
   const perimetre = new Set(refs);
   const avant = new Map(), sansContourAvant = new Set();
   for (const g of (ancien && ancien.liste) || []) for (const r of g.refs || []) { avant.set(normeRef(r), Number(g.numero)); if (g.sans_contour) sansContourAvant.add(Number(g.numero)); }
-  const nouveau = new Map(), source = new Map(), sansContour = new Set();
+  const nouveau = new Map(), source = new Map(), sansContour = new Set(), manuels = new Set();
   for (const g of Array.isArray(c.groupes) ? c.groupes : []) {
     const n = Number(g.numero);
     if (!Number.isInteger(n) || n < 1 || n > 9999) continue;
     if (g.sans_contour) sansContour.add(n);
+    if (g.manuel) manuels.add(n);   // envoi 163 : groupe retouché à la main (fusion, détachement) — gardé tel quel aux calculs suivants
     for (const r of g.refs || []) { const k = normeRef(r); if (perimetre.has(k)) nouveau.set(k, n); }
   }
   for (const [k, n] of Object.entries(fusion.affectation)) if (perimetre.has(k)) { nouveau.set(k, n); source.set(n, 'FUSION'); sansContour.delete(n); }
@@ -204,7 +206,8 @@ async function groupes(sql, siren, c, auteur, res) {
   const parNum = new Map();
   for (const [k, n] of nouveau) (parNum.get(n) || parNum.set(n, []).get(n)).push(k);
   const liste = [...parNum].sort((a, b) => a[0] - b[0]).map(([n, l]) => ({ numero: n, refs: l.sort(), source: source.get(n),
-    ...(sansContour.has(n) && source.get(n) !== 'FUSION' ? { sans_contour: true } : {}) }));
+    ...(sansContour.has(n) && source.get(n) !== 'FUSION' ? { sans_contour: true } : {}),
+    ...(manuels.has(n) && source.get(n) !== 'FUSION' ? { manuel: true } : {}) }));
   const memeContour = [...apresNums].every((n) => sansContour.has(n) === sansContourAvant.has(n));
   // un groupe qui change d'origine (sorti de FUSION, ou repris par FUSION sans déplacement) est un changement à consigner
   const sourceAvant = new Map(((ancien && ancien.liste) || []).map((g) => [Number(g.numero), g.source]));
@@ -242,6 +245,8 @@ async function groupes(sql, siren, c, auteur, res) {
   if (premiere) journal = await journaliser(sql, siren, auteur, 'groupes constitués', detail);
   else if (discordancesFusion.length) journal = await journaliser(sql, siren, auteur, 'groupes alignés d’office sur FUSION (discordance levée)',
     { ...detail, discordances: discordancesFusion.slice(0, 120), lecture_fusion: lectureFusion });
+  else if (c.motif === 'correction') journal = await journaliser(sql, siren, auteur, 'groupes corrigés à la main', { ...detail, geste: String(c.geste || '').slice(0, 40) || null });   // envoi 163
+  else if (c.motif === 'recalcul') journal = await journaliser(sql, siren, auteur, 'groupes recalculés (retouches manuelles effacées)', detail);
   else journal = await journaliser(sql, siren, auteur, 'groupes mis à jour', detail);
   return res.status(200).json({ ok: true, changements: deplacees.length + sorties.length + origines.length, premiere, discordances: discordancesFusion.length,
     crees, vides, groupes: etat, fusion: fusion.dossier, fusion_cause: fusion.cause || null,
