@@ -880,6 +880,8 @@
   .ge-mouv ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12.5px}
   .ge-mouv li b{display:block;font-weight:600}
   .ge-mouv li span{color:var(--gris)}
+  .ge-mouv li span.petit{display:block;margin-top:2px}   /* envoi 180 : résumé des écarts entre deux analyses */
+  .ge-mouv li details{margin-top:2px}.ge-mouv li details summary{cursor:pointer;color:var(--accent-texte)}.ge-mouv li details ul{gap:2px;margin:4px 0 0 10px;font-size:12px}
   .ge-allume button{all:unset;cursor:pointer;color:var(--accent-texte);text-decoration:underline;margin-left:6px}
   .ge .carte{height:min(680px,66vh)}
   .ge #chiffres-synthese{grid-template-columns:minmax(0,1fr)}
@@ -4479,6 +4481,11 @@ async function enregistrerVersion(){
   const pieces = (ETAT.piecesTexte || []).length;
   const resume = {parcelles: ETAT.resultats ? ETAT.resultats.size : 0, ecarts: (ETAT.aRegarder || []).length, pieces,
     valeur: ($("chiffres-valeur") || {}).textContent ? $("chiffres-valeur").textContent.replace(/\s+/g, " ").trim().slice(0, 160) : ""};
+  /* envoi 180 (arbitrage de JFD du 08/12) : état des alertes et des pièces joint à la version ; le serveur le compare à la version
+     précédente et inscrit les écarts AU JOURNAL seulement (pas dans le rapport) */
+  const V = ETAT.voyants;
+  if(V) resume.etat = {familles: V.familles.map((f) => [f.k, f.couleur, f.nom]), alertes: V.alertes.map((a) => [a.n, a.nb, a.niveau, String(a.lib).slice(0, 90)]),
+    manquantes: (ETAT.piecesTexte || []).map((t) => String(t).split(/ : |\s\(/)[0].slice(0, 90)), depots: (ETAT.depots || []).map((d) => String(d.fichier || "")).filter(Boolean).slice(0, 300)};
   try{
     const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"},
       body: JSON.stringify({action: "version", siren: soc.siren, auteur: moi(), mode: (ETAT.dossier || {}).mode || "audit", resume, contenu: figerEcran()})});
@@ -7529,7 +7536,11 @@ async function geMouvements(){
     const l = (d.journal || []).slice(0, 5);
     if(!l.length){ z.textContent = "Aucune action au journal pour l’instant."; return; }
     z.innerHTML = "<ul>" + l.map((x) => { const t = new Date(x.le), quand = isNaN(t) ? "" : t.toLocaleDateString("fr-FR") + " à " + t.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}).replace(":", " h ");
-      return "<li><b>" + echap(x.geste || "") + "</b><span>" + echap(quand) + (x.qui ? ", " + echap(x.qui) : "") + "</span></li>"; }).join("") + "</ul>";
+      /* envoi 180 : les écarts entre deux analyses montrent leur résumé, et leur détail dépliable */
+      let ec = ""; if(/analyse précédente$/.test(x.geste || "")){ try{ const d = JSON.parse(x.detail || "{}");
+        ec = '<span class="petit">' + echap("version " + d.version + " comparée à la version " + d.reference + " : " + (d.resume || "")) + "</span>"
+          + ((d.lignes || []).length ? '<details class="petit"><summary>Détail</summary><ul>' + d.lignes.map((t) => "<li>" + echap(t) + "</li>").join("") + "</ul></details>" : ""); }catch(e){} }
+      return "<li><b>" + echap(x.geste || "") + "</b><span>" + echap(quand) + (x.qui ? ", " + echap(x.qui) : "") + "</span>" + ec + "</li>"; }).join("") + "</ul>";
   }catch(x){ z.textContent = "Journal illisible : " + (x.message || x); }
 }
 function geChoisir(li){
