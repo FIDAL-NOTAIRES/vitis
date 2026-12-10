@@ -119,7 +119,7 @@
   /* envoi 46 : demande de pièces (jaune = demandée en attente, pas de vert) ; couleurs des pièces non demandées : envoi 82 */
   .dem-titre{font:600 15px Georgia,serif;color:var(--accent-texte);margin:14px 0 6px}
 /* envoi 165 : notaire et collaborateur côte à côte (l'un sous l'autre sur petit écran) ; champ manquant cerclé de rouge ; fenêtre d'avertissement */
-.nv-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.nv-duo{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 @media (max-width:700px){.nv-duo{grid-template-columns:minmax(0,1fr)}}
 .nv-duo fieldset{min-width:0;align-content:start}
 .oblig{color:var(--carmin);font-weight:700}
@@ -631,6 +631,20 @@
   .leaflet-control-layers{padding:8px 12px !important;box-shadow:0 2px 8px rgba(0,0,0,.35) !important;border:0 !important}
   .leaflet-control.legende-carte{background:rgba(255,255,255,.94);color:#1E1418;border-radius:8px;padding:8px 12px;box-shadow:0 2px 8px rgba(0,0,0,.35);
     display:flex;flex-direction:column;gap:4px;margin:0 10px 0 0;font-size:12.5px;max-width:250px;clear:right}
+  /* envoi 169 : légende en bas de la carte, en ligne ; recherche en haut au milieu */
+  .leaflet-bottom.leaflet-left .leaflet-control.legende-carte{flex-direction:row;flex-wrap:wrap;gap:3px 14px;max-width:calc(100% - 170px);margin:0 0 6px 10px;padding:5px 10px;font-size:12px;clear:both}
+  .leaflet-top.leaflet-centre{left:52px;width:min(360px,calc(100% - 290px));min-width:200px}
+  .leaflet-top.leaflet-centre .leaflet-control{float:none;margin:10px 0 0;width:100%}
+  .ge-rech-carte{background:rgba(255,255,255,.96);border-radius:9px;box-shadow:0 2px 8px rgba(0,0,0,.35);padding:5px;font:13px/1.4 "Segoe UI",system-ui,sans-serif;color:#1B1F24}
+  .ge-rech-carte input{width:100%;box-sizing:border-box;padding:7px 10px;border:1px solid #C5CCD6;border-radius:7px;font:inherit;font-size:13.5px;background:#fff;color:#1B1F24}
+  .ge-rech-carte .ge-res{margin:4px 0 0;max-height:300px}
+  .ge-rech-carte .ge-res:empty{display:none}
+  .ge-rech-carte .ge-res li{color:#1B1F24}
+  .ge-rech-carte .ge-res li small{color:#5C6670}
+  .ge-rech-carte .ge-res li:hover,.ge-rech-carte .ge-res li.sel{background:#ECEFF2;border-color:#DADFE4}
+  .ge-rech-carte .ge-res li.grp{color:#6E1F30}
+  #carte:fullscreen .ge-rech-carte,body.impr-a4 .ge-rech-carte{display:none !important}
+  @media (max-width:560px){.leaflet-top.leaflet-centre{width:calc(100% - 62px);min-width:0}#carte .leaflet-top.leaflet-right{top:52px}.leaflet-bottom.leaflet-left .leaflet-control.legende-carte{max-width:calc(100% - 20px)}}
   .leaflet-control.legende-carte span{display:flex;align-items:center;gap:7px;color:#1E1418;line-height:1.3}
   .leaflet-control.legende-carte i{flex:none}
   .leaflet-popup-content{color:#1E1418}
@@ -939,6 +953,11 @@
         <select id="nv-collab" class="nv-choix" hidden aria-label="Collaborateur du dossier"></select>
         <input type="text" id="nv-c-prenom" placeholder="Prénom"><input type="text" id="nv-c-nom" placeholder="Nom"><input type="email" id="nv-c-courriel" placeholder="Adresse électronique">
         <label class="petit" id="nv-c-sans-l"><input type="checkbox" id="nv-c-sans"> Sans collaborateur (les courriels prévus pour le collaborateur iront au notaire)</label>
+      </fieldset>
+      <!-- envoi 168 (10/12/2026, JFD : « prévois un deuxième champ collab, par défaut sur pas de deuxième collaborateur ») : facultatif -->
+      <fieldset class="contact" id="nv-f-collab2"><legend>Deuxième collaborateur</legend>
+        <select id="nv-collab2" class="nv-choix" hidden aria-label="Deuxième collaborateur du dossier"></select>
+        <input type="text" id="nv-c2-prenom" placeholder="Prénom"><input type="text" id="nv-c2-nom" placeholder="Nom (vide : pas de deuxième collaborateur)"><input type="email" id="nv-c2-courriel" placeholder="Adresse électronique">
       </fieldset>
       </div>
       <fieldset class="contact"><legend>Références et calendrier</legend>
@@ -3004,10 +3023,17 @@ async function ouvrirPlan(){
       new Pe({position: "topleft"}).addTo(ETAT.carte); gePleinBrancher();
       document.addEventListener("fullscreenchange", () => { if(document.fullscreenElement) gePleinArbre(); });
       document.addEventListener("fullscreenchange", () => setTimeout(() => { if(ETAT.carte){ ETAT.carte.invalidateSize(); if(GE.fam != null && GE.bornes) ETAT.carte.fitBounds(GE.bornes, {padding: [24, 24], maxZoom: 17}); } }, 120)); }
-    /* envoi 128 : la légende entre dans la carte, en haut à droite, sous le choix des fonds */
+    /* envoi 128 : la légende entre dans la carte ; envoi 169 (JFD : « elle gêne la consultation, mets-la en bas de carte ») : en bas,
+       à gauche, sur une ou deux lignes, au-dessus de l'échelle */
     const leg = $("legende-carte");
     if(leg){ const Ctl = L.Control.extend({onAdd: () => { leg.classList.add("leaflet-control", "legende-carte"); L.DomEvent.disableClickPropagation(leg); L.DomEvent.disableScrollPropagation(leg); return leg; }});
-      new Ctl({position: "topright"}).addTo(ETAT.carte); }
+      new Ctl({position: "bottomleft"}).addTo(ETAT.carte); }
+    /* envoi 169 : coin « en haut au milieu » pour la recherche sur le plan */
+    { const coin = L.DomUtil.create("div", "leaflet-top leaflet-centre", ETAT.carte._controlContainer); ETAT.carte._controlCorners.topcentre = coin;
+      const Rech = L.Control.extend({onAdd: () => { const z = L.DomUtil.create("div", "leaflet-control ge-rech-carte");
+        z.innerHTML = '<input type="search" id="ge-q" placeholder="Rechercher sur le plan : AB 12, Margaux, une alerte…" aria-label="Rechercher sur le plan : une parcelle, une commune, une alerte ou un cépage" autocomplete="off"><ul class="ge-res" id="ge-res" role="listbox"></ul>';
+        L.DomEvent.disableClickPropagation(z); L.DomEvent.disableScrollPropagation(z); return z; }});
+      new Rech({position: "topcentre"}).addTo(ETAT.carte); geRechBrancher(); }
     ETAT.calque = L.featureGroup().addTo(ETAT.carte);
   }
   dessinerPlan();
@@ -3822,7 +3848,7 @@ function remplirContacts(){
         /* envoi 78 : notaire et collaborateur choisis dans la liste CARNET → coordonnées repliées (ouvertes s'il manque le nom ou l'adresse) */
         if(!(liste || listeC)) return champs;
         return "<details" + (v.nom && v.courriel ? "" : " open") + "><summary>Coordonnées" + (v.courriel ? " — " + echap(v.courriel) : " à compléter") + "</summary><div>" + champs + "</div></details>"; })()
-      + "</fieldset>"; }).join("");
+      + "</fieldset>" + (c.k === "collaborateur" ? blocCollab2(C.collaborateur2 || {}) : ""); }).join("");
   $("dem-contacts").querySelectorAll("input").forEach((i) => i.addEventListener("input", () => {
     const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {}; C2[i.dataset.contact] = C2[i.dataset.contact] || {};
     C2[i.dataset.contact][i.dataset.champ] = i.value.trim(); sauverDossier(); majPaniers(); }));
@@ -3836,9 +3862,21 @@ function remplirContacts(){
     if(sc.value === "sans") C2.collaborateur = {sans: true};
     else { const n = NOTAIRES.collabs[+sc.value]; if(!n) return; C2.collaborateur = {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone}; }
     sauverDossier(); remplirContacts(); majPaniers(); });
+  const sc2 = $("dem-contacts").querySelector("[data-choix-collab2]");   /* envoi 168 */
+  if(sc2) sc2.addEventListener("change", () => { const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {}, n = sc2.value !== "" && NOTAIRES.collabs[+sc2.value];
+    if(n) C2.collaborateur2 = fiche2(n); else delete C2.collaborateur2;
+    sauverDossier(); remplirContacts(); majPaniers(); });
   const cs = $("dem-contacts").querySelector("[data-sans-collab]");
   if(cs) cs.addEventListener("change", () => { const C2 = ETAT.dossier.contacts = ETAT.dossier.contacts || {};
     C2.collaborateur = cs.checked ? {sans: true} : {}; sauverDossier(); remplirContacts(); majPaniers(); });
+}
+/* envoi 168 : fiche du deuxième collaborateur dans « Compléter les informations relatives aux membres du dossier » (facultatif) */
+function blocCollab2(v){
+  const champs = ["prenom", "nom", "courriel", "fonction", "telephone"].map((f) => '<input type="' + (f === "courriel" ? "email" : f === "telephone" ? "tel" : "text") + '" data-contact="collaborateur2" data-champ="' + f + '" placeholder="'
+    + {prenom: "Prénom", nom: "Nom", courriel: "Adresse électronique", fonction: "Fonction (signature)", telephone: "Téléphone (signature)"}[f] + '" value="' + echap(v[f] || "") + '">').join("");
+  if(!NOTAIRES.collabs) return '<fieldset class="contact"><legend>Deuxième collaborateur <span class="aide">(facultatif)</span></legend>' + champs + "</fieldset>";
+  return '<fieldset class="contact"><legend>Deuxième collaborateur <span class="aide">(facultatif)</span></legend><select class="nv-choix" data-choix-collab2="1" aria-label="Deuxième collaborateur du dossier">' + optionsC2(nomContact(v)) + "</select>"
+    + (v.nom ? "<details" + (v.courriel ? "" : " open") + "><summary>Coordonnées" + (v.courriel ? " — " + echap(v.courriel) : " à compléter") + "</summary><div>" + champs + "</div></details>" : "") + "</fieldset>";
 }
 /* liste affichée : les pièces de l'analyse, plus les pièces demandées encore en attente que l'analyse ne produit plus */
 function piecesDuDossier(){
@@ -3921,7 +3959,7 @@ function majSynthese(){
     + (part ? '<circle cx="38" cy="38" r="' + R + '" fill="none" stroke="var(--vert)" stroke-width="8" stroke-linecap="round" stroke-dasharray="' + (part * P).toFixed(1) + " " + P.toFixed(1) + '" transform="rotate(-90 38 38)"/>' : "")
     + '<text x="38" y="43" text-anchor="middle" font-family="Georgia, serif" font-size="' + (toutes.length > 99 ? 13 : 17) + '" fill="currentColor">' + (toutes.length ? recues + "/" + toutes.length : "—") + "</text></svg><small>pièces<br>reçues</small>";
   const col = C.collaborateur || {}, ligne = [D.mode === "express" ? "Note express" : "Audit complet", D.ouvert_le ? "dossier ouvert le " + dateCourte(D.ouvert_le) : "",
-    nomContact(C.notaire || {}) ? "notaire " + nomContact(C.notaire) : "", col.sans ? "sans collaborateur" : nomContact(col) ? "collaborateur " + nomContact(col) : ""].filter(Boolean);
+    nomContact(C.notaire || {}) ? "notaire " + nomContact(C.notaire) : "", col.sans ? "sans collaborateur" : nomContact(col) ? "collaborateur " + nomContact(col) : "", nomContact(C.collaborateur2 || {}) ? "deuxième collaborateur " + nomContact(C.collaborateur2) : ""].filter(Boolean);
   $("syn-soc").innerHTML = "<b>" + echap(soc.denomination || "") + "</b><span>" + echap(ligne.join(" · ")) + "</span>";
   if(!ETAT.piecesTexte){ z.innerHTML = '<div class="syn-t">Pièces qu’on n’a pas encore</div><p class="aide" style="margin:0">Lancez l’analyse pour établir la liste des pièces.</p>'; return; }
   const panierDe = (k) => { const d = DESTS.find((x) => (D.paniers[x.k] || []).includes(k)); return d ? d.nom : ""; };
@@ -4175,6 +4213,7 @@ function signataire(){
   const m = sansAcc(nomContact(p));
   if(not.nom && estMoi(not, m)) return fiche("notaire", not);
   if(!col.sans && col.nom && estMoi(col, m)) return fiche("collaborateur", col);
+  const col2 = c.collaborateur2 || {}; if(col2.nom && estMoi(col2, m)) return fiche("collaborateur2", col2);   /* envoi 168 */
   /* ni le notaire ni le collaborateur du dossier : ses coordonnées sont cherchées dans les listes de CARNET */
   const dansListe = (l) => (l || []).find((n) => estMoi(n, m));
   const n = dansListe(NOTAIRES.liste), k = n || dansListe(NOTAIRES.collabs) || {};
@@ -4185,6 +4224,7 @@ function copies(sig, destinataire){
   const c = (ETAT.dossier || {}).contacts || {}, col = c.collaborateur || {}, not = c.notaire || {};
   const aCol = !col.sans && col.courriel ? col.courriel : "", aNot = not.courriel || "";
   const l = sig.role === "notaire" ? [aCol] : sig.role === "collaborateur" ? [aNot] : [aCol, aNot];
+  if((c.collaborateur2 || {}).courriel) l.push(c.collaborateur2.courriel);   /* envoi 168 : le deuxième collaborateur toujours en copie */
   const meme = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
   return [...new Set(l.filter(Boolean))].filter((a) => !meme(a, destinataire) && !meme(a, sig.courriel));
 }
@@ -4326,7 +4366,13 @@ function ouvrirNouveau(){
   const ouverture = e94LireOuverture("nv-");
   if(ouverture.manque){ etat("etat-nouveau", ouverture.manque, true); $(ouverture.champ).focus(); return; }
   $("nouveau").hidden = true; ETAT.nouvelle = null;
-  choisir(soc, {contacts: {notaire, collaborateur}, mode, ouverture});
+  /* envoi 168 : deuxième collaborateur, facultatif (ignoré s'il est le même que le premier) */
+  let collaborateur2 = null;
+  if(NOTAIRES.collabs){ const v = $("nv-collab2").value, n = v !== "" && NOTAIRES.collabs[+v]; if(n) collaborateur2 = fiche2(n); }
+  else if($("nv-c2-nom").value.trim()) collaborateur2 = {prenom: $("nv-c2-prenom").value.trim(), nom: $("nv-c2-nom").value.trim(), courriel: $("nv-c2-courriel").value.trim()};
+  if(collaborateur2 && !collaborateur.sans && sansAcc(nomContact(collaborateur2)) === sansAcc(nomContact(collaborateur))) collaborateur2 = null;
+  const contacts = {notaire, collaborateur}; if(collaborateur2) contacts.collaborateur2 = collaborateur2;
+  choisir(soc, {contacts, mode, ouverture});
 }
 
 /* ---------- envoi 49 (04/12/2026, arbitrages de JFD du 03/12) : VERSIONS DU DOSSIER ----------
@@ -4490,6 +4536,10 @@ const NOTAIRES = {liste: null, collabs: null};
 const optionsC = (choix) => '<option value="">Choisir le collaborateur…</option><option value="sans"' + (choix === "sans" ? " selected" : "") + ">Sans collaborateur</option>"
   + NOTAIRES.collabs.map((n, i) => '<option value="' + i + '"' + (choix && choix !== "sans" && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
 const nomN = (n) => [n.prenom, n.nom].filter(Boolean).join(" ");
+/* envoi 168 : deuxième collaborateur, facultatif — « Pas de deuxième collaborateur » par défaut */
+const optionsC2 = (choix) => '<option value="">Pas de deuxième collaborateur</option>'
+  + NOTAIRES.collabs.map((n, i) => '<option value="' + i + '"' + (choix && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
+const fiche2 = (n) => ({prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone});
 const optionsN = (choix, vide) => '<option value="">' + vide + "</option>" + NOTAIRES.liste.map((n, i) => '<option value="' + i + '"' + (choix && sansAcc(nomN(n)) === sansAcc(choix) ? " selected" : "") + ">" + echap(nomN(n)) + "</option>").join("");
 function trouverN(nom){ const m = sansAcc(nom); return m ? NOTAIRES.liste.findIndex((n) => sansAcc(nomN(n)) === m || sansAcc(n.nom + " " + n.prenom) === m) : -1; }
 async function chargerNotaires(){
@@ -4506,6 +4556,8 @@ async function chargerNotaires(){
   if(NOTAIRES.collabs){
     const nc = $("nv-collab"); nc.innerHTML = optionsC(""); nc.hidden = false;
     ["nv-c-prenom", "nv-c-nom", "nv-c-courriel", "nv-c-sans-l"].forEach((k) => { $(k).hidden = true; });
+    const nc2 = $("nv-collab2"); nc2.innerHTML = optionsC2(""); nc2.hidden = false;   /* envoi 168 */
+    ["nv-c2-prenom", "nv-c2-nom", "nv-c2-courriel"].forEach((k) => { $(k).hidden = true; });
   }
   /* notaire responsable à l'ouverture */
   const nv = $("nv-notaire"); nv.innerHTML = optionsN("", "Choisir le notaire responsable…"); nv.hidden = false;
@@ -7066,7 +7118,6 @@ function geCadres(){
   if(GE.cadres) return; GE.cadres = true;
   const cadre = (id, titre) => '<div class="ge-cadre" id="' + id + '">' + (titre ? '<div class="ge-t">' + titre + "</div>" : "") + "</div>";
   $("ge-g").innerHTML = cadre("ge-g-dossier", "")
-    + '<div class="ge-cadre"><div class="ge-t">Rechercher sur le plan<small>parcelle, commune ou alerte</small></div><input type="search" id="ge-q" placeholder="ex. AB 12, Margaux, surface…" aria-label="Rechercher sur le plan : une parcelle, une commune ou une alerte" autocomplete="off"><ul class="ge-res" id="ge-res" role="listbox"></ul></div>'
     + '<div class="ge-cadre" id="ge-g-fams"><div class="ge-t">Familles d’alertes<small>un clic allume les parcelles</small></div><div id="ge-fams-place"></div><div class="ge-allume" id="ge-allume"></div></div>'
     + cadre("ge-g-actions", "");
   $("ge-d").innerHTML = '<div class="ge-cadre"><div class="ge-t">État du dossier</div><div class="ge-etat" id="ge-etat"></div></div>'
@@ -7079,6 +7130,11 @@ function geCadres(){
     if(b.dataset.ge === "compteur"){ onglet("synthese"); const c = $("e94-compteur"); if(c) setTimeout(() => c.scrollIntoView({behavior: "smooth", block: "start"}), 40); } });
   d.addEventListener("click", (e) => { const tr = e.target.closest("tr[data-ref]"); if(tr) geViser(tr.dataset.ref); });
   $("ge-mouv").addEventListener("toggle", () => { if($("ge-mouv").open) geMouvements(); });
+}
+/* envoi 169 (10/12/2026, JFD : « Rechercher sur le plan : vois où on peut le mettre sur la carte ») : la case de recherche quitte la
+   colonne de gauche et se pose SUR LA CARTE, en haut au milieu, dans tous les affichages (masquée en plein écran, où le panneau
+   a déjà la sienne, et à l'impression). Même moteur : parcelle, commune, alerte, famille, cépage ; case vide = liste complète. */
+function geRechBrancher(){
   const q = $("ge-q"), res = $("ge-res");
   q.addEventListener("input", geChercher);
   q.addEventListener("focus", () => { if(!q.value.trim()) geListeComplete(); });
@@ -7194,7 +7250,7 @@ function geParcellaire(){
 const geSans = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 function geChercher(qId, resId){
   qId = typeof qId === "string" ? qId : "ge-q"; resId = typeof resId === "string" ? resId : "ge-res";
-  const res = $(resId), brut = $(qId).value, q = geSans(brut); res.innerHTML = "";
+  const res = $(resId); if(!res || !$(qId)) return; const brut = $(qId).value, q = geSans(brut); res.innerHTML = "";
   if(qId === "ge-pe-q"){ $("ge-pe-arbre").hidden = q.length > 0; if(q.length < 1) return; }
   if(q.length < 1){ geListeComplete(); return; }
   const out = [], P = ETAT.parcelles || [], vus = ETAT.coucheRef || new Map();
@@ -7215,7 +7271,7 @@ function geChercher(qId, resId){
 }
 /* case vide : toutes les parcelles analysées, par commune puis section (saisie avec suggestions, validée à l'oral) */
 function geListeComplete(){
-  const res = $("ge-res"), vus = ETAT.coucheRef || new Map(), P = (ETAT.parcelles || []).filter((p) => vus.has(e149Norme(p.ref))).sort((a, b) => (a.commune || "").localeCompare(b.commune || "") || a.ref.localeCompare(b.ref));
+  const res = $("ge-res"); if(!res) return; const vus = ETAT.coucheRef || new Map(), P = (ETAT.parcelles || []).filter((p) => vus.has(e149Norme(p.ref))).sort((a, b) => (a.commune || "").localeCompare(b.commune || "") || a.ref.localeCompare(b.ref));
   if(!P.length){ res.innerHTML = ""; return; }
   let html = "", grp = ""; const CEP = geCepages();
   P.forEach((p, i) => { const sec = (p.ref.slice(5, 8) !== "000" ? p.ref.slice(5, 8) + " " : "") + p.ref.slice(8, 10).replace(/^0/, ""), g = (p.commune || p.ref.slice(0, 5)) + " — section " + sec;
@@ -7242,7 +7298,7 @@ function geChoisir(li){
   else if(t === "a"){ GE.fam = null; GE.cepage = null; GE.alerte = +v; geRallumer(true); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
   else if(t === "k"){ GE.cepage = null; geCepage(v); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
   else if(t === "f"){ GE.alerte = null; GE.fam = null; geFamille(+v); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
-  $("ge-res").innerHTML = ""; const pr = $("ge-pe-res"); if(pr) pr.innerHTML = "";
+  const gr = $("ge-res"); if(gr) gr.innerHTML = ""; const pr = $("ge-pe-res"); if(pr) pr.innerHTML = "";
 }
 /* panneau du plein écran : la case cherche comme celle de gauche ; case vide = déroulant commune › section › numéro, communes
    visibles et repliées ; chaque numéro porte sa contenance cadastrale */
@@ -7326,7 +7382,7 @@ function geReunion(){
   const s = ETAT.societe || {}, o = (ETAT.dossier || {}).ouverture || {}, C = (ETAT.dossier || {}).contacts || {};
   const objet = "Dossier " + (s.denomination || s.siren || "") + (o.kivia ? " (Kivia " + o.kivia + ")" : "");
   const lien = location.origin + location.pathname + "#dossier-" + (s.siren || "");
-  const invites = [...new Set([C.notaire, C.collaborateur && !C.collaborateur.sans ? C.collaborateur : null].map((x) => x && String(x.courriel || "").trim()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e)))];
+  const invites = [...new Set([C.notaire, C.collaborateur && !C.collaborateur.sans ? C.collaborateur : null, C.collaborateur2 || null].map((x) => x && String(x.courriel || "").trim()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e)))];
   return {objet, texte: "Dossier : " + lien, invites};
 }
 $("b-teams").addEventListener("click", () => { const r = geReunion();
