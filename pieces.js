@@ -672,9 +672,95 @@
     try {
       dire("Lecture optique de la première page…");
       const t1 = (await w.recognize(imageSansTraits(premiere))).data.text;
+      if (EST_EHF_TEXTE(t1)) return await lireEHFScan(doc, opts);   /* envoi 176 */
       if (estBail(t1)) return await lireBailScan(doc, w, t1, opts, nom);
       return { type: "inconnu", scan: true, premiere_page: norm(t1).slice(0, 300) };
     } finally { await w.terminate(); }
+  }
+
+
+  /* ==================== envoi 176 (10/12/2026, JFD : « j'ai chargé des états hypothécaires qui ne sont pas lus ») ====================
+     ÉTAT HYPOTHÉCAIRE (état-réponse du service de la publicité foncière, fiche d'immeuble) : règles de lecture REPRISES DE FUSION
+     (passe 1, lireEtatHypothecaire), pour que les deux outils lisent la même pièce de la même façon. En-tête (service, délivrance,
+     période du relevé), puis une ligne par formalité : nature, dates de l'acte et du dépôt, rédacteur, volume et numéro,
+     disposants, bénéficiaires, immeubles. PDF sans texte (scan de salle de données) : lecture optique des pages, mêmes règles. */
+  const EHF_NORM = (t) => String(t || "").replace(/\\([_*#])/g, "$1").replace(/ /g, " ").replace(/[ \t]+/g, " ").replace(/\s*\n\s*/g, "\n").trim();
+  const ehfDate = (x) => { const m = /(\d{1,2})[\/.\-](\d{1,2})[\/.\-]((?:19|20)\d\d)/.exec(String(x || "")); if (!m) return null;
+    const d = new Date(+m[3], +m[2] - 1, +m[1]); return isNaN(d) ? null : String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); };
+  const EHF_RE_FORMALITE = /^([A-ZÀ-Ÿ0-9 ,'’\-\/]{4,120}?)\s+PAGE\s+(\d+)\s+[ÀA]\s+PAGE\s+(\d+)\s*$/;
+  function ehfEntete(pages) {
+    const tete = pages.slice(0, 3).map((p) => EHF_NORM(p.texte)).join("\n");
+    const service = /ÉTAT-RÉPONSE[^\n]*\n([A-ZÀ-Ÿ0-9 \-']{2,40})/.exec(tete) || /service de la publicit[ée] fonci[èe]re de ([A-ZÀ-Ÿa-zà-ÿ0-9 \-']{2,40})/i.exec(tete);
+    const delivre = /d[ée]livr[ée] le ([^\n]{6,40})/i.exec(tete), depose = /D[ée]pos[ée]e le\s*:?\s*([0-9\/.\-]{8,10})/i.exec(tete);
+    const releve = /Relev[ée] des formalit[ée]s[^\n]*\n?Du\s*([0-9\/.\-]{8,10})[\s\S]{0,40}?Au\s*([0-9\/.\-]{8,10})/i.exec(tete);
+    const demande = /Demande de renseignements N°\s*:?\s*([A-Z0-9]+)/i.exec(tete);
+    return { service: service ? service[1].trim() : null, delivre_le: delivre ? (ehfDate(delivre[1]) || delivre[1].trim()) : null,
+      deposee_le: depose ? ehfDate(depose[1]) : null, periode: releve ? ehfDate(releve[1]) + " au " + ehfDate(releve[2]) : null, demande: demande ? demande[1] : null };
+  }
+  function ehfDecouper(pages) {
+    const L = []; pages.forEach((p) => EHF_NORM(p.texte).split("\n").forEach((l) => L.push({ page: p.page, l })));
+    const debuts = []; L.forEach((x, i) => { if (EHF_RE_FORMALITE.test(x.l)) debuts.push(i); });
+    const blocs = [];
+    debuts.forEach((a, k) => { const b = k + 1 < debuts.length ? debuts[k + 1] : L.length, m = EHF_RE_FORMALITE.exec(L[a].l);
+      let rubrique = null; for (let j = a; j >= 0 && j > a - 40; j--) { const r = /Relev[ée] des formalit[ée]s\s*-\s*(.+)$/.exec(L[j].l); if (r) { rubrique = r[1].trim(); break; } }
+      const prec = blocs[blocs.length - 1];
+      if (prec && prec.natures === m[1].trim() && prec.pageDebut === +m[2] && prec.pageFin === +m[3]) prec.lignes = prec.lignes.concat(L.slice(a, b));   /* bandeau réimprimé en continuation */
+      else blocs.push({ natures: m[1].trim(), pageDebut: +m[2], pageFin: +m[3], rubrique, lignes: L.slice(a, b) }); });
+    return blocs;
+  }
+  function ehfParties(txt, etiquette) {
+    const m = new RegExp(etiquette + "[^\\n]*\\n([\\s\\S]*?)(?=\\n(?:Disposant|B[ée]n[ée]ficiaire|Immeuble\\(s\\)|Prix\\/[ée]valuation|Compl[ée]ment|Disposition n°|$))", "i").exec(txt);
+    if (!m) return [];
+    return m[1].split("\n").map((l) => /^\s*\d+\s+(.+?)\s{0,3}((?:\d[\d\s]{8,13}\d)|-)?\s*$/.exec(l)).filter((p) => p && p[1] && p[1].length > 2).map((p) => p[1].trim());
+  }
+  function ehfImmeubles(txt) {
+    const out = [], DROIT = /(Toute propri[ée]t[ée]|Nue propri[ée]t[ée]|Usufruit|Tr[ée]fonds|Bail emphyt[ée]otique|Bail [àa] construction)/i;
+    const RE_REF = /\b([A-Z]{1,3})\s*(\d{1,4}[A-Z]?)(?:\s*(?:à|a)\s*(\d{1,4}[A-Z]?))?\b/g, RE_COMMUNE = /([A-ZÀ-Ÿ][A-ZÀ-Ÿ'\-]{1,}(?:[ '\-][A-ZÀ-Ÿ][A-ZÀ-Ÿ'\-]*)*)\s+[A-Z]{1,3}\s*\d{1,4}/;
+    const HORS = /^(PAGE|DISPOSITION|COMPLEMENT|PRIX|IMMEUBLE|VOLUME|LOT|BENEFICIAIRE|DISPOSANT|DONATEUR|DONATAIRE|RENVOI|DATE|CODE|REFERENCE|NOT|EUR|UD)$/i;
+    const PAS_COMMUNE = /\b(ACTE|DIVISION|CADASTRAL|CADASTRALE|PROPRIETAIRE|PROPRIÉTAIRE|TRANSFERT|RECTIFICATIF|PARCELLE|SECTION|VENTE|APPORT|DEPOT|DÉPÔT|ECHANGE|ÉCHANGE|BAIL|SERVITUDE|COPROPRIETE|COPROPRIÉTÉ|MODIFICATIF|ETAT|ÉTAT|DESCRIPTIF|SYNDICAT|SOCIETE|SOCIÉTÉ|SCI|SARL|SAS|SCEA|GFA|EARL)\b/;
+    let commune = null;
+    for (const ligne of txt.split("\n")) {
+      if (!/[A-Z]{1,3}\s*\d/.test(ligne) || /^(Date de|R[ée]f[ée]rence d'enliassement|Code sages|Prix\/[ée]valuation|R[ée]dacteur)/i.test(ligne)) continue;
+      const droit = DROIT.exec(ligne), c = RE_COMMUNE.exec(ligne);
+      if (c) { const cand = c[1].trim().split(/\s+/).filter((w) => !HORS.test(w)).join(" "); if (cand.length > 2 && !PAS_COMMUNE.test(cand)) commune = cand; }
+      RE_REF.lastIndex = 0; let m;
+      while ((m = RE_REF.exec(ligne))) {
+        if (HORS.test(m[1]) || (commune && commune.split(/\s+/).indexOf(m[1]) >= 0)) continue;
+        const pousser = (n) => out.push({ droit: droit ? droit[1] : null, commune, section: m[1], numero: String(n) });
+        if (m[3] && /^\d+$/.test(m[2]) && /^\d+$/.test(m[3]) && +m[3] > +m[2] && +m[3] - +m[2] < 200) { for (let n = +m[2]; n <= +m[3]; n++) pousser(n); } else pousser(m[2]);
+      }
+    }
+    const vus = {}; return out.filter((x) => { const k = (x.commune || "?") + "|" + x.section + "|" + x.numero; if (vus[k]) return false; vus[k] = 1; return true; });
+  }
+  function analyserEHF(pages) {
+    const mentions = ehfDecouper(pages).map((b) => {
+      const t = b.lignes.map((x) => x.l).join("\n"), g = (re) => { const m = re.exec(t); return m ? m : null; };
+      const red = g(/R[ée]dacteur\s*:\s*([^\n]*?)(?:\s+Commune\s*:|$)/im), com = g(/Commune\s*:\s*([A-ZÀ-Ÿ0-9 '\-]{2,40}?)(?:\s+Date de l'acte|\n|$)/i);
+      const da = g(/Date de l'acte\s*:\s*([0-9\/.\-]{8,10})/i), dd = g(/Date de d[ée]p[ôo]t\s*:\s*([0-9\/.\-]{8,10})/i), enl = g(/R[ée]f[ée]rence d'enliassement\s*:\s*([0-9]{4})\s*([A-Z])\s*([0-9]+)/i);
+      const sages = g(/Code sages\s*:\s*([0-9A-Z]+)\s*-\s*([A-ZÀ-Ÿ0-9 ]+)/i), prix = g(/Prix\/[ée]valuation\s*:\s*([0-9  .,]+)\s*EUR/i);
+      return { natures: b.natures, rubrique: b.rubrique, pages: b.pageDebut + "-" + b.pageFin, redacteur: red ? red[1].trim() : null, commune: com ? com[1].trim() : null,
+        date_acte: da ? ehfDate(da[1]) : null, date_depot: dd ? ehfDate(dd[1]) : null, volume: enl ? enl[1] + enl[2] : null, numero: enl ? enl[3] : null,
+        service: sages ? sages[2].trim() : null, montant: prix ? Number(prix[1].replace(/[\s ]/g, "").replace(",", ".")) || null : null,
+        disposants: ehfParties(t, "Disposant"), beneficiaires: ehfParties(t, "B[ée]n[ée]ficiaire"), immeubles: ehfImmeubles(t) };
+    });
+    return { type: "ehf", entete: ehfEntete(pages), mentions };
+  }
+  const EST_EHF_TEXTE = (t) => /[ÉE]TAT[- ]R[ÉE]PONSE|Relev[ée] des formalit[ée]s|Demande de renseignements N|publicit[ée] fonci[èe]re|fiche d.immeuble|conservation des hypoth[èe]ques/i.test(t);
+  const EST_EHF_NOM = (n) => /(^|[^A-Za-z])EHF([^A-Za-z]|$)|[ée]tat[ _-]*hypoth|etat[ _-]*hypo|fiche[ _-]*d.?immeuble|hypoth[ée]caire/i.test(String(n || ""));
+  async function lireEHFTexte(pdfjs, doc) {
+    const pages = [], n = Math.min(doc.numPages, 400);
+    for (let i = 1; i <= n; i++) pages.push({ page: i, texte: lignes(await motsDePage(pdfjs, await doc.getPage(i))).map((l) => l.texte).join("\n") });
+    const r = analyserEHF(pages); r.pages = doc.numPages; r.lecture = "texte"; return r;
+  }
+  async function lireEHFScan(doc, opts) {
+    const dire = (t) => { if (opts && opts.progression) opts.progression(t); };
+    const n = Math.min(doc.numPages, 40), pages = [];
+    dire("État hypothécaire scanné : chargement de la lecture optique…"); await chargerTesseract();
+    const w = await racine.Tesseract.createWorker("fra", 1, OCR_CHEMINS);
+    try { for (let i = 1; i <= n; i++) { dire("État hypothécaire : lecture optique, page " + i + " / " + n + "…");
+        pages.push({ page: i, texte: (await w.recognize(imageSansTraits(await imagePage(await doc.getPage(i))))).data.text }); } }
+    finally { await w.terminate(); }
+    const r = analyserEHF(pages); r.pages = doc.numPages; r.pages_lues = n; r.lecture = "optique"; return r;
   }
 
   async function lire(pdfjs, donnees, opts) {
@@ -683,7 +769,10 @@
     if (/casier viticole informatis/i.test(p1)) return lireCVI(pdfjs, doc);
     if (/DELIMITATION/i.test(p1) && /INSTITUT NATIONAL|INAO|AOC/i.test(p1 + " ")) return lireINAO(pdfjs, doc);
     if (/D[ée]claration de R[ée]colte/i.test(p1)) return lireDR(pdfjs, doc);
+    /* envoi 176 : état hypothécaire, reconnu au texte de sa première page ou, pour un scan, au nom du fichier (EHF, état hypothécaire) */
+    if (EST_EHF_TEXTE(p1) && norm(p1).length >= 300) return lireEHFTexte(pdfjs, doc);
     if (estBail(p1)) return lireBailTexte(pdfjs, doc, opts && opts.nom);
+    if (EST_EHF_NOM(opts && opts.nom)) { if (norm(p1).length >= 300) return lireEHFTexte(pdfjs, doc); if (typeof document !== "undefined") return lireEHFScan(doc, opts); return { type: "ehf", entete: {}, mentions: [], lecture: "non faite", pages: doc.numPages }; }
     /* arrêté préfectoral du prix des vins (fermages) : scan, reconnu à son bandeau de recueil des actes */
     if (/prix annuel des vins/i.test(p1)) {
       if (norm(p1).length > 1500) return analyserPrixVins(p1, p1);
@@ -693,5 +782,5 @@
     if (norm(p1).length < 300 && typeof document !== "undefined") return lireScan(pdfjs, doc, opts, opts && opts.nom);
     return { type: "inconnu", premiere_page: p1.slice(0, 300) };
   }
-  racine.VITIS_PIECES = { lire, analyserPrixVins, refCVI, appellations, section, analyserBail: (t, n) => racine.VITIS_BAIL.analyserBail(t, n) };
+  racine.VITIS_PIECES = { lire, analyserEHF, analyserPrixVins, refCVI, appellations, section, analyserBail: (t, n) => racine.VITIS_BAIL.analyserBail(t, n) };
 })(typeof window !== "undefined" ? window : globalThis);
