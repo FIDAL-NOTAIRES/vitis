@@ -343,8 +343,9 @@ export default async function handler(req, res) {
         declare_le: !!x.declare_le, fin_le: !!x.fin_le, libelles_modes: x.modes, reprise_greffe: x.reprise_greffe }));
       // envoi 173 : pour chaque fiche, les rubriques de modalité qui portent une valeur (true ou nombre non nul) — ni nom, ni date
       const modalites = (trouverListe(d, 0) || []).map((it) => Object.entries(feuilles((it && it.modalite) || {}, '', {}, 0))
-        .filter(([, v]) => v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && /^\d+([.,]\d+)?$/.test(v) && Number(v.replace(',', '.')) !== 0))
-        .map(([c, v]) => c + '=' + v));
+        .filter(([, v]) => v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && v.trim() !== '' && v !== '0') || (Array.isArray(v) && v.length))
+        .map(([c, v]) => c + '=' + (Array.isArray(v) ? JSON.stringify(v) : v)))
+        .map((l, i) => ({ actif: (() => { const it = (trouverListe(d, 0) || [])[i] || {}; return it.actif === false ? false : it.actif === true ? true : !it.dateFin; })(), rubriques: l }));   // envoi 175 : listes et textes compris, avec l'état actif
       return res.status(200).json({
         siren: s, fiche_lue: true, rubriques_beneficiaires: trouves,
         structure: structure(trouverListe(d, 0)), modalites_porteuses: modalites, lecture: { fiches_lues: lu.fiches_lues, retenues: lu.beneficiaires.length, nombre_actifs_annonce: lu.nombre_actifs_annonce, controle },
