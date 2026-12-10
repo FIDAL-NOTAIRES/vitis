@@ -772,6 +772,9 @@
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
   /* envoi 159 (10/12/2026, JFD) : présentation propre aux grands écrans (PC), choisie d'office selon la largeur ; téléphone et écrans étroits inchangés */
   @media (min-width:1280px){main{max-width:min(1600px,94vw)}header{width:calc(min(1600px,94vw) - 32px)}.carte{height:680px}}
+  /* envoi 171 (10/12/2026, JFD : « est-ce qu'on ne peut pas élargir encore ? ») : au-delà de 1 280 px, la page prend presque toute la
+     largeur de l'écran (marges de 1 % de chaque côté) */
+  @media (min-width:1280px){main{max-width:98vw;padding-left:12px;padding-right:12px}header{width:calc(98vw - 24px)}.ge{gap:14px}}
 
   /* envoi 162 (10/12/2026, disposition arrêtée par JFD à l'oral) : GRAND ÉCRAN, écran d'analyse en trois colonnes (un quart, deux
      quarts, un quart) — à gauche les fonctions (boutons du dossier, Teams, Outlook, actions, familles d'alertes), au centre la carte,
@@ -784,6 +787,24 @@
   .ge-cadre{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:12px 14px;min-width:0}
   .ge-t{font:600 14px Georgia,serif;color:var(--accent-texte);margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
   .ge-t small{font:400 12px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
+/* envoi 171 : anneau des cépages et prix moyens de la zone */
+.ge-cep{display:grid;grid-template-columns:118px minmax(0,1fr);gap:12px;align-items:center}
+.ge-cep svg{width:118px;height:118px;color:var(--texte)}
+.ge-cep ul{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:12.5px}
+.ge-cep li{display:grid;grid-template-columns:11px minmax(0,1fr) auto;gap:6px;align-items:center}
+.ge-cep li i{width:11px;height:11px;border-radius:3px}
+.ge-cep li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ge-cep-manque{margin:0 0 6px;font-size:12.5px;color:var(--orange)}
+.ge-cep-prix{margin-top:10px;border-top:1px solid var(--trait);padding-top:8px}
+.ge-cep-prix summary{cursor:pointer;font-weight:600;font-size:13px}
+.ge-cep-prix table{width:100% !important;min-width:0 !important;table-layout:fixed;margin-top:6px;font-size:12.5px;border-collapse:collapse}
+.ge-cep-prix th:first-child,.ge-cep-prix td:first-child{width:52%;padding-right:8px !important;overflow-wrap:anywhere}
+.ge-cep-prix td.n{white-space:normal}
+.ge-cep-prix th{text-align:left;font-weight:600;color:var(--gris);font-size:11.5px;padding:3px 0}
+.ge-cep-prix td{padding:4px 0;border-top:1px solid var(--trait);vertical-align:top}
+.ge-cep-prix td small{display:block;color:var(--gris);font-size:11px}
+.ge-cep-prix .n{text-align:right;white-space:nowrap}
+.ge-cep-prix .aide{font-size:11.5px;margin:6px 0 0}
   .ge .qui{display:grid;gap:7px;margin:0}
   .ge .qui .nom{font-size:20px;margin:0}
   .ge .qui .nom small{display:block;margin:3px 0 0;white-space:normal}
@@ -4687,6 +4708,7 @@ async function valoriser(){
   ETAT.valorisation = {evaluees, bas, haut, surf, parAoc, sansVigne, sansLigne, nonDiffuse, bareme: {titre: B.titre, texte: B.texte, sources: B.sources, annee: B.annee},
     lignesBareme: [...lignesBareme.values()].sort((a, b) => b.s - a.s), baremePrec: BP ? {titre: BP.titre, texte: BP.texte, annee: BP.annee} : null,
     inao: ETAT.inao ? {numero: numInao, recalees, hors: horsInao, partiels: partielsInao.length} : null};
+  try{ geCepAnneau(); }catch(e){}   /* envoi 171 */
   const eur = (v) => nf.format(v) + " €";
   $("chiffres-valeur").innerHTML = chiffre(eur(bas), "bas du barème, total") + chiffre(eur(haut), "haut du barème, total") + chiffre(ha(surf) + " ha", "vigne évaluée") + chiffre(nf.format(evaluees.length), "parcelles évaluées");
   $("t-valeur-aoc").tBodies[0].innerHTML = [...parAoc].sort((a, b) => b[1].haut - a[1].haut).map(([nom, e]) => "<tr><td>" + echap(nom) + '</td><td class="n">' + e.n + '</td><td class="n">' + ha(e.s) + '</td><td class="n">' + nf.format(e.bas) + '</td><td class="n">' + nf.format(e.haut) + "</td></tr>").join("")
@@ -5617,6 +5639,7 @@ majDepots();
 
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
+  setTimeout(() => { try{ geCepAnneau(); }catch(e){} }, 0);   /* envoi 171 : l'anneau suit le relevé */
   const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
   if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length && !ETAT.prixVins){ etat("etat-cepages", ""); return; }
   const BX = bauxIndex();
@@ -7140,7 +7163,7 @@ function geCadres(){
   $("ge-g").innerHTML = cadre("ge-g-dossier", "")
     + '<div class="ge-cadre" id="ge-g-fams"><div class="ge-t">Familles d’alertes<small>un clic allume les parcelles</small></div><div id="ge-fams-place"></div><div class="ge-allume" id="ge-allume"></div></div>'
     + cadre("ge-g-actions", "");
-  $("ge-d").innerHTML = '<div class="ge-cadre"><div class="ge-t">État du dossier</div><div class="ge-etat" id="ge-etat"></div></div>'
+  $("ge-d").innerHTML = '<div class="ge-cadre" id="ge-cep"></div><div class="ge-cadre"><div class="ge-t">État du dossier</div><div class="ge-etat" id="ge-etat"></div></div>'
     + cadre("ge-d-chiffres", "Chiffres clés")
     + '<div class="ge-cadre"><details class="ge-mouv" id="ge-mouv"><summary>Dernières actions</summary><div id="ge-mouv-corps" class="aide">Lecture du journal…</div></details></div>'
     + cadre("ge-d-aoc", "");
@@ -7192,7 +7215,60 @@ function geAppliquer(){
 }
 GE_MQ.addEventListener ? GE_MQ.addEventListener("change", () => { try{ geAppliquer(); }catch(e){} }) : GE_MQ.addListener(() => { try{ geAppliquer(); }catch(e){} });
 /* bandeau d'état du dossier, en tête de la colonne de droite */
+/* envoi 171 (10/12/2026, JFD : « en haut à droite, au-dessus de l'état du dossier, une roue ou un anneau avec la répartition par
+   cépage, et en dessous les prix moyens par cépage sur la zone, repliés par défaut ; si le CVI n'est pas là, on l'indique mais on met
+   quand même les prix sur la base de ce qu'on sort avec les bases ») :
+   — anneau : surfaces plantées par cépage au relevé du casier viticole (CVI) ; sans relevé, mention et pas d'anneau ;
+   — prix : barème indicatif de la valeur vénale des vignes (fourchette par appellation, k€/ha) appliqué aux parcelles évaluées ;
+     avec le CVI, moyenne par cépage pondérée par les surfaces plantées sur ces parcelles ; sans le CVI, prix par appellation de la
+     zone (les bases : délimitation INAO et barème). Ce n'est pas un prix de marché propre au cépage : c'est écrit sous le tableau. */
+const CEP_TEINTES = {rouge: ["#6E1F30", "#9B2C45", "#B8475F", "#7A3B52", "#C46A7E", "#5A1A2A", "#D490A0"], blanc: ["#B08D1A", "#C9A227", "#D8BE5A", "#E6D48C"], autre: ["#5C6670", "#8A939C", "#AEB6BE"]};
+function geCepCalcul(){
+  const C = ETAT.cvi, V = ETAT.valorisation, out = {cvi: !!(C && C.plantees && C.plantees.length), parts: [], prix: [], base: ""};
+  const parRef = new Map(((V && V.evaluees) || []).map((x) => [e149Norme(x.ref), x]));
+  if(out.cvi){
+    const m = new Map(); C.plantees.forEach((x) => { const k = x.cepage || "cépage non lu"; m.set(k, (m.get(k) || 0) + (Number(x.surface_m2) || 0)); });
+    const tot = [...m.values()].reduce((a, b) => a + b, 0) || 1, tri = [...m].sort((a, b) => b[1] - a[1]);
+    const n = {rouge: 0, blanc: 0, autre: 0};
+    const teinte = (c) => { const k = couleurCepage(c) || "autre", l = CEP_TEINTES[k]; return l[(n[k]++) % l.length]; };
+    out.parts = (tri.length > 8 ? tri.slice(0, 7).concat([["autres cépages", tri.slice(7).reduce((a, e) => a + e[1], 0)]]) : tri).map(([c, m2]) => ({c, m2, p: m2 / tot, col: c === "autres cépages" ? "#8A939C" : teinte(c)}));
+    out.totM2 = tot;
+    if(V){ const pc = new Map();
+      C.plantees.forEach((x) => { const e = parRef.get(e149Norme(x.idu || "")); if(!e) return; const k = x.cepage || "cépage non lu", s = Number(x.surface_m2) || 0, q = pc.get(k) || {m2: 0, bas: 0, haut: 0, app: new Set()};
+        q.m2 += s; q.bas += s * e.mini; q.haut += s * e.maxi; q.app.add(e.libelle); pc.set(k, q); });
+      out.prix = [...pc].filter(([, q]) => q.m2 > 0).sort((a, b) => b[1].m2 - a[1].m2).map(([c, q]) => ({nom: c, m2: q.m2, bas: q.bas / q.m2, haut: q.haut / q.m2, app: [...q.app]}));
+      out.base = "par cépage, sur les parcelles évaluées au barème"; }
+  }
+  if(V && !out.prix.length){ const pa = new Map();
+    (V.evaluees || []).forEach((e) => { const q = pa.get(e.libelle) || {m2: 0, bas: 0, haut: 0}; q.m2 += e.base; q.bas += e.base * e.mini; q.haut += e.base * e.maxi; pa.set(e.libelle, q); });
+    out.prix = [...pa].filter(([, q]) => q.m2 > 0).sort((a, b) => b[1].m2 - a[1].m2).map(([nom, q]) => ({nom, m2: q.m2, bas: q.bas / q.m2, haut: q.haut / q.m2}));
+    out.base = "par appellation de la zone (délimitation INAO et barème)"; }
+  out.bareme = V && V.bareme ? (V.bareme.titre || ("barème " + (V.bareme.annee || ""))) : "";
+  return out;
+}
+function geCepAnneau(){
+  const z = $("ge-cep"); if(!z || !GE.actif) return;
+  const R = geCepCalcul(), kE = (v) => (v).toLocaleString("fr-FR", {maximumFractionDigits: v < 100 ? 1 : 0}) + " k€";
+  let h = '<div class="ge-t">Encépagement<small>' + (R.cvi ? "relevé du casier viticole" : "") + "</small></div>";
+  if(R.cvi){
+    const r = 38, P = 2 * Math.PI * r; let cumul = 0;
+    const arcs = R.parts.map((x) => { const l = x.p * P, a = '<circle cx="50" cy="50" r="' + r + '" fill="none" stroke="' + x.col + '" stroke-width="16" stroke-dasharray="' + l.toFixed(2) + " " + (P - l).toFixed(2) + '" stroke-dashoffset="' + (-cumul).toFixed(2) + '" transform="rotate(-90 50 50)"><title>' + echap(x.c) + " : " + Math.round(x.p * 100) + " %</title></circle>"; cumul += l; return a; }).join("");
+    h += '<div class="ge-cep"><svg viewBox="0 0 100 100" role="img" aria-label="Répartition des surfaces plantées par cépage">' + arcs
+      + '<text x="50" y="48" text-anchor="middle" font-size="13" font-family="Georgia,serif" fill="currentColor">' + ha(R.totM2) + '</text><text x="50" y="61" text-anchor="middle" font-size="8" fill="currentColor" opacity=".7">ha plantés</text></svg>'
+      + '<ul>' + R.parts.map((x) => '<li><i style="background:' + x.col + '"></i><span>' + echap(x.c) + "</span><b>" + Math.round(x.p * 100) + " %</b></li>").join("") + "</ul></div>";
+  } else h += '<p class="ge-cep-manque">Relevé du casier viticole (CVI) non déposé : la répartition par cépage n’est pas disponible. Déposez-le dans l’onglet Encépagement.</p>';
+  h += '<details class="ge-cep-prix"' + (GE.cepPrixOuvert ? " open" : "") + '><summary>Prix moyens ' + (R.cvi && R.base.startsWith("par cépage") ? "par cépage" : "par appellation") + " sur la zone</summary>";
+  if(!R.prix.length) h += '<p class="aide">' + (ETAT.valorisation ? "Aucune parcelle évaluée au barème." : "Disponible après l’analyse (valorisation au barème).") + "</p>";
+  else h += (R.cvi ? "" : '<p class="ge-cep-manque">Sans relevé du casier : prix par appellation, tirés des bases (délimitation et barème).</p>')
+    + '<table><thead><tr><th>' + (R.base.startsWith("par cépage") ? "Cépage" : "Appellation") + '</th><th class="n">Prix moyen à l’ha</th></tr></thead><tbody>'
+    + R.prix.map((x) => '<tr' + (x.app ? ' title="' + echap(x.app.join(" ; ")) + '"' : "") + "><td>" + echap(x.nom) + '<small>' + ha(x.m2) + ' ha</small></td><td class="n">' + kE(x.bas) + " – " + kE(x.haut) + "</td></tr>").join("") + "</tbody></table>"
+    + '<p class="aide">' + echap(R.bareme || "Barème indicatif de la valeur vénale des vignes") + " : fourchettes par appellation, moyenne pondérée par les surfaces " + (R.base.startsWith("par cépage") ? "plantées de chaque cépage" : "évaluées") + ". Indication de zone, et non prix de marché propre au cépage.</p>";
+  h += "</details>";
+  z.innerHTML = h;
+  const d = z.querySelector(".ge-cep-prix"); if(d) d.addEventListener("toggle", () => { GE.cepPrixOuvert = d.open; });
+}
 function geEtat(){
+  try{ geCepAnneau(); }catch(e){ console.error("envoi 171", e); }
   const z = $("ge-etat"); if(!z || !GE.actif) return;
   let c = null; try{ c = e94Compte(); }catch(e){}
   const seuil = (E94 && E94.SEUIL) || 85, t = c && c.taux != null ? c.taux : null;
