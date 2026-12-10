@@ -425,6 +425,12 @@
   .pendant-g + .pendant-g{border-left:1px solid var(--trait);padding-left:22px}
   .pendant-s{grid-column:1 / -1;font:600 13px/1.3 Georgia,"Times New Roman",serif;color:var(--texte)}
   .pendant button{justify-content:center;text-align:center;white-space:normal;line-height:1.25;min-height:42px;padding:5px 10px}
+  /* envoi 177 (10/12/2026, JFD : « ajuste la hauteur des boutons sur la partie droite ») : boutons qui s'élargissent pour tenir en
+     deux lignes au plus, tous à la même hauteur, à gauche (Pièces) comme à droite (Dossier) */
+  .pendant-g{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:stretch}
+  .pendant-g .pendant-s{flex:1 1 100%}
+  .pendant-g button{flex:1 1 210px;max-width:330px;min-height:48px}
+  .ge .pendant-g button{max-width:none;flex:none}
   @media (max-width:760px){.pendant{grid-template-columns:minmax(0,1fr)}.pendant-g + .pendant-g{border-left:0;padding-left:0;border-top:1px solid var(--trait);padding-top:10px}}
   /* envoi 108 (07/12/2026, JFD : « un bouton qui permet de se faire confirmer que toutes les pièces au dossier ont été analysées et que le dossier a été mis à jour ») */
   .encours.fini #encours-controle{color:var(--accent-texte);border-color:var(--gris)}
@@ -1238,6 +1244,9 @@
       <div class="chiffres" id="chiffres-filiation" style="margin:10px 0"></div>
       <div class="defile"><table id="t-filiation" style="min-width:760px"><thead><tr><th>Parcelle</th><th>Commune</th><th>Filiation</th><th class="n">Remonte jusqu’à</th><th>Mouvement dans les trente ans</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
       <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), appelé par son relais avec votre compte Google de l’étude. Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
+      <!-- envoi 176 (10/12/2026) : états hypothécaires déposés, lus avec les règles de FUSION -->
+      <h3>États hypothécaires déposés</h3>
+      <div id="ehf-lus"><p class="aide">Aucun état hypothécaire déposé : glissez-les dans la zone de dépôt (Synthèse ou Demande de pièces).</p></div>
     </div>
 
     <div data-panneau="groupe" hidden>
@@ -5558,7 +5567,7 @@ async function lirePieces(fichiers){
   try{
     if(!window.pdfjsLib){ await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
       window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }
-    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=5");
+    if(!window.VITIS_PIECES) await chargerScript("/pieces.js?v=6");
     const lus = [];
     for(const f of fichiers){
       etat("etat-cepages", "Lecture de « " + f.name + " »…");
@@ -5569,13 +5578,14 @@ async function lirePieces(fichiers){
       r.fichier = f.name; lus.push(r); noterDepot(r);
       DEPOT.file = DEPOT.file.filter((x) => x.fichier !== f.name); majDepots();
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r; else if(r.type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== r.fichier).concat([r]);
+      else if(r.type === "ehf") ETAT.ehf = (ETAT.ehf || []).filter((b) => b.fichier !== r.fichier).concat([r]);   /* envoi 176 */
       else if(r.type === "prix_vins"){ if(r.modificatif && !r.prix.length) ETAT.prixVinsModif = r; else ETAT.prixVins = r; }
     }
     /* envoi 124 : pendant une analyse, pas de recalcul ici (il courrait en même temps que l'étape de valorisation et pouvait
        l'écraser avec des résultats partiels) ; la fin de l'analyse refait l'affichage et la valorisation avec la pièce. */
     if(PROG.actif){ ETAT.piecesPendant = true; afficherCVI(); sauverLectures(); majDemandes(); return; }
     if(lus.some((r) => r.type === "inao") && ETAT.resultats.size && ETAT.bareme){ etat("etat-cepages", "Valorisation recalée sur l’attestation de l’INAO…"); await valoriser(); await valoriserTerres(); }
-    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + ((r.prix || []).length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
+    $("pieces-deposees").textContent = lus.map((r) => "« " + r.fichier + " » : " + ({cvi: "relevé du casier viticole", dr: "déclaration de récolte", inao: "attestation de délimitation de l’INAO" + (r.attestation ? " n° " + r.attestation : "") + (r.type === "inao" && r.lecture === "optique" ? " (scan, lecture optique : " + r.parcelles.length + " parcelles)" : ""), bail: "bail rural (" + (r.parcelles || []).length + " parcelle" + ((r.parcelles || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique de " + r.pages_lues + " page" + (r.pages_lues > 1 ? "s" : "") : "") + ")", prix_vins: "arrêté préfectoral " + (r.modificatif ? "modificatif " : "") + "du prix des vins" + (r.date_arrete ? " du " + dateFr(r.date_arrete) : "") + ((r.prix || []).length ? " (" + r.prix.length + " prix lus" + (r.douteux ? ", dont " + r.douteux + " à vérifier" : "") + ")" : r.bouteille_ht ? " (mise en bouteille : " + r.bouteille_ht.toLocaleString("fr-FR") + " € HT)" : ""), ehf: "état hypothécaire (" + (r.mentions || []).length + " formalité" + ((r.mentions || []).length > 1 ? "s" : "") + " lue" + ((r.mentions || []).length > 1 ? "s" : "") + (r.lecture === "optique" ? ", lecture optique" : "") + ")", inconnu: r.scan ? "pièce scannée non reconnue" : "pièce non reconnue (d’un autre modèle)"}[r.type] || r.type)).join(" ; ");
     afficherCVI();
     /* envoi 67 : le relevé du casier devient la surface en vigne de référence : synthèse, écarts et valeur recalculés */
     if(lus.some((r) => r.type === "cvi") && ETAT.resultats && ETAT.resultats.size){ afficher(); if(ETAT.bareme){ await valoriser(); await valoriserTerres(); } }
@@ -5594,7 +5604,7 @@ $("f-pieces").addEventListener("change", (e) => { const tous = e.target.files.le
    pièce attendue à « reçue » d'office ; une pièce non reconnue se rattache à la main à une pièce attendue. À la réouverture
    du dossier, tout est relu depuis la base (table vitis_lectures) : plus besoin de redéposer. */
 const DEPOT = {file: []};
-const NATURES = {cvi: "Relevé du casier viticole", dr: "Déclaration de récolte", inao: "Attestation de délimitation de l’INAO", bail: "Bail rural", prix_vins: "Arrêté du prix des vins", inconnu: "Non reconnue"};
+const NATURES = {cvi: "Relevé du casier viticole", dr: "Déclaration de récolte", inao: "Attestation de délimitation de l’INAO", bail: "Bail rural", prix_vins: "Arrêté du prix des vins", ehf: "État hypothécaire", inconnu: "Non reconnue"};
 const haD = (m2) => ha(m2 || 0) + " ha";
 function resumeLecture(r){
   const pl = (n, mot) => nf.format(n) + " " + mot + (n > 1 ? "s" : "");
@@ -5608,15 +5618,38 @@ function resumeLecture(r){
       + (r.lecture === "optique" ? " (scan, lecture optique" + (trous ? ", " + pl(trous, "page") + " sans tableau lisible" : "") + ")" : "")}; }
   if(r.type === "bail"){ const n = (r.parcelles || []).length; return {etat: n ? "lu" : "partiel", resume: pl(n, "parcelle") + " désignée" + (n > 1 ? "s" : "") + (r.date_acte ? ", acte du " + dateCourte(r.date_acte) : "") + (n ? "" : " : désignation non lue")}; }
   if(r.type === "prix_vins"){ const n = (r.prix || []).length; return {etat: n && !r.douteux ? "lu" : "partiel", resume: (r.modificatif ? "Arrêté modificatif" : "Arrêté") + (r.date_arrete ? " du " + dateCourte(r.date_arrete) : "") + ", récolte " + (r.recolte || "?") + " : " + nf.format(n) + " prix lu" + (n > 1 ? "s" : "") + (r.douteux ? ", " + r.douteux + " douteux" : "")}; }
-  return {etat: "inconnu", resume: r.erreur ? "Lecture impossible : " + r.erreur : r.scan ? "Document scanné dont la nature n’a pas été reconnue." : "Nature non reconnue : VITIS lit le casier viticole, la déclaration de récolte, l’attestation de l’INAO, les baux ruraux et l’arrêté du prix des vins."};
+  if(r.type === "ehf"){ const M = r.mentions || [], E = r.entete || {}, nImm = new Set(M.flatMap((m) => (m.immeubles || []).map((i) => i.section + i.numero))).size;   /* envoi 176 */
+    const mut = M.filter((m) => /VENTE|APPORT|ECHANGE|ADJUDICATION|DONATION|FUSION|TRANSFERT|LICITATION|ATTRIBUTION|PARTAGE/i.test(m.natures || "")).sort((a, b) => dateTri(b.date_depot || b.date_acte) - dateTri(a.date_depot || a.date_acte))[0];
+    return {etat: M.length ? "lu" : "partiel", resume: (E.service ? "Service de " + E.service : "Service non lu") + (E.delivre_le ? ", délivré le " + E.delivre_le : "") + (E.periode ? ", formalités du " + E.periode : "") + " : "
+      + (M.length ? pl(M.length, "formalité") + " lue" + (M.length > 1 ? "s" : "") + ", " + pl(nImm, "parcelle") + " citée" + (nImm > 1 ? "s" : "") + (mut ? " ; dernière mutation : " + mut.natures.toLowerCase() + (mut.date_depot || mut.date_acte ? " publiée le " + (mut.date_depot || mut.date_acte) : "") : "")
+        : "aucune formalité reconnue" + (r.lecture === "optique" ? " (scan, lecture optique de " + pl(r.pages_lues || 0, "page") + ") : à lire à l’écran" : " : présentation différente de l’état-réponse habituel, à lire à l’écran"))}; }
+  return {etat: "inconnu", resume: r.erreur ? "Lecture impossible : " + r.erreur : r.scan ? "Document scanné dont la nature n’a pas été reconnue." : "Nature non reconnue : VITIS lit le casier viticole, la déclaration de récolte, l’attestation de l’INAO, les baux ruraux, l’arrêté du prix des vins et les états hypothécaires."};
+}
+/* envoi 176 : date « jj/mm/aaaa » → nombre pour trier */
+const dateTri = (d) => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(d || ""); return m ? +(m[3] + m[2] + m[1]) : 0; };
+/* envoi 176 : onglet Filiation — chaque état hypothécaire déposé, ses formalités de la plus récente à la plus ancienne ; les parcelles
+   citées qui sont aussi au périmètre analysé sont en gras (rapprochement par section et numéro). */
+function afficherEHF(){
+  const z = $("ehf-lus"); if(!z) return;
+  const E = ETAT.ehf || []; if(!E.length){ z.innerHTML = '<p class="aide">Aucun état hypothécaire déposé : glissez-les dans la zone de dépôt (Synthèse ou Demande de pièces).</p>'; return; }
+  const nos = new Set([...((ETAT.resultats && ETAT.resultats.keys()) || [])].map((k) => String(k).slice(8, 10).replace(/^0/, "") + "|" + String(+String(k).slice(10, 14))));
+  z.innerHTML = E.map((r) => { const T = r.entete || {}, M = (r.mentions || []).slice().sort((a, b) => dateTri(b.date_depot || b.date_acte) - dateTri(a.date_depot || a.date_acte));
+    const imm = (m) => (m.immeubles || []).map((i) => { const k = String(i.section).replace(/^0/, "") + "|" + String(+String(i.numero).replace(/\D/g, "") || i.numero), t = echap((i.commune ? i.commune + " " : "") + i.section + " " + i.numero);
+      return nos.has(k) ? "<b>" + t + "</b>" : t; }).join(", ") || "—";
+    return '<details class="rne" open><summary>' + echap(r.fichier || "État hypothécaire") + " <span>" + echap(resumeLecture(r).resume) + "</span></summary>"
+      + (M.length ? '<div class="defile"><table style="min-width:820px"><thead><tr><th>Publiée le</th><th>Nature</th><th>Acte</th><th>Volume / numéro</th><th>Disposants</th><th>Bénéficiaires</th><th>Parcelles citées</th></tr></thead><tbody>'
+        + M.map((m) => "<tr><td>" + echap(m.date_depot || "—") + "</td><td>" + echap(m.natures || "—") + (m.rubrique ? '<br><span class="aide">' + echap(m.rubrique) + "</span>" : "") + "</td><td>" + echap([m.date_acte ? "du " + m.date_acte : "", m.redacteur ? m.redacteur.replace(/^NOT\s+/i, "Me ") : "", m.commune || ""].filter(Boolean).join(", ") || "—")
+          + (m.montant ? '<br><span class="aide">' + nf.format(m.montant) + " €</span>" : "") + "</td><td>" + echap([m.volume, m.numero].filter(Boolean).join(" n° ") || "—") + "</td><td>" + echap((m.disposants || []).join(" ; ") || "—") + "</td><td>" + echap((m.beneficiaires || []).join(" ; ") || "—") + "</td><td>" + imm(m) + "</td></tr>").join("")
+        + "</tbody></table></div>" : '<p class="aide">Aucune formalité reconnue dans ce document' + (r.lecture === "optique" ? " (scan : lecture optique)" : "") + " : il est compté comme état hypothécaire reçu, mais son contenu est à lire à l’écran.</p>")
+      + "</details>"; }).join("") + '<p class="aide">Lecture faite par VITIS avec les règles de FUSION (état-réponse du service de la publicité foncière). En gras : parcelles citées qui sont aussi au périmètre analysé (rapprochement par section et numéro, à confirmer). L’état hypothécaire fait foi.</p>';
 }
 function noterDepot(r){
   const type = NATURES[r.type] ? r.type : "inconnu", L = resumeLecture(Object.assign({}, r, {type}));
-  const unique = type === "bail" || type === "inconnu" ? (d) => d.fichier === r.fichier : (d) => d.type === type || d.fichier === r.fichier;
+  const unique = type === "bail" || type === "ehf" || type === "inconnu" ? (d) => d.fichier === r.fichier : (d) => d.type === type || d.fichier === r.fichier;
   const ancien = (ETAT.depots || []).find((d) => d.fichier === r.fichier);
   ETAT.depots = (ETAT.depots || []).filter((d) => !unique(d)).concat([{fichier: r.fichier, type, le: new Date().toISOString(), par: moi() || "", etat: L.etat, resume: L.resume, rattache: type === "inconnu" && ancien ? ancien.rattache || null : null}]);
 }
-function lecturesGardees(){ return {depots: ETAT.depots || [], cvi: ETAT.cvi || null, dr: ETAT.dr || null, inao: ETAT.inao || null, baux: ETAT.baux || [], prixVins: ETAT.prixVins || null, prixVinsModif: ETAT.prixVinsModif || null}; }
+function lecturesGardees(){ return {depots: ETAT.depots || [], cvi: ETAT.cvi || null, dr: ETAT.dr || null, inao: ETAT.inao || null, baux: ETAT.baux || [], ehf: ETAT.ehf || [], prixVins: ETAT.prixVins || null, prixVinsModif: ETAT.prixVinsModif || null}; }
 async function sauverLectures(){
   const soc = ETAT.societe; if(!soc) return;
   const d = lecturesGardees();
@@ -5638,13 +5671,14 @@ async function chargerLectures(soc){
   if(!ETAT.cvi) ETAT.cvi = d.cvi || null; if(!ETAT.dr) ETAT.dr = d.dr || null; if(!ETAT.inao) ETAT.inao = d.inao || null;
   if(!ETAT.prixVins) ETAT.prixVins = d.prixVins || null; if(!ETAT.prixVinsModif) ETAT.prixVinsModif = d.prixVinsModif || null;
   const bauxLa = new Set((ETAT.baux || []).map((b) => b.fichier)); ETAT.baux = (ETAT.baux || []).concat((d.baux || []).filter((b) => !bauxLa.has(b.fichier)));
-  ETAT.depots = (d.depots || []).filter((x) => !neufs.has(x.type + "|" + x.fichier) && !(ETAT.depots || []).some((y) => y.type === x.type && x.type !== "bail" && x.type !== "inconnu")).concat(ETAT.depots || []);
+  { const la = new Set((ETAT.ehf || []).map((b) => b.fichier)); ETAT.ehf = (ETAT.ehf || []).concat((d.ehf || []).filter((b) => !la.has(b.fichier))); }   /* envoi 176 */
+  ETAT.depots = (d.depots || []).filter((x) => !neufs.has(x.type + "|" + x.fichier) && !(ETAT.depots || []).some((y) => y.type === x.type && x.type !== "bail" && x.type !== "ehf" && x.type !== "inconnu")).concat(ETAT.depots || []);
   try{ afficherCVI(); if(ETAT.resultats && ETAT.resultats.size){ afficher(); voyants(); } }catch(e){}
   if(ETAT.dossier) majDemandes(); else majDepots();
 }
 /* pièces attendues que le dépôt fait passer « reçues » : le casier (sauf quand VITIS en réclame un extrait plus récent), l'attestation
    de l'INAO, la déclaration de récolte ; les baux ne le sont jamais d'office (un bail déposé ne couvre pas toutes les parcelles) */
-const REGLES_DEPOT = [["cvi", /^Relevé du casier viticole/i, /en obtenir un extrait à jour/i], ["inao", /^Attestation de délimitation parcellaire de l.INAO pour les parcelles en vigne/i, null], ["dr", /^Déclaration de récolte/i, null]];
+const REGLES_DEPOT = [["cvi", /^Relevé du casier viticole/i, /en obtenir un extrait à jour/i], ["inao", /^Attestation de délimitation parcellaire de l.INAO pour les parcelles en vigne/i, null], ["dr", /^Déclaration de récolte/i, null], ["ehf", /^État hypothécaire/i, null]];   /* envoi 176 */
 function rapprocherDepots(){
   const D = ETAT.dossier, dep = ETAT.depots || []; if(!D || !dep.length) return;
   let change = false;
@@ -5661,7 +5695,7 @@ function retirerDepot(fichier, type){
   if(!confirm("Retirer « " + fichier + " » du dossier ? Ce que VITIS en avait tiré est effacé ; la pièce redevient attendue.")) return;
   ETAT.depots = ETAT.depots.filter((x) => x !== d);
   if(type === "cvi"){ ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.cviRapprochement = null; } else if(type === "dr") ETAT.dr = null; else if(type === "inao"){ ETAT.inao = null; ETAT.inaoRapprochement = null; }
-  else if(type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== fichier); else if(type === "prix_vins"){ ETAT.prixVins = null; ETAT.prixVinsModif = null; }
+  else if(type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== fichier); else if(type === "ehf") ETAT.ehf = (ETAT.ehf || []).filter((b) => b.fichier !== fichier); else if(type === "prix_vins"){ ETAT.prixVins = null; ETAT.prixVinsModif = null; }
   const D = ETAT.dossier; if(D) Object.values(D.pieces).forEach((e) => { if(e.par_depot === fichier && e.statut === "recue"){ e.statut = e.demandee_le ? "demandee" : null; delete e.recue_le; delete e.par_depot; } });
   sauverLectures(); if(D) sauverDossier();
   try{ afficherCVI(); if(ETAT.resultats && ETAT.resultats.size){ afficher(); voyants(); } }catch(e){}
@@ -5746,6 +5780,7 @@ majDepots();
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
 function afficherCVI(){
   setTimeout(() => { try{ geCepAnneau(); }catch(e){} }, 0);   /* envoi 171 : l'anneau suit le relevé */
+  try{ afficherEHF(); }catch(e){ console.error("envoi 176", e); }
   const C = ETAT.cvi, D = ETAT.dr, annee = new Date().getFullYear();
   if(!C && !D && !ETAT.inao && !(ETAT.baux || []).length && !ETAT.prixVins){ etat("etat-cepages", ""); return; }
   const BX = bauxIndex();
