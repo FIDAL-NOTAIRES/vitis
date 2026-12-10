@@ -694,6 +694,103 @@
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
   /* envoi 159 (10/12/2026, JFD) : présentation propre aux grands écrans (PC), choisie d'office selon la largeur ; téléphone et écrans étroits inchangés */
   @media (min-width:1280px){main{max-width:min(1600px,94vw)}header{width:calc(min(1600px,94vw) - 32px)}.carte{height:680px}}
+
+  /* envoi 162 (10/12/2026, disposition arrêtée par JFD à l'oral) : GRAND ÉCRAN, écran d'analyse en trois colonnes (un quart, deux
+     quarts, un quart) — à gauche les fonctions (boutons du dossier, Teams, Outlook, actions, familles d'alertes), au centre la carte,
+     le parcellaire replié par commune puis par section, puis les onglets ; à droite l'état du dossier, les chiffres clés et la
+     répartition par appellation. Les blocs existants sont DÉPLACÉS (mêmes identifiants), et remis en place sous 1 280 px. */
+  .ge{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+  .ge[hidden]{display:none}
+  .ge-g,.ge-d{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;scrollbar-width:thin;display:grid;gap:12px;align-content:start}
+  .ge-c{min-width:0}
+  .ge-cadre{background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:12px 14px;min-width:0}
+  .ge-t{font:600 14px Georgia,serif;color:var(--accent-texte);margin:0 0 8px;display:flex;align-items:baseline;gap:8px}
+  .ge-t small{font:400 12px "Segoe UI",system-ui,sans-serif;color:var(--gris)}
+  .ge .qui{display:grid;gap:7px;margin:0}
+  .ge .qui .nom{font-size:20px;margin:0}
+  .ge .qui .nom small{display:block;margin:3px 0 0;white-space:normal}
+  .ge .qui{grid-template-columns:1fr 1fr}
+  .ge .qui .nom,.ge .qui #b-analyser,.ge .qui .ge-reu,.ge .qui .e94-fiche{grid-column:1 / -1}
+  .ge .qui > .b{width:100%;white-space:normal;text-align:center;padding:7px 8px;font-size:13px;line-height:1.25}
+  /* au centre, les quatorze onglets ne tiennent pas sur une ligne : deux rangées de sept plutôt qu'une rangée coupée */
+  @media (min-width:1280px){ .ge .onglets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible} .ge .onglets .onglet{min-width:0} }
+  .ge .qui > .b[hidden]{display:none}
+  .ge .pendant{margin:0}
+  .ge .syn-fams{flex-direction:column;flex-wrap:nowrap;gap:5px}
+  .ge .syn-fams button{width:100%;justify-content:flex-start;border-radius:9px;padding:6px 10px;font-size:13px}
+  .ge .syn-fams button .nb{margin-left:auto}
+  .ge .syn-fams button.allume{border-color:var(--vc);box-shadow:0 0 0 2px var(--vc);font-weight:700}
+  .ge-allume{font-size:12.5px;color:var(--gris);margin-top:6px}
+  /* recherche (validée par JFD à l'oral, 10/12) : parcelle, commune ou alerte → la carte s'y place */
+  #ge-q{width:100%;padding:8px 10px;border:1px solid var(--trait);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:14px}
+  .ge-res{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px}
+  .ge-res li{padding:6px 9px;border-radius:8px;cursor:pointer;font-size:13px;border:1px solid transparent}
+  .ge-res li small{color:var(--gris);margin-left:6px}
+  .ge-res li:hover,.ge-res li.sel{background:var(--bordeaux-clair);border-color:var(--trait)}
+  .ge-res{max-height:340px;overflow:auto}
+  .ge-res li.grp{cursor:default;font-weight:700;font-size:12px;color:var(--accent-texte);padding:6px 4px 2px;background:none;border:0}
+  /* plein écran de la carte (validé à l'oral, 10/12) */
+  .ge-plein{display:block;width:30px;height:30px;line-height:30px;text-align:center;font-size:17px;background:#fff;color:#222;cursor:pointer;border-radius:4px}
+  #carte:fullscreen{height:100vh!important;width:100vw}
+  /* en plein écran : recherche sur le plan et déroulant commune › section › numéro (demandé par JFD à l'oral, 10/12) */
+  .ge-pe{display:none}
+  #carte:fullscreen .ge-pe{display:block;width:330px;max-height:calc(100vh - 150px);overflow:auto;background:#fff;color:#1B1F24;padding:10px 12px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.3);font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+  .ge-pe .t{font:600 14px Georgia,serif;color:#6E1F30;margin:0 0 6px}
+  .ge-pe input{width:100%;padding:7px 9px;border:1px solid #C5CCD6;border-radius:8px;font:inherit;font-size:13.5px;box-sizing:border-box}
+  .ge-pe details > summary{cursor:pointer;padding:4px 0;font-weight:600}
+  .ge-pe details > summary span{font-weight:400;color:#5C6670;margin-left:6px;font-size:12px}
+  .ge-pe details details{margin-left:14px}
+  .ge-pe .n{display:flex;justify-content:space-between;gap:8px;padding:3px 6px;margin-left:14px;border-radius:6px;cursor:pointer}
+  .ge-pe .n:hover,.ge-pe li.sel{background:#ECEFF2}
+  .ge-pe .n small{color:#5C6670}
+  .ge-pe .ge-res li{color:#1B1F24}
+  .ge-pe .cep-t{font-size:12px;color:#5C6670;margin:8px 0 4px}
+  .ge-pe .fl{display:grid;gap:3px;font-size:12px;color:#5C6670}
+  .ge-pe select{padding:6px 8px;border:1px solid #C5CCD6;border-radius:8px;font:inherit;font-size:13px;color:#1B1F24;background:#fff}
+  .ge-pe #ge-pe-fin{font-size:12px;color:#1B1F24;margin-top:6px}
+  .ge-pe #ge-pe-fin button{all:unset;cursor:pointer;color:#6E1F30;text-decoration:underline;margin-left:6px}
+  .ge-pe .cep{display:flex;flex-wrap:wrap;gap:5px}
+  .ge-pe .cep button{font:inherit;font-size:12px;border:1px solid #C5CCD6;background:#fff;border-radius:999px;padding:3px 9px;cursor:pointer;color:#1B1F24}
+  .ge-pe .cep button.on{background:#6E1F30;border-color:#6E1F30;color:#fff}
+  /* derniers mouvements du dossier (repliés par défaut) */
+  details.ge-mouv > summary{cursor:pointer;font:600 14px Georgia,serif;color:var(--accent-texte)}
+  .ge-mouv ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px;font-size:12.5px}
+  .ge-mouv li b{display:block;font-weight:600}
+  .ge-mouv li span{color:var(--gris)}
+  .ge-allume button{all:unset;cursor:pointer;color:var(--accent-texte);text-decoration:underline;margin-left:6px}
+  .ge .carte{height:min(680px,66vh)}
+  .ge #chiffres-synthese{grid-template-columns:minmax(0,1fr)}
+  .ge #bloc-appellations h3{margin-top:0}
+  /* bandeau d'état du dossier (colonne de droite) */
+  .ge-etat{display:grid;gap:6px;font-size:13px}
+  .ge-etat .l{display:flex;justify-content:space-between;gap:10px}
+  .ge-etat .l b{font-weight:700}
+  .ge-etat .j{height:7px;border-radius:4px;background:var(--trait);overflow:hidden}
+  .ge-etat .j i{display:block;height:100%;border-radius:4px}
+  .ge-etat button{all:unset;cursor:pointer;color:var(--accent-texte);text-decoration:underline;font-size:12.5px}
+  /* parcellaire replié, par commune puis par section (organisation de REDPAR) */
+  details.ge-parc{margin:12px 0 14px;background:var(--papier);border:1px solid var(--trait);border-radius:12px;padding:8px 14px}
+  details.ge-parc > summary{cursor:pointer;font:600 15px Georgia,serif;color:var(--accent-texte);padding:4px 0}
+  details.ge-parc > summary small{font:400 12.5px "Segoe UI",system-ui,sans-serif;color:var(--gris);margin-left:8px}
+  .ge-parc details{border-top:1px solid var(--trait)}
+  .ge-parc details > summary{cursor:pointer;padding:6px 2px;font-weight:600;font-size:13.5px}
+  .ge-parc details > summary span{font-weight:400;color:var(--gris);font-size:12.5px;margin-left:6px}
+  .ge-parc details details{margin-left:0;padding-left:14px}
+  .ge-parc table{width:100%;min-width:0;table-layout:fixed;font-size:12.5px;margin:2px 0 8px}
+  .ge-parc td{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ge-parc td:nth-child(1){width:13%}.ge-parc td:nth-child(2){width:24%}.ge-parc td:nth-child(3){width:15%}.ge-parc td:nth-child(5){width:22px;text-align:center}
+  .ge-parc tr{cursor:pointer}
+  .ge-parc tr:hover td{background:var(--bordeaux-clair)}
+  .ge-parc td.vigne:first-child{border-left:3px solid var(--bordeaux);padding-left:6px}
+  /* boutons de réunion : Teams (violet) et Outlook (bleu), même forme ; pas les logos officiels */
+  .b-reu{display:inline-flex;align-items:center;gap:8px;border:0;border-radius:10px;color:#fff;font:inherit;font-weight:600;font-size:13.5px;padding:8px 12px;cursor:pointer}
+  .b-reu svg{width:18px;height:18px;flex:none}
+  .b-reu.teams{background:#5B5FC7}.b-reu.teams:hover{background:#4F52B2}
+  .b-reu.outlook{background:#0F6CBD}.b-reu.outlook:hover{background:#115EA3}
+  .b-reu:focus-visible{outline:2px solid var(--bordeaux);outline-offset:2px}
+  .b-reu[hidden]{display:none}
+  .ge-reu{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .ge-reu .b-reu{justify-content:center}
 </style>
 <!-- envoi 74 (07/12/2026, arbitrages JFD du 06/12 et choix « B avec l’anneau » du 07/12) : onglet Synthèse refondu (barre du
      dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
@@ -740,6 +837,7 @@
       <button type="button" class="b second" id="b-rapport-en" hidden title="Même rapport d’audit, en anglais, avec l’executive summary en tête">Rapport en anglais</button>
       <button type="button" class="b second" id="b-note" hidden title="Note express — note interne (Word) : synthèse, fourchette de valeur, toutes les alertes, pièces demandées et à demander ; conservée dans le dossier">Note interne</button>
       <button type="button" class="b second" id="b-client" hidden title="Note express — note client (PDF) : en-tête de l’étude, références du notaire sans signature, risques élevés seulement en points à vérifier, sans fourchette de valeur ; conservée dans le dossier, chaque tirage inscrit">Note client</button>
+      <span class="ge-reu" id="ge-reu" hidden><button type="button" class="b-reu teams" id="b-teams" title="Organiser une réunion Teams sur ce dossier (objet prérempli ; vous l’enregistrez dans Teams)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 10.5 21 7.5v9l-5.5-3z" fill="currentColor"/></svg>Teams</button><button type="button" class="b-reu outlook" id="b-outlook" title="Créer un rendez-vous dans l’agenda Outlook (objet prérempli ; vous l’enregistrez dans Outlook)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M12 13v5M9.5 15.5h5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>Outlook</button></span>
     </div>
     <div class="barre" hidden id="barre"><i></i></div>
     <div class="plans-prod pas-imprime" id="plans-prod" hidden aria-live="polite"><div class="pp-t"><b>Plans colorisés A3</b><span id="plans-prod-n"></span><button type="button" id="plans-prod-stop" title="Arrêter la production ; les plans déjà faits sont gardés">Arrêter</button></div><div class="pp-s" id="plans-prod-s"></div><div class="pp-c" id="plans-prod-c"></div></div>
@@ -815,6 +913,8 @@
     <h2>Analyse</h2>
     <div class="etat" id="etat-analyse" aria-live="polite"></div>
     <div class="controle" id="controle-pieces" hidden aria-live="polite"></div>
+    <!-- envoi 162 : trois colonnes sur grand écran, remplies par déplacement des blocs existants -->
+    <div class="ge" id="ge" hidden><aside class="ge-g" id="ge-g" aria-label="Fonctions du dossier"></aside><div class="ge-c" id="ge-c"></div><aside class="ge-d" id="ge-d" aria-label="État et chiffres du dossier"></aside></div>
     <!-- envoi 156 (09/12/2026, JFD : « quand l'analyse est terminée j'aimerais avoir la carte comme dans REDPAR ») : la carte des
          parcelles quitte l'onglet Plans et se place ici, dépliée par défaut, repliable ; l'onglet Plans garde les extraits -->
     <details class="carte-bloc" id="carte-bloc" open hidden><summary>Carte des parcelles</summary>
@@ -2009,6 +2109,105 @@ function refHtml(ref, avecCommune){
 }
 const nf = new Intl.NumberFormat("fr-FR"), ha = (m2) => (m2 / 10000).toLocaleString("fr-FR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
 const ETAT = { societe: null, parcelles: [], resultats: new Map(), faites: new Set() };
+/* ---------- envoi 161 (10/12/2026, JFD : « reprendre là où on avait laissé le dossier — continuer à instruire, générer des docs ») ----------
+   Pendant une analyse, chaque réponse des sources (appellations, protections, urbanisme, groupe, registre, DVF…) est ENREGISTRÉE ;
+   à la fin, l'enregistrement est compressé et gardé dans la base (vitis_reprises), avec la liste des parcelles et le périmètre.
+   À la réouverture du dossier, l'analyse est REJOUÉE sur cet enregistrement : mêmes calculs, mêmes écrans, tous les onglets remplis,
+   rapports, notes, Excel et plans disponibles — sans réinterroger les sources, en quelques secondes. Les pièces déposées depuis,
+   les demandes, validations et avis du compteur viennent du dossier et de ses lectures : ils sont à jour. Rien n'est rejoué vers
+   la base (pas de nouvelle version, rien au journal). Une interrogation absente de l'enregistrement part en ligne, normalement.
+   « Relancer l'analyse » reste le seul moyen de réinterroger les sources ; elle remplace l'enregistrement. */
+const REPRISE = {rec: null, actif: false, entrees: null, manques: 0, le: 0, version: null, cours: false};
+/* envoi 162 : état de la disposition grand écran (déclaré tôt : la carte et les familles le consultent) */
+const GE = {actif: false, places: new Map(), fam: null, alerte: null, cepage: null, fcom: null, bornes: null, cadres: false};
+const fetchNatif = window.fetch.bind(window);
+function repriseCle(url, o){
+  let u = typeof url === "string" ? url : (url && url.url) || String(url);
+  try{ const a = new URL(u, location.href); u = a.origin === location.origin ? a.pathname + a.search : a.href; }catch(e){}
+  return String((o && o.method) || "GET").toUpperCase() + " " + u + " " + (o && typeof o.body === "string" ? o.body : "");
+}
+/* jamais enregistré ni rejoué : la base du dossier (versions, journal, lectures, enregistrement lui-même) et la connexion */
+const repriseExclue = (cle) => /\/api\/entreprises|\/api\/carnet|carnet-/i.test(cle);
+window.fetch = async function(url, o){
+  const cle = repriseCle(url, o);
+  if(REPRISE.actif && REPRISE.entrees && !repriseExclue(cle)){
+    const e = REPRISE.entrees.get(cle);
+    if(e) return new Response(e.b, {status: e.s || 200, headers: {"Content-Type": e.t || "application/json"}});
+    REPRISE.manques++;
+  }
+  const r = await fetchNatif(url, o);
+  if(REPRISE.rec && !REPRISE.actif && !repriseExclue(cle)){
+    try{ const t = r.headers.get("Content-Type") || ""; if(/json|text/i.test(t)) REPRISE.rec.set(cle, {s: r.status, t, b: await r.clone().text()}); }catch(e){}
+  }
+  return r;
+};
+async function repriseZip(texte){
+  const s = new Blob([texte]).stream().pipeThrough(new CompressionStream("gzip")), b = new Uint8Array(await new Response(s).arrayBuffer());
+  let x = ""; for(let i = 0; i < b.length; i += 0x8000) x += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(x);
+}
+async function repriseDezip(b64){
+  const bin = atob(b64), u = new Uint8Array(bin.length); for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+}
+const REPRISE_MORCEAU = 3000000;
+async function repriseEnvoyer(siren, part, parts, version_n, contenu){
+  const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "reprise", siren, part, parts, version_n, contenu})});
+  if(!r.ok){ const d = await r.json().catch(() => ({})); throw new Error(d.erreur || "erreur " + r.status); }
+}
+/* fin d'une vraie analyse : l'enregistrement part dans la base (après la version, pour porter son numéro) */
+async function repriseSauver(soc, pv){
+  const rec = REPRISE.rec; REPRISE.rec = null; if(!rec || !soc || ETAT.dossierSource !== "base") return;
+  try{
+    if(pv) await pv;
+    const snap = {v: 1, le: ETAT.analyseLe, siren: soc.siren, parcelles: REPRISE.parcelles || ETAT.parcelles, vignesSeules: !!REPRISE.vignesSeules,
+      regions: [...(ETAT.regionsChoisies || new Map())], etapesErreur: ETAT.etapesErreur || [], duree: REPRISE.duree || "", entrees: [...rec]};
+    const z = await repriseZip(JSON.stringify(snap)), parts = Math.max(1, Math.ceil(z.length / REPRISE_MORCEAU)), n = VERS.courante || null;
+    if(parts > 30) throw new Error("enregistrement trop volumineux (" + Math.round(z.length / 1e6) + " Mo)");
+    for(let i = 0; i < parts; i++) await repriseEnvoyer(soc.siren, i, parts, n, z.slice(i * REPRISE_MORCEAU, (i + 1) * REPRISE_MORCEAU));
+    if(ETAT.risques && ETAT.risques.fin) repriseRisques();
+  }catch(x){ console.error("VITIS, enregistrement de l’analyse :", x); const e = $("versions-etat"); if(e){ e.className = "etat erreur"; e.textContent = "Analyse non enregistrée pour la reprise du dossier : " + (x.message || x); } }
+}
+/* l'état des risques est souvent commandé après l'analyse : il est gardé à part (morceau -1) dès qu'il est établi */
+async function repriseRisques(){
+  const soc = ETAT.societe, R = ETAT.risques; if(!soc || !R || !R.fin || REPRISE.actif || ETAT.dossierSource !== "base") return;
+  try{ const z = await repriseZip(JSON.stringify({cle: cleRisques(), R})); if(z.length < REPRISE_MORCEAU) await repriseEnvoyer(soc.siren, -1, 1, null, z); }catch(e){ console.error("VITIS, état des risques non gardé :", e); }
+}
+async function repriseLire(siren, part){
+  const r = await accesAppel("/api/entreprises?reprise=" + encodeURIComponent(siren) + "&part=" + part); const d = await r.json();
+  if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); return d.reprise;
+}
+/* réouverture : rejoue la dernière analyse enregistrée. Appelée par choisir() une fois les parcelles lues. */
+async function reprendreDossier(soc){
+  if(REPRISE.cours || PROG.actif) return;
+  let premier;
+  try{ premier = await repriseLire(soc.siren, 0); }catch(e){ return; }
+  if(ETAT.societe !== soc) return;
+  if(!premier){ repriseAvis(soc, null); return; }
+  REPRISE.cours = true;
+  try{
+    let z = premier.contenu;
+    for(let i = 1; i < premier.parts; i++){ const m = await repriseLire(soc.siren, i); if(!m) throw new Error("enregistrement incomplet"); z += m.contenu; }
+    const snap = JSON.parse(await repriseDezip(z));
+    try{ const rq = await repriseLire(soc.siren, -1); if(rq){ const x = JSON.parse(await repriseDezip(rq.contenu)); if(x && x.R && x.R.fin) RISQUES_GARDE = {cle: x.cle, R: x.R}; } }catch(e){}
+    if(ETAT.societe !== soc) return;
+    await Promise.all([ETAT.dossierPret, ETAT.lecturesPret].map((p) => Promise.resolve(p).catch(() => {})));
+    if(ETAT.societe !== soc) return;
+    if(Array.isArray(snap.parcelles) && snap.parcelles.length) ETAT.parcelles = snap.parcelles;
+    $("vignes-seules").checked = !!snap.vignesSeules; majPerimetre();
+    ETAT.regionsChoisies = new Map(snap.regions || []);
+    REPRISE.entrees = new Map(snap.entrees || []); REPRISE.manques = 0; REPRISE.le = snap.le || Date.parse(premier.cree_le); REPRISE.version = premier.version_n;
+    REPRISE.duree = snap.duree || ""; REPRISE.etapesErreur = snap.etapesErreur || [];
+    REPRISE.actif = true;
+    await analyser();
+  }catch(x){ console.error("VITIS, reprise du dossier :", x); repriseAvis(soc, x.message || String(x)); }
+  finally{ REPRISE.actif = false; REPRISE.entrees = null; REPRISE.cours = false; }
+}
+function repriseAvis(soc, erreur){
+  if(ETAT.societe !== soc || !(VERS.liste || []).length && !erreur) return;
+  etat("etat-parcelles", erreur ? "Reprise de la dernière analyse impossible (" + erreur + ") : relancez l’analyse."
+    : "Ce dossier a été analysé avant la reprise automatique : relancez l’analyse une fois ; les réouvertures suivantes reprendront le dossier là où vous l’aurez laissé.");
+}
 const ECART_SEUIL = 0.05;     /* cadastre / parcelle dessinée : écart signalé au-delà de 5 % */
 const MIN_DESSINEE = 100, MIN_REGISTRE = 500;  /* et un minimum en surface (m²), arbitrage du 30/11/2026 : les petites parcelles ne ressortent plus pour quelques dizaines de m² */
 const ECART_REGISTRE = 0.10;  /* cadastre / vigne au registre : 10 % (arbitrage du 30/11/2026 — le registre dessine la vigne plantée, sans tournières ni chemins) */
@@ -2036,6 +2235,7 @@ function allerA(n){
   window.scrollTo({top: 0});
   if(n === 3){ try{ majCarteAnalyse(); }catch(e){} }   /* envoi 156 */
   try{ majLibelleAnalyse(); }catch(e){}   /* envoi 157 */
+  try{ geAppliquer(); }catch(e){ console.error("envoi 162", e); }
 }
 document.querySelectorAll(".etape").forEach((b) => b.addEventListener("click", () => {
   const k = Number(b.dataset.etape);
@@ -2183,9 +2383,9 @@ function sonderVues(){
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
-  ETAT.piecesTexte = null; ETAT.societe = soc; chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société */
+  ETAT.piecesTexte = null; ETAT.societe = soc; ETAT.dossierPret = chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société ; envoi 161 : attendu par la reprise */
   if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
-  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
+  ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ ETAT.lecturesPret = chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
   ETAT.echeanceTexte = ""; majEnteteSociete();   /* envoi 134 */
   $("titre-parcelles").textContent = "Parcelles détenues par " + soc.denomination;
@@ -2207,6 +2407,7 @@ async function choisir(soc, init){
     $("b-analyser").disabled = $("b-analyser-2").disabled = !d.total;
     $("qui-societe").title = nf.format(d.total) + " parcelle" + (d.total > 1 ? "s" : "") + ", dont " + nf.format(d.vignes) + " en vigne"; majEnteteSociete();   /* envoi 134 : le nombre de parcelles passe en infobulle */
     allerA(2);
+    if(d.total && !init) reprendreDossier(soc);   /* envoi 161 : dossier existant → reprise de la dernière analyse */
   }catch(x){ etat("etat-parcelles", "Parcelles indisponibles : " + (x.message || x), true); majEnteteSociete(); }
 }
 
@@ -2231,6 +2432,7 @@ async function analyser(){
   const liste = ETAT.parcelles.filter((p) => !$("vignes-seules").checked || p.vigne);
   if(!liste.length){ etat("etat-parcelles", "Aucune parcelle à analyser."); return; }
   $("b-analyser").disabled = $("b-analyser-2").disabled = true; $("barre").hidden = true; ETAT.resultats.clear();   /* envoi 38 : la jauge du bandeau remplace la barre fine */
+  if(!REPRISE.actif){ REPRISE.rec = new Map(); REPRISE.parcelles = ETAT.parcelles.slice(); REPRISE.vignesSeules = $("vignes-seules").checked; }   /* envoi 161 */
   ETAT.louees = []; ETAT.vignesDeclarees = []; ETAT.aRegarder = []; ETAT.valorisation = null; ETAT.terres = null; ETAT.dvf = null; ETAT.acces = null; ETAT.groupe = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.liens = null; ETAT.batiments = null; ETAT.histo = null; ETAT.risques = null; ETAT.urba = null; ETAT.rne = null; ETAT.marques = null; if(ETAT.risquesMinuterie){ clearTimeout(ETAT.risquesMinuterie); ETAT.risquesMinuterie = null; }
   $("b-rapport").hidden = $("b-rapport-en").hidden = $("b-note").hidden = $("b-client").hidden = $("b-excel").hidden = $("b-zip").hidden = true;
   allerA(3); onglet("synthese"); progDebut();
@@ -2437,12 +2639,19 @@ async function suiteAnalyse(){
   try{ majPlansProd(); majPlansProduits(); }catch(e){ console.error("VITIS, plans colorisés :", e); }
   niveauxVin(1); $("encours").classList.remove("passe"); $("encours").classList.add("fini"); document.title = PROG.titre;
   voyants();   /* envoi 54 : avant l'enregistrement, pour figer les voyants dans la version */
-  enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier */
+  const pv = REPRISE.actif ? null : enregistrerVersion();   /* envoi 49 : chaque analyse terminée devient une version du dossier ; envoi 161 : pas en reprise */
   /* envoi 100 (JFD : « le temps exact que ça a pris ») : durée à la seconde, et non plus arrondie à la minute */
   const dureeS = Math.max(1, Math.round((Date.now() - PROG.debut) / 1000)), dureeTexte = (dureeS >= 60 ? Math.floor(dureeS / 60) + " min " : "") + (dureeS % 60) + " s";
   texte.textContent = "✓ Analyse terminée en " + dureeTexte + (enErreur.length ? " — étape" + (enErreur.length > 1 ? "s" : "") + " en erreur : " + enErreur.join(" ; ") : "") + ".";
   PROG.finLe = Date.now();   /* envoi 108 : une pièce déposée après cette heure n'est pas dans la version enregistrée */
   ETAT.analyseLe = PROG.finLe; ETAT.etapesErreur = enErreur.slice();   /* envoi 142 : pour l'executive summary du rapport */
+  if(REPRISE.actif){   /* envoi 161 : dossier repris — date et étapes en erreur de l'analyse d'origine */
+    ETAT.analyseLe = PROG.finLe = REPRISE.le || PROG.finLe;   /* les étapes en erreur sont celles du rejeu : les mêmes que l'analyse d'origine */
+    if(REPRISE.version) VERS.courante = REPRISE.version;
+    const dq = new Date(ETAT.analyseLe), quand = dq.toLocaleDateString("fr-FR") + " à " + dq.getHours() + " h " + String(dq.getMinutes()).padStart(2, "0");
+    texte.textContent = "✓ Dossier repris dans l’état de l’analyse du " + quand + (REPRISE.manques ? " (" + REPRISE.manques + " interrogation" + (REPRISE.manques > 1 ? "s refaites" : " refaite") + " en ligne)" : "")
+      + (ETAT.etapesErreur.length ? " — étape" + (ETAT.etapesErreur.length > 1 ? "s" : "") + " en erreur : " + ETAT.etapesErreur.join(" ; ") : "") + ". « Relancer l’analyse » réinterroge les sources.";
+  } else { REPRISE.duree = dureeTexte; repriseSauver(ETAT.societe, pv); }
   majRisquesBandeau();
   /* envoi 92 (07/12/2026, JFD : « quand l'analyse est terminée je veux que ça se replie ») : le bandeau se réduit à une ligne ;
      un clic le déplie ou le replie. S'il y a une étape en erreur, il reste déplié pour qu'on la voie. */
@@ -2466,6 +2675,7 @@ function majCarteAnalyse(){
   const z = $("carte-bloc"); if(!z) return;
   const ok = !!(ETAT.resultats && ETAT.resultats.size); z.hidden = !ok;
   if(ok && z.open) ouvrirPlan();
+  try{ geAppliquer(); }catch(e){ console.error("envoi 162", e); }
 }
 $("carte-bloc").addEventListener("toggle", () => { if($("carte-bloc").open) majCarteAnalyse(); });
 $("encours-durees").addEventListener("click", (e) => e.stopPropagation());   /* envoi 126 : déplier les durées ne replie pas le bandeau */
@@ -2702,6 +2912,17 @@ async function ouvrirPlan(){
     ETAT.carte = L.map("carte", {layers: [photo, cadastre], zoomSnap: 0.5});
     L.control.layers({"Photographies aériennes": photo, "Plan IGN": plan}, {"Plan cadastral": cadastre}, {collapsed: false}).addTo(ETAT.carte);
     L.control.scale({imperial: false}).addTo(ETAT.carte);
+    /* envoi 162 : plein écran de la carte (un clic pour agrandir, Échap ou un second clic pour revenir) */
+    if(document.fullscreenEnabled){ const Plein = L.Control.extend({onAdd: () => { const b = L.DomUtil.create("a", "leaflet-bar ge-plein"); b.href = "#"; b.title = "Carte en plein écran"; b.setAttribute("role", "button"); b.textContent = "⛶";
+        L.DomEvent.on(b, "click", (e) => { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); const c = $("carte"); if(document.fullscreenElement) document.exitFullscreen(); else if(c.requestFullscreen) c.requestFullscreen(); }); return b; }});
+      new Plein({position: "topleft"}).addTo(ETAT.carte);
+      const Pe = L.Control.extend({onAdd: () => { const z = L.DomUtil.create("div", "leaflet-control ge-pe"); z.id = "ge-pe";
+        z.innerHTML = '<div class="t">Filtrer</div><label class="fl">Commune<select id="ge-pe-com" aria-label="Filtrer par commune"><option value="">Toutes les communes</option></select></label><div id="ge-pe-cep"></div><div id="ge-pe-fin"></div>'
+          + '<div class="t" style="margin-top:12px;border-top:1px solid #DADFE4;padding-top:8px">Rechercher sur le plan</div><input type="search" id="ge-pe-q" placeholder="ex. AB 12, une commune, une alerte" autocomplete="off" aria-label="Rechercher sur le plan"><ul class="ge-res" id="ge-pe-res"></ul><div id="ge-pe-arbre"></div>';
+        L.DomEvent.disableClickPropagation(z); L.DomEvent.disableScrollPropagation(z); return z; }});
+      new Pe({position: "topleft"}).addTo(ETAT.carte); gePleinBrancher();
+      document.addEventListener("fullscreenchange", () => { if(document.fullscreenElement) gePleinArbre(); });
+      document.addEventListener("fullscreenchange", () => setTimeout(() => { if(ETAT.carte){ ETAT.carte.invalidateSize(); if(GE.fam != null && GE.bornes) ETAT.carte.fitBounds(GE.bornes, {padding: [24, 24], maxZoom: 17}); } }, 120)); }
     /* envoi 128 : la légende entre dans la carte, en haut à droite, sous le choix des fonds */
     const leg = $("legende-carte");
     if(leg){ const Ctl = L.Control.extend({onAdd: () => { leg.classList.add("leaflet-control", "legende-carte"); L.DomEvent.disableClickPropagation(leg); L.DomEvent.disableScrollPropagation(leg); return leg; }});
@@ -2714,7 +2935,7 @@ async function ouvrirPlan(){
 function dessinerPlan(){
   if(!ETAT.carte) return;
   const parRef = new Map(ETAT.parcelles.map((p) => [p.ref, p])), aRegarder = new Set((ETAT.aRegarder || []).map((x) => x.r.ref));
-  const calque = ETAT.calque; calque.clearLayers();
+  const calque = ETAT.calque; calque.clearLayers(); ETAT.coucheRef = new Map();   /* envoi 162 */
   const ajout = (geom, style, html) => { const c = L.geoJSON({type: "Feature", properties: {}, geometry: geom}, {style}); if(html) c.bindPopup(html); c.addTo(calque); return c; };
   (ETAT.vignesDeclarees || []).forEach((v) => ajout(v.geometrie, {color: "#3CD070", weight: 3, dashArray: "7 4", fill: true, fillColor: "#3CD070", fillOpacity: .08},
     "<b>Vigne déclarée au registre</b><br>Campagne " + echap(v.campagne) + (v.code ? ", culture " + echap(v.code) : "")));
@@ -2731,16 +2952,19 @@ function dessinerPlan(){
     const c = ajout(r.geometrie, style, '<b class="ref">' + echap(r.ref) + "</b><br>" + echap(p.commune || "") + "<br>Cadastre : " + nf.format(p.contenance_m2 || 0) + " m²"
       + (r.rpg && r.rpg.vigne_m2 != null ? "<br>Vigne au registre : " + nf.format(r.rpg.vigne_m2) + " m²" : "") + (aoc ? "<br>" + aoc : "")
       + (m.length ? '<br><span class="ecart">' + m.map(echap).join(" ; ") + "</span>" : ""));
+    ETAT.coucheRef.set(e149Norme(r.ref), {c, style});   /* envoi 162 */
     const k = r.ref.slice(0, 5), e = communes.get(k) || {nom: p.commune || k, b: L.latLngBounds([])};
     e.b.extend(c.getBounds()); communes.set(k, e);
   });
   ETAT.communesPlan = communes;
+  try{ geRallumer(); }catch(x){}   /* envoi 162 */
   const sel = $("plan-commune"), avant = sel.value;
   sel.innerHTML = '<option value="">Toutes les communes (' + communes.size + ")</option>" + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, e]) => '<option value="' + k + '">' + echap(e.nom) + "</option>").join("");
   if(avant && communes.has(avant)) sel.value = avant;
   cadrer();
 }
 function cadrer(){
+  if(GE.fam != null && GE.bornes && GE.bornes.isValid()){ ETAT.carte.fitBounds(GE.bornes, {padding: [24, 24], maxZoom: 17}); return; }   /* envoi 162 */
   const k = $("plan-commune").value, e = k && ETAT.communesPlan && ETAT.communesPlan.get(k);
   const b = e ? e.b : ETAT.calque.getBounds();
   if(b && b.isValid()) ETAT.carte.fitBounds(b, {padding: [20, 20], maxZoom: 18});
@@ -2906,7 +3130,9 @@ function alertesDossier(){
   /* envoi 153 (09/12/2026, arbitrage JFD du 08/12 : compteur par groupe) : chaque alerte garde les parcelles en cause — celles des
      lignes retenues par le dernier compte() fait juste avant ajoute() ; une alerte sans parcelle reste « commune au dossier » */
   const refsA = new Map(); let derniers = null;
-  const refsDe = (x) => [x && x.ref].concat((x && x.refs) || []).map(e149Norme).filter((r) => r.length === 14);
+  /* envoi 162 : les lignes de l'onglet Écarts portent leur parcelle un cran plus bas ({r, p, m}) — elle était perdue, et ces alertes
+     passaient à tort en « communes au dossier » dans le compteur par groupe */
+  const refsDe = (x) => [x && x.ref, x && x.r && x.r.ref, x && x.p && x.p.ref].concat((x && x.refs) || []).map(e149Norme).filter((r) => r.length === 14);
   const ajoute = (n, k, d) => { const lus = derniers; derniers = null; if(!k) return; nb.set(n, (nb.get(n) || 0) + k); if(d) det.set(n, d);
     if(lus){ const S = refsA.get(n) || new Set(); lus.forEach((x) => refsDe(x).forEach((r) => S.add(r))); if(S.size) refsA.set(n, S); } };
   const compte = (liste, test) => { const r = (liste || []).filter(test); derniers = r; return r.length; };
@@ -2980,6 +3206,7 @@ function voyants(){
     return {k: f.k, nom: f.nom, couleur, phrase: f[couleur].replace("[précision]", precision), alertes: a};
   });
   ETAT.voyants = {alertes, familles, eleves: alertes.filter((x) => x.niveau === "eleve")};
+  setTimeout(() => { try{ geRallumer(); geParcellaire(); }catch(x){} }, 0);   /* envoi 162 */
   const z = $("voyants"); if(!z) return;
   z.hidden = false;
   /* envoi 74 : sept familles en lignes (rond, nom, phrase, niveau) ; le détail des alertes se déplie */
@@ -2995,6 +3222,7 @@ function voyants(){
     raccourci.innerHTML = ETAT.voyants.familles.map((f, i) => '<button type="button" class="v-' + f.couleur + '" data-fam="' + i + '" title="' + echap(f.nom + " — risque " + NIV_FAM[f.couleur] + (f.alertes.length ? ", " + f.alertes.length + " alerte" + (f.alertes.length > 1 ? "s" : "") : "")) + '"' + (f.alertes.length ? "" : ' data-sans="1"') + '><span class="v-rond"></span>' + echap(f.nom) + (f.alertes.length ? '<span class="nb">' + f.alertes.length + "</span>" : "") + "</button>").join("");
     raccourci.querySelectorAll("button[data-sans]").forEach((b) => b.classList.add("sans"));
     raccourci.onclick = (e) => { const b = e.target.closest("button[data-fam]"); if(!b) return;
+      if(GE.actif){ geFamille(+b.dataset.fam); return; }   /* envoi 162 : grand écran, la famille s'allume sur la carte */
       const c = z.querySelector('.fam[data-fam="' + b.dataset.fam + '"]'); if(!c) return;
       const d = c.querySelector("details"); if(d) d.open = true;
       const haut = (document.querySelector("header") || {getBoundingClientRect: () => ({bottom: 0})}).getBoundingClientRect().bottom;
@@ -3916,6 +4144,7 @@ async function chargerVersions(soc){
   try{ const r = await accesAppel("/api/entreprises?versions=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.liste = d.versions || []; }catch(e){}
   try{ const r = await accesAppel("/api/entreprises?notes=" + encodeURIComponent(soc.siren)); const d = await r.json(); if(r.ok) VERS.notes = d.notes || []; }catch(e){}
   if(VERS.siren === (ETAT.societe || {}).siren) afficherVersions();
+  try{ geEtat(); }catch(e){}   /* envoi 162 */
 }
 function afficherVersions(){
   const z = $("versions"); if(!z) return;
@@ -4898,6 +5127,7 @@ async function suivreRisques(jeton){
   ETAT.risquesMinuterie = setTimeout(() => suivreRisques(jeton), 3000);
 }
 function afficherRisques(){
+  if(ETAT.risques && ETAT.risques.fin && !ETAT.risques.garde && !REPRISE.actif){ ETAT.risques.garde = true; repriseRisques(); }   /* envoi 161 */
   const R = ETAT.risques, F = R.fin, nomBien = (numero) => { const base = String(numero).split(".")[0], c = R.communes.find((x) => x.numero === base); return (c ? c.commune : "bien " + numero) + (String(numero).includes(".") ? " (bien " + numero + ", parcelle divergente)" : ""); };
   etat("etat-risques", "État des risques établi par RISQUES" + (F.expire_le ? ", disponible jusqu’au " + new Date(F.expire_le).toLocaleDateString("fr-FR") : "") + ".");
   const concerne = (F.biens || []).map((b) => ({numero: b.numero, nom: nomBien(b.numero), jaune: b.jaune, rubriques: (b.rubriques || []).filter((x) => x.statut === "concerne")}));
@@ -6225,7 +6455,7 @@ function e94Avis(){
 }
 
 /* ---------- raccords avec l'existant ---------- */
-function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); e94Avis(); }catch(x){ console.error("envoi 94", x); } }
+function e94Maj(){ try{ e94Fiche(); e94Alertes(); e94Compteur(); e94Clauses(); e94Avis(); }catch(x){ console.error("envoi 94", x); } try{ geEtat(); }catch(x){} }
 function e94FinAnalyse(){ e94Locaux(); e94Maj(); }
 /* ---------- envoi 149 (08/12/2026, arbitrages vocaux de JFD du 08/12) : GROUPES DE PARCELLES (unités foncières) ----------
    MARTEAU et VITIS fabriquent leurs groupes avec la bibliothèque commune de FUSION (FidalGroupes : limite commune d'au moins 1 m,
@@ -6509,6 +6739,295 @@ async function accesVerifier(){
   }
 }
 accesVerifier();
+
+/* ---------- envoi 162 (10/12/2026, disposition arrêtée par JFD à l'oral) : GRAND ÉCRAN EN TROIS COLONNES ----------
+   À partir de 1 280 px, sur l'écran d'analyse terminée : à GAUCHE (un quart) les fonctions — boutons du dossier, Teams, Outlook,
+   actions du dossier, familles d'alertes (un clic allume leurs parcelles sur la carte) ; au CENTRE (deux quarts) la carte et ses
+   options, le parcellaire replié par commune puis par section (organisation de REDPAR), puis les onglets ; à DROITE (un quart)
+   l'état du dossier (taux du compteur, version, date de la dernière analyse), les chiffres clés et la répartition par appellation.
+   Les blocs sont DÉPLACÉS, pas recopiés : identifiants et comportements inchangés ; un repère marque leur place d'origine et ils y
+   reviennent dès que l'écran est plus étroit ou qu'on quitte l'analyse. Téléphone et écrans étroits : rien ne change. */
+const GE_MQ = window.matchMedia("(min-width:1280px)");
+function geLarge(){ return GE_MQ.matches && !$("v3").hidden && !!(ETAT.resultats && ETAT.resultats.size); }
+function geDeplacer(el, dest){
+  if(!el || !dest) return;
+  if(!GE.places.has(el)){ const m = document.createComment(" envoi 162 : place de " + (el.id || el.className) + " "); el.parentNode.insertBefore(m, el); GE.places.set(el, m); }
+  dest.appendChild(el);
+}
+function geRemettre(){ GE.places.forEach((m, el) => { if(m.parentNode){ m.parentNode.insertBefore(el, m); m.remove(); } }); GE.places.clear(); }
+function geCadres(){
+  if(GE.cadres) return; GE.cadres = true;
+  const cadre = (id, titre) => '<div class="ge-cadre" id="' + id + '">' + (titre ? '<div class="ge-t">' + titre + "</div>" : "") + "</div>";
+  $("ge-g").innerHTML = cadre("ge-g-dossier", "")
+    + '<div class="ge-cadre"><div class="ge-t">Rechercher sur le plan<small>parcelle, commune ou alerte</small></div><input type="search" id="ge-q" placeholder="ex. AB 12, Margaux, surface…" aria-label="Rechercher sur le plan : une parcelle, une commune ou une alerte" autocomplete="off"><ul class="ge-res" id="ge-res" role="listbox"></ul></div>'
+    + '<div class="ge-cadre" id="ge-g-fams"><div class="ge-t">Familles d’alertes<small>un clic allume les parcelles</small></div><div id="ge-fams-place"></div><div class="ge-allume" id="ge-allume"></div></div>'
+    + cadre("ge-g-actions", "");
+  $("ge-d").innerHTML = '<div class="ge-cadre"><div class="ge-t">État du dossier</div><div class="ge-etat" id="ge-etat"></div></div>'
+    + cadre("ge-d-chiffres", "Chiffres clés")
+    + '<div class="ge-cadre"><details class="ge-mouv" id="ge-mouv"><summary>Dernières actions</summary><div id="ge-mouv-corps" class="aide">Lecture du journal…</div></details></div>'
+    + cadre("ge-d-aoc", "");
+  const d = document.createElement("details"); d.className = "ge-parc"; d.id = "ge-parc"; $("ge-c").appendChild(d);
+  $("ge-g").addEventListener("click", (e) => { const b = e.target.closest("[data-ge]"); if(b && b.dataset.ge === "eteindre") geEteindre(); });
+  $("ge-d").addEventListener("click", (e) => { const b = e.target.closest("[data-ge]"); if(!b) return;
+    if(b.dataset.ge === "compteur"){ onglet("synthese"); const c = $("e94-compteur"); if(c) setTimeout(() => c.scrollIntoView({behavior: "smooth", block: "start"}), 40); } });
+  d.addEventListener("click", (e) => { const tr = e.target.closest("tr[data-ref]"); if(tr) geViser(tr.dataset.ref); });
+  $("ge-mouv").addEventListener("toggle", () => { if($("ge-mouv").open) geMouvements(); });
+  const q = $("ge-q"), res = $("ge-res");
+  q.addEventListener("input", geChercher);
+  q.addEventListener("focus", () => { if(!q.value.trim()) geListeComplete(); });
+  q.addEventListener("blur", () => setTimeout(() => { if(document.activeElement !== q && !q.value.trim()) res.innerHTML = ""; }, 250));
+  q.addEventListener("keydown", (e) => { const l = [...res.querySelectorAll("li[data-t]")]; if(!l.length) return; let i = l.findIndex((x) => x.classList.contains("sel"));
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); i = (i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length; l.forEach((x, k) => x.classList.toggle("sel", k === i)); }
+    else if(e.key === "Enter"){ e.preventDefault(); geChoisir(l[Math.max(0, i)]); } else if(e.key === "Escape"){ q.value = ""; res.innerHTML = ""; } });
+  res.addEventListener("click", (e) => { const li = e.target.closest("li[data-t]"); if(li) geChoisir(li); });
+}
+function geAppliquer(){
+  const large = geLarge();
+  $("ge-reu").hidden = !large;
+  if(large === GE.actif){ if(large){ geEtat(); geParcellaire(); } return; }
+  GE.actif = large;
+  if(large){
+    geCadres();
+    geDeplacer($("qui"), $("ge-g-dossier"));
+    geDeplacer($("syn-fams"), $("ge-fams-place"));
+    geDeplacer($("pendant"), $("ge-g-actions"));
+    const C = $("ge-c"), parc = $("ge-parc");
+    geDeplacer($("carte-bloc"), C); C.appendChild(parc);
+    geDeplacer(document.querySelector("#v3 > .onglets"), C);
+    [...document.querySelectorAll("#v3 > [data-panneau]")].forEach((x) => geDeplacer(x, C));
+    geDeplacer($("chiffres-synthese"), $("ge-d-chiffres"));
+    geDeplacer($("bloc-appellations"), $("ge-d-aoc"));
+    $("bloc-appellations").querySelectorAll("details").forEach((d) => { d.open = true; });   /* à droite, la répartition se lit dépliée */
+    $("ge").hidden = false;
+  } else {
+    if(GE.fam != null || GE.alerte != null){ GE.fam = null; GE.alerte = null; geRallumer(false); }
+    geRemettre(); $("ge").hidden = true;
+  }
+  geEtat(); geParcellaire();
+  if(large && GE.memSiren !== (ETAT.societe || {}).siren){ GE.memSiren = (ETAT.societe || {}).siren; GE.restaure = true; setTimeout(geMemRestaurer, 700); }   /* une fois par ouverture de dossier */
+  if(ETAT.carte) setTimeout(() => { if(ETAT.carte){ ETAT.carte.invalidateSize(); if(ETAT.calque) cadrer(); } }, 90);
+}
+GE_MQ.addEventListener ? GE_MQ.addEventListener("change", () => { try{ geAppliquer(); }catch(e){} }) : GE_MQ.addListener(() => { try{ geAppliquer(); }catch(e){} });
+/* bandeau d'état du dossier, en tête de la colonne de droite */
+function geEtat(){
+  const z = $("ge-etat"); if(!z || !GE.actif) return;
+  let c = null; try{ c = e94Compte(); }catch(e){}
+  const seuil = (E94 && E94.SEUIL) || 85, t = c && c.taux != null ? c.taux : null;
+  const coul = t == null ? "var(--gris)" : t >= 100 ? "var(--vert)" : t >= seuil ? "#B8860B" : "#B3261E";
+  const v = (VERS.liste || [])[0], le = ETAT.analyseLe ? new Date(ETAT.analyseLe) : null;
+  const quand = (d) => d.toLocaleDateString("fr-FR") + " à " + d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}).replace(":", " h ");
+  z.innerHTML = '<div class="l"><span>Compteur de justificatifs</span><b style="color:' + coul + '">' + (t == null ? "—" : t + " %") + "</b></div>"
+    + (t != null ? '<div class="j" title="Seuil de sortie : ' + seuil + ' %"><i style="width:' + Math.max(2, t) + "%;background:" + coul + '"></i></div>' : "")
+    + (c && c.n && c.n.grave ? '<div class="l"><span>Divergences graves non levées</span><b style="color:#B3261E">' + c.n.grave + "</b></div>" : "")
+    + '<div class="l"><span>Version du dossier</span><b>' + (v ? "n° " + v.n : "—") + "</b></div>"
+    + '<div class="l"><span>Dernière analyse</span><b>' + (le && !isNaN(le) ? quand(le) : "—") + "</b></div>"
+    + '<div><button type="button" data-ge="compteur">Voir le compteur</button></div>';
+}
+/* familles d'alertes → parcelles allumées sur la carte (second clic, ou « Éteindre » : tout revient) */
+function geFamille(i){ GE.alerte = null; GE.cepage = null; GE.fcom = null; { const s = $("ge-pe-com"); if(s) s.value = ""; } if(GE.fam === i){ geEteindre(); return; } GE.fam = i; geRallumer(true); geMemEcrire(); }
+function geEteindre(){ GE.fam = null; GE.alerte = null; GE.cepage = null; GE.fcom = null; try{ const s = $("ge-pe-com"); if(s) s.value = ""; geCepageBoutons(); geFiltreInfo(); }catch(e){} geRallumer(false); if(ETAT.carte && ETAT.calque) cadrer(); geMemEcrire(); }
+function geRallumer(recadrer){
+  if(GE.fam === -1) GE.fam = null;   /* -1 = alerte seule : recalculée à chaque fois depuis GE.alerte */
+  const zf = $("syn-fams"); if(zf) zf.querySelectorAll("button[data-fam]").forEach((b) => b.classList.toggle("allume", GE.actif && +b.dataset.fam === GE.fam));
+  const info = $("ge-allume");
+  let f = GE.fam != null ? ((ETAT.voyants || {}).familles || [])[GE.fam] : null;
+  if(GE.fam != null && !f) GE.fam = null;
+  if(!f && GE.alerte != null){ const a = ((ETAT.voyants || {}).alertes || []).find((x) => x.n === GE.alerte);   /* une alerte seule, trouvée par la recherche */
+    const fam = a && ((ETAT.voyants || {}).familles || []).find((x) => x.k === a.famille);
+    if(a){ f = {nom: a.lib, couleur: {faible: "jaune", moyen: "orange", eleve: "carmin"}[a.niveau] || (fam || {}).couleur, alertes: [a]}; GE.fam = -1; } else GE.alerte = null; }
+  if(!f && (GE.cepage || GE.fcom)){   /* filtre du plein écran : commune et/ou cépage dominant, combinables */
+    const CEP = geCepages(), refs = [];
+    (ETAT.coucheRef || new Map()).forEach((o, r) => { if((!GE.fcom || r.slice(0, 5) === GE.fcom) && (!GE.cepage || CEP.get(r) === GE.cepage)) refs.push(r); });
+    const com = GE.fcom && ETAT.communesPlan && ETAT.communesPlan.get(GE.fcom);
+    f = {nom: [com ? com.nom : null, GE.cepage ? "cépage dominant " + GE.cepage : null].filter(Boolean).join(", "), couleur: "canard", alertes: [{refs}]}; GE.fam = -1; }
+  if(!f){ if(ETAT.coucheRef) ETAT.coucheRef.forEach((o) => o.c.setStyle(o.style)); GE.bornes = null; if(info) info.innerHTML = ""; return; }
+  const S = new Set(); f.alertes.forEach((a) => (a.refs || []).forEach((r) => S.add(r)));
+  const couleur = {canard: "#0E6E6B", jaune: "#C99A00", orange: "#C8651B", carmin: "#9B1B30"}[f.couleur] || "#9B1B30";
+  let n = 0, b = null;
+  if(ETAT.coucheRef && window.L){ b = L.latLngBounds([]);
+    ETAT.coucheRef.forEach((o, ref) => {
+      if(S.has(ref)){ o.c.setStyle({color: "#FFD400", weight: 3.5, opacity: 1, fillColor: couleur, fillOpacity: .62}); o.c.bringToFront(); b.extend(o.c.getBounds()); n++; }
+      else o.c.setStyle(Object.assign({}, o.style, {opacity: .35, fillOpacity: (o.style.fillOpacity || .2) * .35}));
+    }); }
+  GE.bornes = n ? b : null; GE.nAllume = n;
+  const sansP = f.alertes.filter((a) => !(a.refs || []).length).length, pl = (k, m) => k > 1 ? m + "s" : m;
+  if(info) info.innerHTML = "<b>" + echap(f.nom) + "</b> : " + (!f.alertes.length ? "aucune alerte" : (n ? n + " " + pl(n, "parcelle") + " " + pl(n, "allumée") + " sur la carte" : (ETAT.coucheRef ? "aucune parcelle en cause" : "ouvrez la carte pour voir les parcelles"))
+    + (sansP ? " ; " + sansP + " " + pl(sansP, "alerte") + " " + pl(sansP, "commune") + " au dossier, sans parcelle" : "")) + '<button type="button" data-ge="eteindre">Éteindre</button>';
+  if(recadrer && ETAT.carte && GE.bornes) ETAT.carte.fitBounds(GE.bornes, {padding: [24, 24], maxZoom: 17});
+}
+/* parcellaire replié, par commune puis par section (rangement de REDPAR : une ou deux sections seulement, dépliées d'office) */
+/* surface notariale : 1 ha 23 a 45 ca */
+function geHaACa(m2){ const a = Math.max(0, Math.round(Number(m2) || 0)), d = (n) => String(n).padStart(2, "0");
+  return Math.floor(a / 10000) + " ha " + d(Math.floor((a % 10000) / 100)) + " a " + d(a % 100) + " ca"; }
+function geParcellaire(){
+  const z = $("ge-parc"); if(!z || !GE.actif) return;
+  const vus = new Set([...(ETAT.resultats ? ETAT.resultats.values() : [])].map((r) => r.ref));
+  const P = (ETAT.parcelles || []).filter((p) => p && String(p.ref || "").length === 14 && vus.has(p.ref));
+  const resParRef = new Map([...(ETAT.resultats ? ETAT.resultats.values() : [])].map((r) => [r.ref, r]));
+  const niv = new Map(); ((ETAT.voyants || {}).alertes || []).forEach((a) => (a.refs || []).forEach((r) => niv.set(r, Math.max(niv.get(r) || 0, RANG_NIVEAU[a.niveau] || 0))));
+  const ouverts = new Set([...z.querySelectorAll("details[open]")].map((d) => d.dataset.cle)), ouvert = z.open;
+  const communes = new Map();
+  P.forEach((p) => { const k = p.ref.slice(0, 5), c = communes.get(k) || {nom: p.commune || k, sections: new Map(), n: 0, m2: 0}; c.n++; c.m2 += p.contenance_m2 || 0;
+    const ks = p.ref.slice(5, 10), sec = c.sections.get(ks) || []; sec.push(p); c.sections.set(ks, sec); communes.set(k, c); });
+  const libSection = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, "");
+  const pl = (k, m) => nf.format(k) + " " + m + (k > 1 ? "s" : "");
+  const COUL = ["", "#C99A00", "#C8651B", "#9B1B30"], NIV = ["", "risque faible", "risque moyen", "risque élevé"];
+  const seule = communes.size === 1;
+  z.innerHTML = "<summary>Parcellaire<small>" + pl(P.length, "parcelle") + ", " + pl(communes.size, "commune") + " — par commune, puis par section ; un clic sur une parcelle la montre sur la carte</small></summary>"
+    + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => { const cle = "c" + k, peu = c.sections.size <= 2;
+      return '<details data-cle="' + cle + '"' + (seule || ouverts.has(cle) ? " open" : "") + "><summary>" + echap(c.nom) + "<span>" + pl(c.n, "parcelle") + " · " + geHaACa(c.m2) + "</span></summary>"
+        + [...c.sections].sort((a, b) => a[0].localeCompare(b[0])).map(([ks, l]) => { const cs = cle + "s" + ks, m2 = l.reduce((t, p) => t + (p.contenance_m2 || 0), 0);
+          return '<details data-cle="' + cs + '"' + (peu || ouverts.has(cs) ? " open" : "") + "><summary>Section " + echap(libSection(ks)) + "<span>" + pl(l.length, "parcelle") + " · " + geHaACa(m2) + "</span></summary><table><tbody>"
+            + l.slice().sort((a, b) => a.ref.localeCompare(b.ref)).map((p) => { const r = resParRef.get(p.ref) || {}, aoc = ((r.appellations || {}).liste || []).map((a) => a.appellation), nv = niv.get(e149Norme(p.ref)) || 0;
+              return '<tr data-ref="' + echap(p.ref) + '" title="Voir la parcelle ' + echap(p.ref) + ' sur la carte"><td' + (p.vigne ? ' class="vigne"' : "") + ">n° " + echap(p.ref.slice(10).replace(/^0+/, "")) + "</td><td>" + geHaACa(p.contenance_m2) + "</td><td>" + (p.vigne ? "vigne" : "autre nature") + '</td><td title="' + echap(aoc.join(" ; ")) + '">' + echap(aoc.slice(0, 2).join(" · ") || "—") + (aoc.length > 2 ? " …" : "") + "</td><td>"
+                + (nv ? '<span title="' + NIV[nv] + '" style="display:inline-block;width:10px;height:10px;border-radius:50%;background:' + COUL[nv] + '"></span>' : "") + "</td></tr>"; }).join("") + "</tbody></table></details>"; }).join("") + "</details>"; }).join("");
+  z.open = ouvert;
+}
+/* recherche : parcelle (« AB 12 », « 12 », référence complète), commune ou alerte ; au plus dix propositions */
+const geSans = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+function geChercher(qId, resId){
+  qId = typeof qId === "string" ? qId : "ge-q"; resId = typeof resId === "string" ? resId : "ge-res";
+  const res = $(resId), brut = $(qId).value, q = geSans(brut); res.innerHTML = "";
+  if(qId === "ge-pe-q"){ $("ge-pe-arbre").hidden = q.length > 0; if(q.length < 1) return; }
+  if(q.length < 1){ geListeComplete(); return; }
+  const out = [], P = ETAT.parcelles || [], vus = ETAT.coucheRef || new Map();
+  const libSec = (ref) => (ref.slice(5, 8) !== "000" ? ref.slice(5, 8) + " " : "") + ref.slice(8, 10).replace(/^0/, "");
+  const m = /^([a-z]{1,2})?\s*0*(\d{1,4})$/.exec(q), ref14 = brut.replace(/\s+/g, "").toUpperCase();
+  P.forEach((p) => { if(out.length >= 6 || !vus.has(e149Norme(p.ref))) return;
+    const sec = p.ref.slice(8, 10).replace(/^0/, "").toLowerCase(), num = p.ref.slice(10).replace(/^0+/, "");
+    if(ref14.length === 14 ? p.ref === ref14 : (m && num === m[2] && (!m[1] || sec === m[1])))
+      out.push({t: "p", v: p.ref, l: "Parcelle " + libSec(p.ref) + " n° " + num, s: p.commune || ""}); });
+  if(q.length >= 2){
+    (ETAT.communesPlan ? [...ETAT.communesPlan] : []).forEach(([k, e]) => { if(geSans(e.nom).includes(q)) out.push({t: "c", v: k, l: e.nom, s: "commune"}); });
+    ((ETAT.voyants || {}).alertes || []).forEach((a) => { if(geSans(a.lib).includes(q)) out.push({t: "a", v: a.n, l: a.lib, s: a.nb + " cas"}); });
+    ((ETAT.voyants || {}).familles || []).forEach((f, i) => { if(geSans(f.nom).includes(q)) out.push({t: "f", v: i, l: f.nom, s: "famille"}); });
+    { const n = new Map(); geCepages().forEach((c) => n.set(c, (n.get(c) || 0) + 1)); n.forEach((k, c) => { if(geSans(c).includes(q)) out.push({t: "k", v: c, l: c, s: "cépage dominant, " + k + " parcelle" + (k > 1 ? "s" : "")}); }); }
+  }
+  res.innerHTML = out.slice(0, 10).map((x, i) => '<li role="option" data-t="' + x.t + '" data-v="' + echap(String(x.v)) + '"' + (i ? "" : ' class="sel"') + ">" + echap(x.l) + "<small>" + echap(x.s) + "</small></li>").join("")
+    || '<li style="cursor:default;color:var(--gris)">Rien de trouvé</li>';
+}
+/* case vide : toutes les parcelles analysées, par commune puis section (saisie avec suggestions, validée à l'oral) */
+function geListeComplete(){
+  const res = $("ge-res"), vus = ETAT.coucheRef || new Map(), P = (ETAT.parcelles || []).filter((p) => vus.has(e149Norme(p.ref))).sort((a, b) => (a.commune || "").localeCompare(b.commune || "") || a.ref.localeCompare(b.ref));
+  if(!P.length){ res.innerHTML = ""; return; }
+  let html = "", grp = ""; const CEP = geCepages();
+  P.forEach((p, i) => { const sec = (p.ref.slice(5, 8) !== "000" ? p.ref.slice(5, 8) + " " : "") + p.ref.slice(8, 10).replace(/^0/, ""), g = (p.commune || p.ref.slice(0, 5)) + " — section " + sec;
+    if(g !== grp){ grp = g; html += '<li class="grp" aria-hidden="true">' + echap(g) + "</li>"; }
+    html += '<li role="option" data-t="p" data-v="' + echap(p.ref) + '"' + (i ? "" : ' class="sel"') + ">n° " + echap(p.ref.slice(10).replace(/^0+/, "")) + "<small>" + geHaACa(p.contenance_m2) + (CEP.get(e149Norme(p.ref)) ? " · " + echap(CEP.get(e149Norme(p.ref))) : (p.vigne ? " · vigne" : "")) + "</small></li>"; });
+  res.innerHTML = html;
+}
+/* dernières actions (titre voulu par JFD) : les cinq derniers gestes du journal du dossier — qui, quoi, quand ; lus à l'ouverture de l'encadré */
+async function geMouvements(){
+  const z = $("ge-mouv-corps"), soc = ETAT.societe; if(!z || !soc) return;
+  z.textContent = "Lecture du journal…";
+  try{ const r = await accesAppel("/api/entreprises?journal=" + encodeURIComponent(soc.siren)), d = await r.json();
+    if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    const l = (d.journal || []).slice(0, 5);
+    if(!l.length){ z.textContent = "Aucune action au journal pour l’instant."; return; }
+    z.innerHTML = "<ul>" + l.map((x) => { const t = new Date(x.le), quand = isNaN(t) ? "" : t.toLocaleDateString("fr-FR") + " à " + t.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}).replace(":", " h ");
+      return "<li><b>" + echap(x.geste || "") + "</b><span>" + echap(quand) + (x.qui ? ", " + echap(x.qui) : "") + "</span></li>"; }).join("") + "</ul>";
+  }catch(x){ z.textContent = "Journal illisible : " + (x.message || x); }
+}
+function geChoisir(li){
+  if(!li || !li.dataset.t) return; const t = li.dataset.t, v = li.dataset.v;
+  if(t === "p") geViser(v);
+  else if(t === "c"){ GE.fam = null; GE.alerte = null; GE.cepage = null; geRallumer(false); $("plan-commune").value = v; cadrer(); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
+  else if(t === "a"){ GE.fam = null; GE.cepage = null; GE.alerte = +v; geRallumer(true); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
+  else if(t === "k"){ GE.cepage = null; geCepage(v); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
+  else if(t === "f"){ GE.alerte = null; GE.fam = null; geFamille(+v); $("carte").scrollIntoView({behavior: "smooth", block: "center"}); }
+  $("ge-res").innerHTML = ""; const pr = $("ge-pe-res"); if(pr) pr.innerHTML = "";
+}
+/* panneau du plein écran : la case cherche comme celle de gauche ; case vide = déroulant commune › section › numéro, communes
+   visibles et repliées ; chaque numéro porte sa contenance cadastrale */
+function gePleinBrancher(){
+  const q = $("ge-pe-q"), res = $("ge-pe-res"), arbre = $("ge-pe-arbre"); if(!q) return;
+  q.addEventListener("input", () => geChercher("ge-pe-q", "ge-pe-res"));
+  q.addEventListener("keydown", (e) => { const l = [...res.querySelectorAll("li[data-t]")]; if(!l.length) return; let i = l.findIndex((x) => x.classList.contains("sel"));
+    if(e.key === "ArrowDown" || e.key === "ArrowUp"){ e.preventDefault(); i = (i + (e.key === "ArrowDown" ? 1 : -1) + l.length) % l.length; l.forEach((x, k) => x.classList.toggle("sel", k === i)); }
+    else if(e.key === "Enter"){ e.preventDefault(); geChoisir(l[Math.max(0, i)]); } else if(e.key === "Escape"){ e.stopPropagation(); q.value = ""; res.innerHTML = ""; arbre.hidden = false; } });
+  res.addEventListener("click", (e) => { const li = e.target.closest("li[data-t]"); if(li) geChoisir(li); });
+  arbre.addEventListener("click", (e) => { const n = e.target.closest("[data-ref]"); if(n) geViser(n.dataset.ref); });
+  $("ge-pe-cep").addEventListener("click", (e) => { const b = e.target.closest("button[data-cep]"); if(b) geCepage(b.dataset.cep); });
+  $("ge-pe-com").addEventListener("change", (e) => { GE.fam = null; GE.alerte = null; GE.fcom = e.target.value || null; geRallumer(true); geFiltreInfo(); });
+  $("ge-pe-fin").addEventListener("click", (e) => { if(e.target.id === "ge-pe-raz") geEteindre(); });
+}
+/* cépage dominant de chaque parcelle (demandé par JFD à l'oral, 10/12) : celui qui a la plus grande surface plantée au relevé du
+   casier viticole ; rien sans CVI déposé */
+function geCepages(){
+  const m = new Map(), C = ETAT.cvi; if(!C || !C.plantees) return new Map();
+  C.plantees.forEach((x) => { const r = e149Norme(x.idu); if(r.length !== 14 || !x.cepage) return; const e = m.get(r) || new Map(); e.set(x.cepage, (e.get(x.cepage) || 0) + (x.surface_m2 || 0)); m.set(r, e); });
+  const d = new Map(); m.forEach((e, r) => d.set(r, [...e].sort((a, b) => b[1] - a[1])[0][0])); return d;
+}
+/* recherche par cépage dominant (demandée par JFD à l'oral, 10/12) : un bouton par cépage, avec le nombre de parcelles où il domine ;
+   un clic allume ces parcelles sur la carte, un second clic éteint */
+function geCepageBoutons(CEP){
+  const z = $("ge-pe-cep"); if(!z) return; CEP = CEP || geCepages();
+  const n = new Map(); CEP.forEach((c) => n.set(c, (n.get(c) || 0) + 1));
+  z.innerHTML = n.size ? '<div class="cep-t">Cépage dominant</div><div class="cep">' + [...n].sort((a, b) => b[1] - a[1]).map(([c, k]) => '<button type="button" data-cep="' + echap(c) + '"' + (GE.cepage === c ? ' class="on"' : "") + ">" + echap(c) + " (" + k + ")</button>").join("") + "</div>"
+    : '<div class="cep-t">Cépage dominant</div><p style="margin:0;color:#5C6670;font-size:12px">Déposez le relevé du casier viticole pour filtrer par cépage.</p>';
+}
+function geCepage(c){ GE.fam = null; GE.alerte = null; GE.cepage = GE.cepage === c ? null : c; geRallumer(true); geCepageBoutons(); geFiltreInfo(); }
+function geFiltreInfo(){
+  const z = $("ge-pe-fin"); if(!z) return;
+  if(!GE.cepage && !GE.fcom){ z.innerHTML = ""; return; }
+  const n = GE.nAllume || 0;
+  z.innerHTML = "<b>" + n + " parcelle" + (n > 1 ? "s" : "") + "</b> retenue" + (n > 1 ? "s" : "") + '<button type="button" id="ge-pe-raz">Effacer le filtre</button>';
+}
+function gePleinArbre(){
+  const z = $("ge-pe-arbre"); if(!z) return; const CEP = geCepages();
+  const vus = ETAT.coucheRef || new Map(), P = (ETAT.parcelles || []).filter((p) => vus.has(e149Norme(p.ref)));
+  const ouverts = new Set([...z.querySelectorAll("details[open]")].map((d) => d.dataset.cle));
+  const communes = new Map();
+  P.forEach((p) => { const k = p.ref.slice(0, 5), c = communes.get(k) || {nom: p.commune || k, sections: new Map(), n: 0}; c.n++;
+    const ks = p.ref.slice(5, 10), l = c.sections.get(ks) || []; l.push(p); c.sections.set(ks, l); communes.set(k, c); });
+  const libSec = (ks) => (ks.slice(0, 3) !== "000" ? ks.slice(0, 3) + " " : "") + ks.slice(3).replace(/^0/, ""), pl = (k, m) => k + " " + m + (k > 1 ? "s" : "");
+  geCepageBoutons(CEP);
+  { const sel = $("ge-pe-com"); if(sel){ const v = GE.fcom || ""; sel.innerHTML = '<option value="">Toutes les communes</option>' + [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => '<option value="' + k + '">' + echap(c.nom) + " (" + c.n + ")</option>").join(""); sel.value = v; } }
+  z.innerHTML = [...communes].sort((a, b) => a[1].nom.localeCompare(b[1].nom)).map(([k, c]) => '<details data-cle="' + k + '"' + (ouverts.has(k) ? " open" : "") + "><summary>" + echap(c.nom) + "<span>" + pl(c.n, "parcelle") + "</span></summary>"
+    + [...c.sections].sort((a, b) => a[0].localeCompare(b[0])).map(([ks, l]) => '<details data-cle="' + k + ks + '"' + (ouverts.has(k + ks) ? " open" : "") + "><summary>Section " + echap(libSec(ks)) + "<span>" + pl(l.length, "parcelle") + "</span></summary>"
+      + l.slice().sort((a, b) => a.ref.localeCompare(b.ref)).map((p) => { const cep = CEP.get(e149Norme(p.ref));
+        return '<div class="n" data-ref="' + echap(p.ref) + '" title="Voir la parcelle sur la carte"><span>n° ' + echap(p.ref.slice(10).replace(/^0+/, "")) + "</span><small>" + geHaACa(p.contenance_m2) + (cep ? " · " + echap(cep) : "") + "</small></div>"; }).join("") + "</details>").join("") + "</details>").join("");
+}
+/* mémoire de l'écran (validée par JFD à l'oral, 10/12) : blocs dépliés ou repliés, commune de la carte, famille allumée —
+   retrouvés en rouvrant le dossier. Gardée dans CE navigateur, par dossier ; sans effet si le navigateur la refuse. */
+const geCleMem = () => ETAT.societe ? "vitis.ecran." + ETAT.societe.siren : null;
+function geMemLire(){ try{ const k = geCleMem(); return k ? JSON.parse(localStorage.getItem(k) || "null") : null; }catch(e){ return null; } }
+function geMemEcrire(){
+  if(GE.restaure) return; const k = geCleMem(); if(!k || !GE.actif) return;
+  const det = {}; document.querySelectorAll("#v3 details, #ge details").forEach((d) => { const c = d.id || d.dataset.cle; if(c) det[c] = d.open; });
+  try{ localStorage.setItem(k, JSON.stringify({det, commune: ($("plan-commune") || {}).value || "", fam: GE.fam != null && GE.fam >= 0 ? GE.fam : null, le: Date.now()})); }catch(e){}
+}
+function geMemRestaurer(){
+  const m = geMemLire(); GE.restaure = true; if(!m){ GE.restaure = false; return; }
+  try{
+    Object.entries(m.det || {}).forEach(([c, o]) => { const d = document.getElementById(c) || document.querySelector('#ge details[data-cle="' + CSS.escape(c) + '"]'); if(d && d.tagName === "DETAILS" && d.open !== o) d.open = o; });
+    const sel = $("plan-commune"); if(sel && m.commune && [...sel.options].some((o) => o.value === m.commune)){ sel.value = m.commune; if(ETAT.carte && ETAT.calque) cadrer(); }
+    if(m.fam != null && ((ETAT.voyants || {}).familles || [])[m.fam]){ GE.fam = m.fam; geRallumer(true); }
+  } finally { setTimeout(() => { GE.restaure = false; }, 400); }
+}
+document.addEventListener("toggle", (e) => { if(GE.actif && e.target && e.target.closest && e.target.closest("#v3, #ge")) geMemEcrire(); }, true);
+$("plan-commune").addEventListener("change", () => geMemEcrire());
+function geViser(ref){
+  const o = ETAT.coucheRef && ETAT.coucheRef.get(e149Norme(ref));
+  if(!o){ const bloc = $("carte-bloc"); if(bloc && !bloc.open){ bloc.open = true; setTimeout(() => geViser(ref), 900); } return; }
+  ETAT.carte.fitBounds(o.c.getBounds(), {padding: [40, 40], maxZoom: 18}); o.c.openPopup();
+  $("carte").scrollIntoView({behavior: "smooth", block: "center"});
+}
+/* boutons Teams et Outlook : ouvrent une nouvelle réunion / un nouveau rendez-vous, objet au nom du dossier, invités notaire et
+   collaborateur du dossier, lien vers le dossier dans le texte ; rien n'est créé sans que la personne l'enregistre elle-même */
+function geReunion(){
+  const s = ETAT.societe || {}, o = (ETAT.dossier || {}).ouverture || {}, C = (ETAT.dossier || {}).contacts || {};
+  const objet = "Dossier " + (s.denomination || s.siren || "") + (o.kivia ? " (Kivia " + o.kivia + ")" : "");
+  const lien = location.origin + location.pathname + "#dossier-" + (s.siren || "");
+  const invites = [...new Set([C.notaire, C.collaborateur && !C.collaborateur.sans ? C.collaborateur : null].map((x) => x && String(x.courriel || "").trim()).filter((e) => /^[^@\s]+@[^@\s]+$/.test(e)))];
+  return {objet, texte: "Dossier : " + lien, invites};
+}
+$("b-teams").addEventListener("click", () => { const r = geReunion();
+  window.open("https://teams.microsoft.com/l/meeting/new?subject=" + encodeURIComponent(r.objet) + "&content=" + encodeURIComponent(r.texte)
+    + (r.invites.length ? "&attendees=" + r.invites.map(encodeURIComponent).join(",") : ""), "_blank", "noopener"); });
+$("b-outlook").addEventListener("click", () => { const r = geReunion();
+  window.open("https://outlook.office.com/calendar/deeplink/compose?subject=" + encodeURIComponent(r.objet) + "&body=" + encodeURIComponent(r.texte)
+    + (r.invites.length ? "&to=" + r.invites.map(encodeURIComponent).join(",") : ""), "_blank", "noopener"); });
 </script>
 <div class="voir-version" id="voir-version" hidden>
   <div class="vv-boite">
