@@ -118,6 +118,17 @@
   .nv-mode small{display:block;font-size:12.5px;color:var(--gris);margin-top:2px}
   /* envoi 46 : demande de pièces (jaune = demandée en attente, pas de vert) ; couleurs des pièces non demandées : envoi 82 */
   .dem-titre{font:600 15px Georgia,serif;color:var(--accent-texte);margin:14px 0 6px}
+/* envoi 165 : notaire et collaborateur côte à côte (l'un sous l'autre sur petit écran) ; champ manquant cerclé de rouge ; fenêtre d'avertissement */
+.nv-duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.nv-duo{grid-template-columns:minmax(0,1fr)}}
+.nv-duo fieldset{min-width:0;align-content:start}
+.oblig{color:var(--carmin);font-weight:700}
+.nouveau fieldset.manque{border-color:var(--carmin);box-shadow:0 0 0 2px rgba(160,16,64,.15)}
+.nouveau fieldset.manque .nv-choix{border-color:var(--carmin)}
+.nv-manque{border:1px solid var(--trait);border-top:4px solid var(--bordeaux);border-radius:12px;padding:18px 22px;max-width:440px;background:var(--papier);color:var(--texte)}
+.nv-manque::backdrop{background:rgba(20,8,12,.45)}
+.nv-manque h3{margin:0 0 8px;font:600 18px Georgia,serif;color:var(--accent-texte)}
+.nv-manque ul{margin:6px 0 14px;padding-left:20px}.nv-manque li{margin:4px 0}
   .dem-contacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
   /* envoi 78 (07/12/2026, capture de JFD : « les champs se chevauchent ») : un cadre ne déborde plus de sa colonne (la liste
      déroulante l'élargissait) ; coordonnées du notaire et du collaborateur repliées par défaut */
@@ -876,15 +887,18 @@
     <div class="societes" id="cartes"></div>
     <div class="nouveau" id="nouveau" hidden>
       <div class="dem-titre" id="nouveau-titre"></div>
-      <fieldset class="contact"><legend>Notaire responsable du dossier</legend>
+      <!-- envoi 165 (10/12/2026, JFD) : notaire et collaborateur côte à côte, tous deux obligatoires -->
+      <div class="nv-duo">
+      <fieldset class="contact" id="nv-f-notaire"><legend>Notaire responsable du dossier <span class="oblig" aria-hidden="true">*</span></legend>
         <select id="nv-notaire" class="nv-choix" hidden aria-label="Notaire responsable du dossier"></select>
         <input type="text" id="nv-prenom" placeholder="Prénom"><input type="text" id="nv-nom" placeholder="Nom"><input type="email" id="nv-courriel" placeholder="Adresse électronique">
       </fieldset>
-      <fieldset class="contact"><legend>Collaborateur du dossier</legend>
+      <fieldset class="contact" id="nv-f-collab"><legend>Collaborateur du dossier <span class="oblig" aria-hidden="true">*</span></legend>
         <select id="nv-collab" class="nv-choix" hidden aria-label="Collaborateur du dossier"></select>
         <input type="text" id="nv-c-prenom" placeholder="Prénom"><input type="text" id="nv-c-nom" placeholder="Nom"><input type="email" id="nv-c-courriel" placeholder="Adresse électronique">
         <label class="petit" id="nv-c-sans-l"><input type="checkbox" id="nv-c-sans"> Sans collaborateur (les courriels prévus pour le collaborateur iront au notaire)</label>
       </fieldset>
+      </div>
       <fieldset class="contact"><legend>Références et calendrier</legend>
         <div class="e94-ouv">
           <label>Numéro du dossier dans Kivia<input type="text" id="nv-kivia" maxlength="40" autocomplete="off"></label>
@@ -899,6 +913,7 @@
       </div>
       <div class="ligne"><button type="button" class="b" id="nv-ouvrir">Ouvrir le dossier</button><button type="button" class="b second" id="nv-annuler">Annuler</button></div>
       <p class="etat" id="etat-nouveau"></p>
+      <dialog id="nv-manque" class="nv-manque" aria-labelledby="nv-manque-t"><h3 id="nv-manque-t">Dossier incomplet</h3><p>Avant d’ouvrir le dossier, choisissez :</p><ul id="nv-manque-l"></ul><div class="ligne"><button type="button" class="b" id="nv-manque-ok">Compris</button></div></dialog>
     </div>
     </div>
     </div>
@@ -4103,12 +4118,12 @@ function choisirSociete(soc){
   replierAutres(soc.siren);
   const z = $("nouveau"); z.hidden = false; ETAT.nouvelle = soc;
   $("nouveau-titre").textContent = "Nouveau dossier : " + soc.denomination + " (SIREN " + soc.siren + ")";
+  ["nv-f-notaire", "nv-f-collab"].forEach((k) => $(k).classList.remove("manque"));
   etat("etat-nouveau", ""); z.scrollIntoView({behavior: "smooth", block: "center"}); (NOTAIRES.liste ? $("nv-notaire") : $("nv-prenom")).focus();
 }
 function ouvrirNouveau(){
   const soc = ETAT.nouvelle; if(!soc) return;
   const notaire = {prenom: $("nv-prenom").value.trim(), nom: $("nv-nom").value.trim(), courriel: $("nv-courriel").value.trim()};
-  if(!notaire.nom){ etat("etat-nouveau", "Indiquez le notaire responsable du dossier.", true); (NOTAIRES.liste ? $("nv-notaire") : $("nv-nom")).focus(); return; }
   if(NOTAIRES.liste){ const n = NOTAIRES.liste[+$("nv-notaire").value]; if(n){ notaire.fonction = n.fonction; notaire.telephone = n.telephone; } }
   /* envoi 65 : collaborateur obligatoire, « Sans collaborateur » possible */
   let collaborateur = null;
@@ -4117,7 +4132,16 @@ function ouvrirNouveau(){
     else { const n = NOTAIRES.collabs[+v]; if(v !== "" && n) collaborateur = {prenom: n.prenom, nom: n.nom, courriel: n.courriel, fonction: n.fonction, telephone: n.telephone}; } }
   else if($("nv-c-sans").checked) collaborateur = {sans: true};
   else if($("nv-c-nom").value.trim()) collaborateur = {prenom: $("nv-c-prenom").value.trim(), nom: $("nv-c-nom").value.trim(), courriel: $("nv-c-courriel").value.trim()};
-  if(!collaborateur){ etat("etat-nouveau", "Indiquez le collaborateur du dossier, ou « Sans collaborateur ».", true); (NOTAIRES.collabs ? $("nv-collab") : $("nv-c-nom")).focus(); return; }
+  /* envoi 165 (JFD) : notaire et collaborateur obligatoires ; une fenêtre dit ce qui manque (l'un, l'autre ou les deux) */
+  const manque = [];
+  if(!notaire.nom) manque.push(["nv-f-notaire", NOTAIRES.liste ? $("nv-notaire") : $("nv-nom"), "le notaire responsable du dossier"]);
+  if(!collaborateur) manque.push(["nv-f-collab", NOTAIRES.collabs ? $("nv-collab") : $("nv-c-nom"), "le collaborateur du dossier (ou « Sans collaborateur »)"]);
+  ["nv-f-notaire", "nv-f-collab"].forEach((k) => $(k).classList.toggle("manque", manque.some((m) => m[0] === k)));
+  if(manque.length){ etat("etat-nouveau", "");
+    const d = $("nv-manque"); $("nv-manque-l").innerHTML = manque.map((m) => "<li>" + echap(m[2]) + "</li>").join("");
+    d.onclose = () => manque[0][1].focus();
+    if(typeof d.showModal === "function"){ if(!d.open) d.showModal(); } else { alert("Avant d’ouvrir le dossier, choisissez : " + manque.map((m) => m[2]).join(" ; ") + "."); manque[0][1].focus(); }
+    return; }
   const mode = (document.querySelector('input[name="nv-mode"]:checked') || {}).value || "audit";
   /* envoi 94 : comme dans MARTEAU, pas d'ouverture sans le numéro Kivia, le type d'opération et le délai de l'audit */
   const ouverture = e94LireOuverture("nv-");
@@ -4275,6 +4299,9 @@ document.addEventListener("click", (e) => { if(e.target && e.target.id === "voir
 
 $("q").addEventListener("input", proposerDossiers);
 $("nv-ouvrir").addEventListener("click", ouvrirNouveau);
+$("nv-manque-ok").addEventListener("click", () => $("nv-manque").close());
+/* envoi 165 : le cadre rouge disparaît dès que le choix est fait */
+["nv-notaire", "nv-nom", "nv-collab", "nv-c-nom", "nv-c-sans"].forEach((k) => $(k).addEventListener("change", (e) => e.target.closest("fieldset").classList.remove("manque")));
 /* ---------- envoi 60 (04/12/2026, arbitrage de JFD, 19 h 23) : NOTAIRES EN LISTE DÉROULANTE, LUE DANS CARNET ----------
    « On branche CARNET, on ne met que les notaires, pas les collaborateurs. » La liste (associés et personnes dont la fonction
    contient « notaire ») alimente trois champs : « Vous », le notaire responsable à l'ouverture d'un dossier, et le notaire
