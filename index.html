@@ -744,6 +744,11 @@
   .ge-pe .n:hover,.ge-pe li.sel{background:#ECEFF2}
   .ge-pe .n small{color:#5C6670}
   .ge-pe .ge-res li{color:#1B1F24}
+  .e163-barre{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0 10px}
+  .petit-b{padding:6px 11px;font-size:13px}
+  .e163-man{color:var(--orange);font-weight:700}
+  tr.e163-ouvert td{background:var(--bordeaux-clair)}
+  .e163-refs{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:4px 12px;font-size:13px}
   .ge-pe .cep-t{font-size:12px;color:#5C6670;margin:8px 0 4px}
   .ge-pe .fl{display:grid;gap:3px;font-size:12px;color:#5C6670}
   .ge-pe select{padding:6px 8px;border:1px solid #C5CCD6;border-radius:8px;font:inherit;font-size:13px;color:#1B1F24;background:#fff}
@@ -2020,12 +2025,25 @@ function listePlansAProduire(){
     const k = p.ref.slice(0, 5), c = communes.get(k) || {k, nom: p.commune || k, sections: new Map()}, ks = p.ref.slice(5, 10);
     (c.sections.get(ks) || c.sections.set(ks, []).get(ks)).push(p.ref); communes.set(k, c); });
   const liste = [];
+  /* envoi 164 (arbitrage vocal de JFD du 08/12) : quand les groupes de parcelles (unités foncières) sont constitués, UN PLAN PAR
+     GROUPE au lieu d'un plan par section ; plusieurs volumes si le groupe ne tient pas en A3 à une échelle lisible */
+  const G164 = ((ETAT.dossier || {}).groupes || {}).liste || [];
+  if(G164.length){
+    const parRef = new Map((ETAT.parcelles || []).map((p) => [e149Norme(p.ref), p]));
+    G164.slice().sort((a, b) => a.numero - b.numero).forEach((g) => {
+      const refs = (g.refs || []).map((r) => (parRef.get(e149Norme(r)) || {}).ref || r).filter((r) => avecContour(r)); if(!refs.length) return;
+      const noms = [...new Set(refs.map((r) => (parRef.get(e149Norme(r)) || {}).commune || r.slice(0, 5)))].sort((a, b) => a.localeCompare(b, "fr"));
+      const vols = volumesPlan(refs), num = String(g.numero).padStart(4, "0");
+      vols.forEach((l, i) => liste.push({id: "G" + num + "-" + (i + 1), k: "G", nom: "Groupe " + num + " — " + noms.join(", "), ks: "", lib: "", groupe: g.numero, vol: i + 1, nv: vols.length, refs: l})); });
+    if(liste.length) return liste;
+  }
   [...communes.values()].sort((a, b) => a.nom.localeCompare(b.nom, "fr")).forEach((c) => [...c.sections.keys()].sort().forEach((ks) => {
     const vols = volumesPlan(c.sections.get(ks));
     vols.forEach((refs, i) => liste.push({id: c.k + "-" + ks + "-" + (i + 1), k: c.k, nom: c.nom, ks, lib: libSectionPlan(ks), vol: i + 1, nv: vols.length, refs})); }));
   return liste;
 }
-const nomPlanProduit = (x) => (x.nom + " - section " + x.lib + (x.nv > 1 ? " - plan " + x.vol + " sur " + x.nv : "") + " A3.pdf").replace(/[\\/:*?"<>|]/g, "-");
+const nomPlanProduit = (x) => (x.nom + (x.groupe ? "" : " - section " + x.lib) + (x.nv > 1 ? " - plan " + x.vol + " sur " + x.nv : "") + " A3.pdf").replace(/[\\/:*?"<>|]/g, "-");
+const libPlanProduit = (x) => x.groupe ? (x.nv > 1 ? "Plan " + x.vol + " sur " + x.nv : "Plan du groupe") : "Section " + x.lib + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "");   /* envoi 164 */
 const PLANS_LOT = {actif: false};
 function majPlansProd(){
   const L = PLANS_LOT, T = ETAT.plansProduits || [], faits = T.filter((x) => x.etat !== "attente" && x.etat !== "cours").length, x = T[L.i];
@@ -2039,7 +2057,7 @@ function majPlansProd(){
     if(!T.length){} else if(L.actif){ pb.className = "risques-b plans-c"; pb.textContent = "Plans A3 : " + Math.min(99, Math.round(100 * faits / Math.max(1, T.length))) + " % (" + faits + " / " + T.length + ")…"; }   /* envoi 131 : pourcentage */
     else { pb.className = "risques-b " + (ko ? "alerte" : "pret"); pb.textContent = (ko ? "Plans A3 : " + prets + " / " + T.length + " prêts, " + ko + " à reprendre" : "✓ Plans A3 prêts (" + prets + ")") + " — les voir"; } }
   $("plans-prod-n").textContent = faits + " / " + T.length;
-  $("plans-prod-s").textContent = L.actif && x ? "En cours : " + x.nom + ", section " + x.lib + (x.nv > 1 ? " (" + x.vol + "/" + x.nv + ")" : "") : "";
+  $("plans-prod-s").textContent = L.actif && x ? "En cours : " + x.nom + (x.groupe ? "" : ", section " + x.lib) + (x.nv > 1 ? " (" + x.vol + "/" + x.nv + ")" : "") : "";
 }
 function produirePlans(){
   if(PLANS_LOT.actif) return;
@@ -2083,11 +2101,11 @@ function majPlansProduits(){
   z.hidden = !aContours && !T.length; if(z.hidden) return;
   const ok = T.filter((x) => x.url).length, lib = {attente: "en attente", cours: "en cours…", ok: "prêt", reserve: "colorisation à reprendre", echec: "non produit", valide: "validé dans PAINT"};
   const parCommune = new Map(); T.forEach((x) => { (parCommune.get(x.nom) || parCommune.set(x.nom, []).get(x.nom)).push(x); });
-  z.innerHTML = "<h3>Plans colorisés A3</h3><p class=\"aide\" style=\"margin:0 0 6px\">Un plan par section (plusieurs quand la section est trop grande), à la plus grande échelle qui tient en A3, en couleur. Produits à la demande (pastille du bandeau ou bouton ci-dessous) ; à imprimer en A3 couleur, taille réelle."
+  z.innerHTML = "<h3>Plans colorisés A3</h3><p class=\"aide\" style=\"margin:0 0 6px\">" + ((((ETAT.dossier || {}).groupes || {}).liste || []).length ? "Un plan par groupe de parcelles (plusieurs quand le groupe est trop étendu)" : "Un plan par section (plusieurs quand la section est trop grande)") + ", à la plus grande échelle qui tient en A3, en couleur. Produits à la demande (pastille du bandeau ou bouton ci-dessous) ; à imprimer en A3 couleur, taille réelle."
     + (T.length ? " " + ok + " sur " + T.length + " prêt" + (ok > 1 ? "s" : "") + "." : "") + "</p>"
     + '<p style="margin:0 0 6px"><button type="button" class="b second" id="b-plans-produire"' + ">" + (PLANS_LOT.actif ? "Arrêter la production" : T.length ? "Refaire tous les plans" : "Produire les plans") + "</button></p>"
     + [...parCommune].map(([nom, l]) => "<details open><summary>" + echap(nom) + " <span>" + l.length + " plan" + (l.length > 1 ? "s" : "") + '</span></summary><ul class="pp-l">'
-      + l.map((x) => "<li>" + (x.url ? '<a class="pp-o" href="' + x.url + '" target="_blank" rel="noopener" title="' + echap(nomPlanProduit(x)) + '">' : "<b>") + "Section " + echap(x.lib) + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "") + (x.url ? "</a>" : "</b>")
+      + l.map((x) => "<li>" + (x.url ? '<a class="pp-o" href="' + x.url + '" target="_blank" rel="noopener" title="' + echap(nomPlanProduit(x)) + '">' : "<b>") + echap(libPlanProduit(x)) + (x.url ? "</a>" : "</b>")
         + ' <span class="mute">' + x.refs.length + " parcelle" + (x.refs.length > 1 ? "s" : "") + '</span> <span class="pp-e ' + x.etat + '">' + lib[x.etat] + "</span>"
         + (x.motif && x.etat === "echec" ? ' <span class="mute">' + echap(x.motif) + "</span>" : "")
         + (x.etat === "attente" || x.etat === "cours" ? "" : ' <button type="button" class="plans-b' + (x.etat === "reserve" || x.etat === "echec" ? "" : " discret") + '" data-plan-id="' + echap(x.id) + '" data-plan-refs="' + x.refs.join(",") + '" data-plan-nom="' + echap(x.nom) + '" title="Ouvrir ce plan dans PAINT, le retoucher, puis « Valider le plan pour VITIS » : il remplacera celui-ci">' + (x.etat === "reserve" || x.etat === "echec" ? "Reprendre dans PAINT" : "Retoucher") + "</button>") + "</li>").join("") + "</ul></details>").join("");
@@ -4199,7 +4217,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=45");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=46");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -4222,7 +4240,7 @@ $("b-note").addEventListener("click", async () => {
   const b = $("b-note"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=45");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=46");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.docx, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -5881,7 +5899,7 @@ async function annexesRapport(suivi){
       const cx = cv.getContext("2d"); cx.fillStyle = "#fff"; cx.fillRect(0, 0, cv.width, cv.height);
       await page.render({canvasContext: cx, viewport: v}).promise;
       const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.85));
-      plans.push({titre: x.nom + " — section " + x.lib + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : ""), data: new Uint8Array(await jpg.arrayBuffer()), l: cv.width, h: cv.height, valide: x.etat === "valide"});
+      plans.push({titre: x.nom + (x.groupe ? (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "") : " — section " + x.lib + (x.nv > 1 ? " — plan " + x.vol + " sur " + x.nv : "")), data: new Uint8Array(await jpg.arrayBuffer()), l: cv.width, h: cv.height, valide: x.etat === "valide"});
     }catch(e){ console.error("VITIS, plan " + x.id + " non repris au rapport :", e); }
     finally{ if(doc) try{ doc.destroy(); }catch(e){} }
   }
@@ -5893,7 +5911,7 @@ function chargerScript(src){ return new Promise((ok, ko) => { const s = document
   const b = $(idB), en = idB === "b-rapport-en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
     if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=45");
+    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=46");
     const doc = window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang: en ? "en" : "fr", version: e94Version()}));
     const blob = await window.docx.Packer.toBlob(doc);
     const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
@@ -6294,7 +6312,7 @@ async function e94Exporter(quoi, bouton){
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=45");
+    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=46");
         z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport(), version: e94Version()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
@@ -6491,10 +6509,25 @@ async function e149Synchroniser(motif){
   try{
     const lu = await e149Appel({etape: "lire", refs});
     const aff = (lu.fusion && lu.fusion.affectation) || {}, nFusion = new Set(Object.values(aff));
-    const avant = new Map(), sansContourAvant = new Set();
-    ((lu.groupes && lu.groupes.liste) || []).forEach((g) => (g.refs || []).forEach((r) => { avant.set(e149Norme(r), g.numero); if(g.sans_contour) sansContourAvant.add(e149Norme(r)); }));
+    const avant = new Map(), sansContourAvant = new Set(), manuelsAvant = new Set();
+    ((lu.groupes && lu.groupes.liste) || []).forEach((g) => { if(g.manuel) manuelsAvant.add(g.numero); (g.refs || []).forEach((r) => { avant.set(e149Norme(r), g.numero); if(g.sans_contour) sansContourAvant.add(e149Norme(r)); }); });
+    if(E149.forcer){ avant.clear(); sansContourAvant.clear(); manuelsAvant.clear(); }   /* envoi 163 : « Recalculer le découpage » */
     const hors = refs.filter((r) => aff[r] == null);
-    const aRefaire = hors.some((r) => !avant.has(r) || nFusion.has(avant.get(r)) || (sansContourAvant.has(r) && geom(r)));
+    /* envoi 163 : avec des retouches manuelles, le découpage de la personne fait foi — on ne recalcule que pour placer une
+       parcelle encore sans groupe (ou en conflit de numéro avec FUSION), et ce découpage-là reste intact */
+    const aRefaire = manuelsAvant.size ? hors.some((r) => !avant.has(r) || nFusion.has(avant.get(r)))
+                                       : hors.some((r) => !avant.has(r) || nFusion.has(avant.get(r)) || (sansContourAvant.has(r) && geom(r)));
+    if(manuelsAvant.size && aRefaire && hors.some((r) => geom(r))){
+      const B = await e149Bib(), libres = hors.filter((r) => !avant.has(r) || nFusion.has(avant.get(r)));
+      const garde = new Map(); hors.filter((r) => !libres.includes(r)).forEach((r) => (garde.get(avant.get(r)) || garde.set(avant.get(r), []).get(avant.get(r))).push(r));
+      const maxN = Math.max(0, ...Object.values(aff), ...garde.keys());
+      const r2 = B.regrouper(libres.map((ref) => { const p = parRef.get(ref) || {}; return {ref, commune: ref.slice(0, 5), nomCommune: p.commune || "", geometrie: geom(ref)}; }), {premier: maxN + 1});
+      const prop = [...garde].map(([n, l]) => Object.assign({numero: n, refs: l}, manuelsAvant.has(n) ? {manuel: true} : {}))
+        .concat(r2.groupes.map((g) => Object.assign({numero: g.numero, refs: g.refs}, g.sansGeometrie ? {sans_contour: true} : {})));
+      const d0 = await e149Appel({etape: "enregistrer", refs, groupes: prop, version: r2.version});
+      E149.etat = d0; if(ETAT.dossier && d0.groupes) ETAT.dossier.groupes = d0.groupes;
+      E149.cours = false; E149.forcer = false; e149Afficher(); return;
+    }
     const avecContours = hors.some((r) => geom(r));
     let proposition = [], version = null, perimetre = refs;
     if(hors.length && aRefaire && avecContours){
@@ -6505,13 +6538,13 @@ async function e149Synchroniser(motif){
     } else {
       /* on garde le découpage enregistré ; sans contours, les parcelles encore sans groupe attendent la prochaine analyse */
       const parNum = new Map(); hors.forEach((r) => { if(avant.has(r)) (parNum.get(avant.get(r)) || parNum.set(avant.get(r), []).get(avant.get(r))).push(r); });
-      proposition = [...parNum].map(([n, l]) => Object.assign({numero: n, refs: l}, l.every((r) => sansContourAvant.has(r)) ? {sans_contour: true} : {}));
+      proposition = [...parNum].map(([n, l]) => Object.assign({numero: n, refs: l}, l.every((r) => sansContourAvant.has(r)) ? {sans_contour: true} : {}, manuelsAvant.has(n) ? {manuel: true} : {}));
       if(!avecContours) perimetre = refs.filter((r) => aff[r] != null || avant.has(r));
     }
-    const d = await e149Appel({etape: "enregistrer", refs: perimetre, groupes: proposition, version});
+    const d = await e149Appel(Object.assign({etape: "enregistrer", refs: perimetre, groupes: proposition, version}, E149.forcer ? {motif: "recalcul"} : {}));
     E149.etat = d; if(ETAT.dossier && d.groupes) ETAT.dossier.groupes = d.groupes;
   }catch(e){ E149.etat = {erreur: e.message || String(e)}; console.error("VITIS, groupes :", e); }
-  E149.cours = false; e149Afficher();
+  E149.cours = false; E149.forcer = false; e149Afficher();
   if(E149.relance){ const m = E149.relance; E149.relance = null; if(ETAT.societe === soc) e149Synchroniser(m); }
 }
 function e149Afficher(){
@@ -6531,19 +6564,84 @@ function e149Afficher(){
   if(G.fusion_cause) tete += '<p class="aide">FUSION n’a pas pu être lu : ' + echap(G.fusion_cause) + ".</p>";
   if(E.erreur) tete += '<p class="aide">Dernière synchronisation en échec : ' + echap(E.erreur) + ".</p>";
   if(E.discordances) tete += '<p class="aide"><b>' + E.discordances + " parcelle" + (E.discordances > 1 ? "s" : "") + " réalignée" + (E.discordances > 1 ? "s" : "") + " d’office sur FUSION</b> (voir le journal du dossier).</p>";
+  const peut = e163Peut(G);
+  if(F) tete += '<p class="aide"><b>Correction des groupes :</b> cette société a un dossier FUSION, dont les groupes font foi ; les retouches se font <a href="https://fusion-three-kappa.vercel.app/" target="_blank" rel="noopener">dans FUSION</a> et VITIS s’y aligne.</p>';
+  else tete += '<div class="e163-barre"><button type="button" class="b second petit-b" id="e163-fusionner" disabled>Fusionner les groupes cochés</button><button type="button" class="b second petit-b" id="e163-recalc">Recalculer le découpage</button><span class="aide" id="e163-etat">Cochez deux groupes ou plus pour les fusionner ; « Détacher » retire des parcelles d’un groupe. ✎ = groupe retouché à la main, gardé tel quel aux analyses suivantes.</span></div>';
   const lignes = L.map((g) => {
     const P = g.refs.map((r) => parRef.get(e149Norme(r)) || {ref: r});
     const communes = [...new Set(P.map((p) => p.commune || String(p.ref).slice(0, 5)))].sort((a, b) => a.localeCompare(b, "fr"));
     const m2 = P.reduce((t, p) => t + (Number(p.contenance_m2) || 0), 0);
     const court = g.refs.slice(0, 6).map((r) => String(r).slice(5).replace(/^0+/, "")).join(", ") + (g.refs.length > 6 ? "…" : "");
     const nom = "Groupe " + String(g.numero).padStart(4, "0") + " — " + communes.join(", ");
-    return "<tr><td><b>" + String(g.numero).padStart(4, "0") + "</b></td><td>" + echap(communes.join(", ")) + "</td><td class=\"n\">" + g.refs.length
+    const ouvert = E163.detacher === g.numero;
+    return "<tr" + (ouvert ? ' class="e163-ouvert"' : "") + "><td>" + (peut ? '<input type="checkbox" class="e163-coche" data-num="' + g.numero + '" aria-label="Cocher le groupe ' + g.numero + '"' + (E163.coches.has(g.numero) ? " checked" : "") + "> " : "") + "<b>" + String(g.numero).padStart(4, "0") + "</b>" + (g.manuel ? ' <span class="e163-man" title="Groupe retouché à la main">✎</span>' : "") + "</td><td>" + echap(communes.join(", ")) + "</td><td class=\"n\">" + g.refs.length
       + '<div class="refs" title="' + echap(g.refs.join(", ")) + '">' + echap(court) + "</div></td><td class=\"n\">" + (m2 ? nf2.format(m2 / 10000) : "—") + "</td>"
       + '<td><span class="src' + (g.source === "FUSION" ? " fusion" : "") + '">' + (g.source === "FUSION" ? "FUSION" : "VITIS") + "</span>" + (g.sans_contour ? ' <span class="mute">sans contour</span>' : "") + "</td>"
-      + '<td><button type="button" class="plans-b" data-plan-refs="' + g.refs.join(",") + '" data-plan-nom="' + echap(nom) + '" title="Les parcelles du groupe teintées sur un même plan, avec le tableau des contenances (PAINT)">Plan</button></td></tr>';
+      + '<td><button type="button" class="plans-b" data-plan-refs="' + g.refs.join(",") + '" data-plan-nom="' + echap(nom) + '" title="Les parcelles du groupe teintées sur un même plan, avec le tableau des contenances (PAINT)">Plan</button>'
+      + (peut && g.refs.length > 1 ? ' <button type="button" class="plans-b" data-e163-detacher="' + g.numero + '" title="Retirer des parcelles de ce groupe">Détacher</button>' : "") + "</td></tr>"
+      + (ouvert ? '<tr class="e163-det"><td colspan="6"><div class="aide" style="margin:0 0 6px">Cochez les parcelles à retirer du groupe ' + g.numero + ' : le reste garde son numéro, les parcelles retirées forment un ou plusieurs nouveaux groupes (les contiguës restent ensemble).</div><div class="e163-refs">'
+        + g.refs.map((r) => { const p = parRef.get(e149Norme(r)) || {}; return '<label><input type="checkbox" class="e163-r" value="' + echap(r) + '"> ' + echap((p.commune ? p.commune + " " : "") + String(r).slice(5).replace(/^0+/, "")) + (p.contenance_m2 ? " <small>(" + nf2.format(p.contenance_m2 / 10000) + " ha)</small>" : "") + "</label>"; }).join("")
+        + '</div><div class="ligne" style="margin-top:6px"><button type="button" class="b petit-b" data-e163-valider="' + g.numero + '">Détacher les parcelles cochées</button><button type="button" class="b second petit-b" data-e163-annuler="1">Annuler</button></div></td></tr>' : "");
   }).join("");
+  setTimeout(() => { const b = $("e163-fusionner"); if(b) b.disabled = E163.coches.size < 2 || !e163Peut(); const r = $("e163-recalc"); if(r) r.disabled = !e163Peut(); }, 0);
   z.innerHTML = tete + '<div class="defile"><table><thead><tr><th>Groupe</th><th>Commune(s)</th><th class="n">Parcelles</th><th class="n">Cadastre (ha)</th><th>Origine</th><th></th></tr></thead><tbody>' + lignes + "</tbody></table></div>";
 }
+/* ---------- envoi 163 (10/12/2026, arbitrage vocal de JFD) : CORRECTION DES GROUPES dans VITIS, même moteur que FUSION ----------
+   Deux gestes repris de FUSION : FUSIONNER les groupes cochés (le plus petit numéro est gardé) et DÉTACHER des parcelles d'un
+   groupe (le reste garde son numéro ; les parcelles retirées forment de nouveaux groupes, les contiguës restant ensemble, par la
+   bibliothèque commune). Chaque groupe touché est marqué ✎ « manuel » : dès qu'on retouche, c'est le découpage de la personne qui
+   fait foi, plus la géométrie, et les analyses suivantes le gardent. « Recalculer le découpage » efface les retouches (confirmation).
+   Seulement sans dossier FUSION : quand FUSION existe pour la société, ses groupes font foi (règle gardée par JFD) — on renvoie
+   vers FUSION, et le serveur refuse la correction. Chaque geste est inscrit au journal (« groupes corrigés à la main »). */
+const E163 = {coches: new Set(), detacher: null, cours: false};
+function e163Peut(G){ G = G || ((ETAT.dossier && ETAT.dossier.groupes) || null); return !!(G && (G.liste || []).length && !G.fusion && !E149.cours && !E163.cours && ETAT.societe); }
+async function e163Enregistrer(liste, geste){
+  const G = ETAT.dossier.groupes, refs = [...new Set(liste.flatMap((g) => g.refs).map(e149Norme))];
+  E163.cours = true; const e = $("e163-etat"); if(e){ e.textContent = "Enregistrement…"; }
+  try{
+    const d = await e149Appel({etape: "enregistrer", refs, groupes: liste, version: G.bibliotheque || null, motif: "correction", geste});
+    E149.etat = d; if(d.groupes) ETAT.dossier.groupes = d.groupes; E163.coches.clear(); E163.detacher = null;
+  }catch(x){ E149.etat = Object.assign({}, E149.etat || {}, {erreur: "correction non enregistrée : " + (x.message || x)}); }
+  E163.cours = false; e149Afficher();
+}
+function e163Copie(){ return ((ETAT.dossier.groupes || {}).liste || []).map((g) => Object.assign({}, g, {refs: g.refs.slice()})); }
+function e163Fusionner(){
+  const nums = [...E163.coches].sort((a, b) => a - b); if(nums.length < 2) return;
+  const L = e163Copie(), cibles = L.filter((g) => nums.includes(g.numero)), num = nums[0];
+  const fusionne = {numero: num, refs: [...new Set(cibles.flatMap((g) => g.refs))].sort(), manuel: true};
+  if(cibles.every((g) => g.sans_contour)) fusionne.sans_contour = true;
+  e163Enregistrer(L.filter((g) => !nums.includes(g.numero)).concat([fusionne]).sort((a, b) => a.numero - b.numero), "fusion de " + nums.join(", ") + " en " + num);
+}
+async function e163Detacher(num, retirees){
+  const L = e163Copie(), g = L.find((x) => x.numero === num); if(!g) return;
+  retirees = retirees.filter((r) => g.refs.includes(r));
+  if(!retirees.length || retirees.length >= g.refs.length) return;
+  g.refs = g.refs.filter((r) => !retirees.includes(r)); g.manuel = true;
+  const premier = Math.max(...L.map((x) => x.numero)) + 1, geom = (ref) => { const x = ETAT.resultats && ETAT.resultats.get(ref); return (x && x.geometrie) || null; };
+  let nouveaux;
+  if(retirees.some((r) => geom(r))){
+    try{ const B = await e149Bib(), parRef = new Map((ETAT.parcelles || []).map((p) => [e149Norme(p.ref), p]));
+      const r = B.regrouper(retirees.map((ref) => ({ref, commune: ref.slice(0, 5), nomCommune: (parRef.get(e149Norme(ref)) || {}).commune || "", geometrie: geom(ref)})), {premier});
+      nouveaux = r.groupes.map((x) => Object.assign({numero: x.numero, refs: x.refs, manuel: true}, x.sansGeometrie ? {sans_contour: true} : {})); }
+    catch(x){ nouveaux = null; }
+  }
+  if(!nouveaux) nouveaux = [{numero: premier, refs: retirees.slice().sort(), manuel: true}];   /* sans contours : un seul nouveau groupe */
+  e163Enregistrer(L.concat(nouveaux).sort((a, b) => a.numero - b.numero), "détachement de " + retirees.length + " parcelle" + (retirees.length > 1 ? "s" : "") + " du groupe " + num);
+}
+document.addEventListener("change", (e) => { const c = e.target.closest && e.target.closest(".e163-coche"); if(!c) return;
+  const n = +c.dataset.num; if(c.checked) E163.coches.add(n); else E163.coches.delete(n);
+  const b = $("e163-fusionner"); if(b) b.disabled = E163.coches.size < 2 || !e163Peut(); });
+document.addEventListener("click", (e) => { const t = e.target; if(!t.closest) return;
+  if(t.closest("#e163-fusionner")){ e163Fusionner(); return; }
+  if(t.closest("#e163-recalc")){ if(!e163Peut()) return;
+    if(!confirm("Recalculer le découpage efface les retouches manuelles des groupes. Continuer ?")) return;
+    E149.forcer = true; e149Synchroniser("recalcul"); return; }
+  const d = t.closest("[data-e163-detacher]"); if(d){ E163.detacher = E163.detacher === +d.dataset.e163Detacher ? null : +d.dataset.e163Detacher; e149Afficher(); return; }
+  if(t.closest("[data-e163-annuler]")){ E163.detacher = null; e149Afficher(); return; }
+  const v = t.closest("[data-e163-valider]"); if(v){ const ligne = v.closest("tr");
+    const R = [...ligne.querySelectorAll(".e163-r:checked")].map((x) => x.value);
+    if(!R.length){ alert("Cochez au moins une parcelle à détacher."); return; }
+    e163Detacher(+v.dataset.e163Valider, R); } });
 { const g149 = e149Afficher; e149Afficher = function(){ const r = g149.apply(this, arguments); try{ e94Compteur(); }catch(x){} return r; }; }   /* envoi 153 */
 { const m = majDemandes; majDemandes = function(){ const r = m.apply(this, arguments); e94Maj(); return r; };
   const v = voyants; voyants = function(){ const r = v.apply(this, arguments); e94Maj(); return r; };
