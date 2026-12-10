@@ -129,9 +129,43 @@ async function image(req, res) {
   } catch (e) { return res.status(e.statut || 502).json({ erreur: e.message || 'passerelle INPI injoignable' }); }
 }
 
+// envoi 179 (10/12/2026) : SONDE de la passerelle INPI — la recherche répond « 405 POST non pris en charge » même avec une
+// connexion neuve : l'INPI a changé quelque chose. On essaie plusieurs formes d'appel et on rend, pour chacune, le code, l'en-tête
+// Allow et le début de la réponse (données publiques des marques, aucun identifiant de connexion).
+async function sonde(res) {
+  res.setHeader('Cache-Control', 'no-store');
+  const out = { le: new Date().toISOString(), essais: [] };
+  let s;
+  try { s = await connexion(true); out.connexion = 'ok'; } catch (e) { out.connexion = e.message; return res.status(200).json(out); }
+  const q = '[Mark=LASCOMBES]', corps = JSON.stringify({ collections: ['FR'], query: q, size: 3, position: 0 });
+  const H = (json) => ({ Accept: 'application/json', ...(json ? { 'Content-Type': 'application/json' } : {}), 'X-XSRF-TOKEN': s.xsrf, Cookie: s.cookie });
+  const essais = [
+    ['POST', '/services/apidiffusion/api/marques/search', corps],
+    ['GET', '/services/apidiffusion/api/marques/search?collections=FR&query=' + encodeURIComponent(q) + '&size=3&position=0'],
+    ['POST', '/services/apidiffusion/api/marques/search/', corps],
+    ['POST', '/services/apidiffusion/api/v2/marques/search', corps],
+    ['POST', '/services/apidiffusion/api/marques/_search', corps],
+    ['OPTIONS', '/services/apidiffusion/api/marques/search'],
+    ['GET', '/services/apidiffusion/api/marques/notice/FR4216963'],
+    ['GET', '/services/apidiffusion/v3/api-docs'],
+    ['GET', '/services/apidiffusion/v2/api-docs'],
+  ];
+  for (const [m, chemin, b] of essais) {
+    try {
+      const r = await fetch(GW + chemin, { method: m, headers: H(!!b), body: b, redirect: 'manual', signal: AbortSignal.timeout(20000) });
+      const t = await r.text().catch(() => '');
+      const x = { methode: m, chemin, code: r.status, allow: r.headers.get('allow'), location: r.headers.get('location'), type: r.headers.get('content-type'), debut: t.slice(0, 400) };
+      if (chemin.includes('api-docs') && r.status === 200) { try { const j = JSON.parse(t); x.chemins = Object.entries(j.paths || {}).filter(([k]) => /search|marque|modele/i.test(k)).map(([k, v]) => Object.keys(v).join(',').toUpperCase() + ' ' + k); } catch {} }
+      out.essais.push(x);
+    } catch (e) { out.essais.push({ methode: m, chemin, erreur: String(e.message || e) }); }
+  }
+  return res.status(200).json(out);
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST' && req.method !== 'GET') return res.status(405).json({ erreur: 'GET ou POST attendu' });
   if (req.method === 'GET' && req.query && req.query.image) return image(req, res);
+  if (req.method === 'GET' && req.query && req.query.sonde) return sonde(res);   // envoi 179
   let corps = req.method === 'GET' ? (req.query || {}) : req.body;   // GET : essai direct (?siren=…&denomination=…&brut=1)
   if (typeof corps === 'string') { try { corps = JSON.parse(corps); } catch { corps = {}; } }
   const siren = String(corps?.siren ?? '').replace(/\D/g, '');
