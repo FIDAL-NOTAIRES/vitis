@@ -181,6 +181,7 @@
   /* envoi 88 : pièces déposées — zone de dépôt et tableau de ce qu'on a et de ce qui a été lu */
   .depot{border:1px dashed var(--trait);border-radius:12px;padding:12px 14px;margin:0 0 14px;background:var(--papier)}
   .depot.survol{border-color:var(--bordeaux);background:var(--bordeaux-clair)}
+  #pendant [data-pendant="depot"].survol{outline:2px dashed var(--bordeaux);outline-offset:2px}   /* envoi 174 */
   .depot-t{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
   .depot-t b{font:400 18px/1.2 Georgia,"Times New Roman",serif;color:var(--accent-texte)}
   .depot-t label{cursor:pointer}
@@ -907,6 +908,29 @@
   .b-reu[hidden]{display:none}
   .ge-reu{display:grid;grid-template-columns:1fr 1fr;gap:7px}
   .ge-reu .b-reu{justify-content:center}
+
+  /* envoi 173 : organigramme des sociétés (onglet Groupe) */
+  .orga{padding:6px 0 4px}
+  .og-rang{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:12px 18px;align-items:start}
+  .og-noeud{background:var(--papier);border:1px solid var(--trait);border-left:4px solid var(--gris);border-radius:8px;padding:9px 12px;min-width:0}
+  .og-noeud b{display:block;font-size:15px;overflow-wrap:anywhere}
+  .og-noeud small{display:block;color:var(--gris);font-size:13px}
+  .og-noeud.og-tete{border-left-color:var(--nuit)}
+  .og-noeud.og-auditee{border-left-color:var(--bordeaux);background:var(--bordeaux-clair)}
+  .og-noeud.og-ferme{opacity:.65}
+  .og-marque{display:inline-block;font-size:12px;font-weight:700;border-radius:10px;padding:0 7px;margin:3px 4px 0 0;background:var(--fond);border:1px solid var(--trait)}
+  .og-marque.viti{border-color:var(--vert);color:var(--vert)}
+  .og-lien{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:18px}
+  .og-lien>div:first-child{margin-left:22px;border-left:2px solid var(--trait);padding:6px 0 6px 12px;font-size:13px;color:var(--gris);min-height:30px}
+  .og-lien>div:first-child b{color:var(--texte);font-weight:600}
+  .og-filles{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+  .og-filles>p{margin:2px 0;font-size:13px;color:var(--gris);flex-basis:100%}
+  .og-fille{border:1px dashed var(--trait);border-radius:6px;padding:4px 9px;font-size:13px;background:var(--papier);max-width:100%}
+  .og-fille i{font-style:normal;color:var(--gris)}
+  .og-be{grid-column:1/-1;margin:10px 0 0 22px;border-left:2px dotted var(--orange);padding:4px 0 2px 12px}
+  .og-be>p{margin:0 0 6px;font-size:13px;color:var(--orange);font-weight:700}
+  .og-be .og-filles>div{border:1px solid var(--orange);border-radius:6px;padding:4px 9px;font-size:13px;background:var(--papier)}
+  @media(max-width:700px){.og-rang,.og-lien{grid-template-columns:minmax(0,1fr)}.og-filles{margin-left:22px}}
 </style>
 <!-- envoi 74 (07/12/2026, arbitrages JFD du 06/12 et choix « B avec l’anneau » du 07/12) : onglet Synthèse refondu (barre du
      dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
@@ -1088,7 +1112,7 @@
         <div class="syn-fams" id="syn-fams" hidden></div>
         <div class="chiffres" id="chiffres-synthese"></div>
       </div>
-      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces<input type="file" class="f-depot" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Formats acceptés : PDF</b> (y compris scannés) <b>et photos JPG ou PNG</b>, lus par lecture optique. Un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 123 (07/12/2026, JFD : « enlève la référence à CARNET » : plus de « liste CARNET » dans les membres du dossier) ; envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces<input type="file" class="f-depot" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden></label><span class="aide">ou glissez ici des fichiers ou un dossier entier (sous-dossiers compris). <b>Formats acceptés : PDF</b> (y compris scannés) <b>et photos JPG ou PNG</b>, lus par lecture optique. Un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 123 (07/12/2026, JFD : « enlève la référence à CARNET » : plus de « liste CARNET » dans les membres du dossier) ; envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="court"></div></div>
       <div class="syn-grille">
         <div class="syn-carte" id="syn-pieces"></div>
         <div class="syn-carte" id="e94-compteur" hidden></div>
@@ -1219,6 +1243,9 @@
     <div data-panneau="groupe" hidden>
       <div class="explication">Organigramme reconstitué à partir de l’annuaire officiel des entreprises : on remonte de dirigeant personne morale en dirigeant personne morale (président de SAS, gérant…), puis on relève les sociétés que dirigent les sociétés de cette chaîne. Un dirigeant personne morale est un indice de contrôle, non une preuve de détention du capital. Les bénéficiaires effectifs sont lus au registre (accès réservé à l’étude, ci-dessous) ; les statuts et le registre des mouvements de titres restent à réclamer.</div>
       <div class="etat" id="etat-groupe" aria-live="polite"></div>
+      <!-- envoi 173 (10/12/2026, JFD : « fais-moi un organigramme des sociétés ») -->
+      <h3>Organigramme des sociétés</h3>
+      <div class="orga" id="orga-groupe"><p class="aide">L’organigramme s’affiche une fois le groupe lu dans l’annuaire.</p></div>
       <h3>Remontée vers la société mère</h3>
       <div class="defile"><table id="t-chaine" style="min-width:620px"><thead><tr><th>Niveau</th><th>Société</th><th>SIREN</th><th>Lien avec le niveau inférieur</th><th>Siège</th></tr></thead><tbody></tbody></table></div>
       <h3>Sociétés dirigées par les sociétés de la chaîne</h3>
@@ -1281,7 +1308,7 @@
       <div class="explication">Chaque pièce à réclamer de l’analyse apparaît ici, avec les couleurs de la Synthèse : sans couleur tant que le dossier a moins de 15 jours, en orange si elle n’est pas demandée à 15 jours, en rouge à 3 semaines, en jaune une fois demandée. Cliquez sur une pièce : les quatre paniers apparaissent, cliquez sur celui du destinataire ; la pièce se grise et descend en bas de liste (un nouveau clic permet de la changer de panier ou de la retirer). La barre du bas, toujours visible, génère d’un clic les brouillons de courriel de tous les paniers garnis, signature comprise ; une fois un courriel envoyé depuis votre messagerie, répondez « Oui » sous son panier : les pièces reviennent dans la liste avec la date et le destinataire. Une pièce reçue se retire avec « reçue ». Rappels : pièces jamais demandées trois jours après l’ouverture du dossier ; pièces demandées sans réponse au bout de six jours (brouillon de relance ; dès la deuxième relance, le collaborateur et le notaire en copie). Aucun courriel n’est envoyé par VITIS ; l’alerte par courriel viendra avec la boîte de service de l’étude.</div>
       <p class="etat" id="dem-etat"></p>
       <div class="dem-alerte" id="dem-alerte" hidden></div>
-      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces<input type="file" class="f-depot" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden></label><span class="aide">ou glissez les fichiers ici. <b>Formats acceptés : PDF</b> (y compris scannés) <b>et photos JPG ou PNG</b>, lus par lecture optique. Un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="complet"></div></div>
+      <div class="depot" data-depot><div class="depot-t"><b>Pièces déposées</b><label class="b second" style="padding:8px 14px;border-radius:10px;border:1px solid var(--accent-texte);font-weight:600;color:var(--accent-texte)">Déposer des pièces<input type="file" class="f-depot" accept="application/pdf,.pdf,image/jpeg,image/png,.jpg,.jpeg,.png" multiple hidden></label><span class="aide">ou glissez ici des fichiers ou un dossier entier (sous-dossiers compris). <b>Formats acceptés : PDF</b> (y compris scannés) <b>et photos JPG ou PNG</b>, lus par lecture optique. Un document Word ou un tableur est à enregistrer d’abord en PDF. Les fichiers sont lus dans votre navigateur ; VITIS garde ce qu’il en tire, pas le fichier.</span><!-- envoi 122 (07/12/2026, JFD : « je peux déposer que des pièces en PDF ? sinon il faudrait préciser les formats acceptés ») --></div><p class="etat depot-etat" aria-live="polite"></p><div class="depot-liste" data-detail="complet"></div></div>
       <div class="dem-titre">Membres du dossier</div><!-- envoi 121 (07/12/2026, JFD) : « Destinataires du dossier » devient « Membres du dossier » -->
       <div class="dem-contacts" id="dem-contacts"></div>
       <div class="dem-grille">
@@ -4822,13 +4849,53 @@ async function groupe(){
   $("n-groupe").textContent = nb;
   etat("etat-groupe", d.chaine.length > 1 ? "Société de tête apparente : " + d.chaine[d.chaine.length - 1].denomination + " (" + (d.chaine.length - 1) + " niveau" + (d.chaine.length > 2 ? "x" : "") + " au-dessus)." : "Aucun dirigeant personne morale : pas de société mère apparente dans l’annuaire.");
   piecesAReclamer();
+  try{ orgaGroupe(true); }catch(e){ console.error("envoi 173", e); }
+}
+/* envoi 173 (10/12/2026, JFD : « fais-moi un organigramme des sociétés ») : la chaîne de contrôle apparente, de la société de tête
+   à la société auditée, chaque lien portant la qualité du dirigeant (président, gérant…) ; à droite de chaque société, celles
+   qu'elle dirige ; sous la société auditée, ses bénéficiaires effectifs lus au registre (accès réservé à l'étude). Même source
+   que les tableaux : annuaire des entreprises (dirigeants personnes morales), donc un indice de contrôle, pas une détention. */
+function orgaGroupe(ouvrir){
+  const z = $("orga-groupe"), d = ETAT.groupe; if(!z || !d || !d.chaine || !d.chaine.length) return;
+  const chaine = d.chaine.slice().sort((a, b) => b.niveau - a.niveau), dansChaine = new Set(chaine.map((m) => m.siren));
+  const marque = (m) => (m.active === false ? '<span class="og-marque">fermée</span>' : "") + (m.ape && VITICOLE.test(m.ape) ? '<span class="og-marque viti">viticole</span>' : "")
+    + (m.introuvable ? '<span class="og-marque">absente de l’annuaire</span>' : "");
+  const ville = (t) => String(t || "").replace(/^.*\b\d{5}\s+/, "").trim();
+  const be = ETAT.rbe ? ETAT.rbe.beneficiaires.filter((x) => x.actif) : null;
+  let h = "";
+  chaine.forEach((m, k) => {
+    const cl = "og-noeud" + (m.niveau === 0 ? " og-auditee" : k === 0 && chaine.length > 1 ? " og-tete" : "") + (m.active === false ? " og-ferme" : "");
+    const filles = (d.filiales || []).filter((f) => !dansChaine.has(f.siren) && (f.dirigee_par || []).some((x) => x.siren === m.siren));
+    h += '<div class="og-rang"><div class="' + cl + '"><b>' + echap(m.denomination || m.siren) + "</b><small>SIREN " + echap(m.siren) + (m.siege ? " · " + echap(ville(m.siege)) : "") + "</small>"
+      + (m.niveau === 0 ? '<span class="og-marque">société auditée</span>' : k === 0 ? '<span class="og-marque">société de tête apparente</span>' : "") + marque(m) + "</div>"
+      + '<div class="og-filles">' + (filles.length ? "<p>Dirige aussi " + filles.length + " société" + (filles.length > 1 ? "s" : "") + " :</p>" + filles.map((f) => {
+          const q = (f.dirigee_par.find((x) => x.siren === m.siren) || {}).qualite;
+          return '<div class="og-fille">' + echap(f.denomination || f.siren) + (q ? " <i>(" + echap(q) + ")</i>" : "") + (f.ape && VITICOLE.test(f.ape) ? ' <span class="og-marque viti">viticole</span>' : "") + (f.active === false ? ' <span class="og-marque">fermée</span>' : "") + "</div>"; }).join("") : "") + "</div>";
+    if(m.niveau === 0){
+      h += '<div class="og-be"><p>Bénéficiaires effectifs déclarés au registre — accès réservé à l’étude</p><div class="og-filles">'
+        + (be == null ? '<div>' + (ETAT.rbeEchec ? "registre indisponible" : "lecture du registre…") + "</div>"
+          : be.length ? be.map((x) => { const pc = [x.capital_pct != null ? "capital " + pctRbe(x.capital_pct) : "", x.votes_pct != null ? "votes " + pctRbe(x.votes_pct) : ""].filter(Boolean).join(", ");
+              return "<div>" + echap([x.prenoms, x.nom].filter(Boolean).join(" ") || "—") + (pc ? " <i>(" + echap(pc) + ")</i>" : x.modes.length ? " <i>(" + echap(x.modes[0]) + ")</i>" : "") + "</div>"; }).join("")
+          : "<div>aucun bénéficiaire effectif actif déclaré</div>") + "</div></div>";
+    }
+    h += "</div>";
+    if(k < chaine.length - 1){
+      const autres = (m.autres_dirigeants_morales || []);
+      h += '<div class="og-lien"><div><b>' + echap(m.qualite_envers_le_niveau_inferieur || "dirigeant") + "</b> de " + echap(chaine[k + 1].denomination || chaine[k + 1].siren)
+        + (autres.length ? "<br>autres dirigeants personnes morales : " + autres.map((o) => echap((o.denomination || o.siren) + (o.qualite ? " (" + o.qualite + ")" : ""))).join(", ") : "") + "</div><div></div></div>";
+    }
+  });
+  if(chaine.length === 1) h += '<p class="aide">Aucun dirigeant personne morale : pas de société mère apparente dans l’annuaire.</p>';
+  h += '<p class="aide">Liens de direction relevés dans l’annuaire des entreprises (président, gérant…) : un indice de contrôle, pas une preuve de détention du capital. Les bénéficiaires effectifs sont tels que la société les a déclarés.</p>';
+  z.innerHTML = h;
+  if(ouvrir){ const det = z.closest("details.sous-partie"); if(det) det.open = true; }
 }
 
 /* ---------- envoi 150 (09/12/2026, arbitrage JFD) : BÉNÉFICIAIRES EFFECTIFS ----------
    Lus au registre par /api/rne?be=SIREN (connexion CARNET exigée côté serveur). Affichés dans l'onglet Groupe et repris dans la
    note interne ; jamais sur la note client ni dans le rapport d'audit. Bénéficiaires actifs en tableau, anciens repliés. */
 const dateRbe = (d) => !d ? "—" : d.length === 7 ? d.slice(5, 7) + "/" + d.slice(0, 4) : dateFrRne(d);
-const pctRbe = (v) => v == null ? "—" : nf.format(v) + " %";
+const pctRbe = (v) => v == null ? "non déclaré" : nf.format(v) + " %";   /* envoi 173 : null = le registre ne porte pas de pourcentage */
 function ligneRbe(x){
   const nom = [x.prenoms, x.nom].filter(Boolean).join(" ") + (x.nom_usage && x.nom_usage !== x.nom ? " (nom d’usage " + x.nom_usage + ")" : "");
   return "<tr><td><b>" + echap(nom || "—") + "</b>" + (x.naissance ? '<br><span class="aide">né(e) en ' + echap(x.naissance) + "</span>" : "") + "</td><td>" + (x.modes.length ? x.modes.map(echap).join("<br>") : '<span class="aide">non précisé</span>')
@@ -4841,8 +4908,8 @@ async function beneficiaires(){
   etat("etat-rbe", "Registre des bénéficiaires effectifs…");
   let d;
   try{ const r = await accesAppel("/api/rne?be=" + encodeURIComponent(ETAT.societe.siren)); d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status); }
-  catch(x){ etat("etat-rbe", "Bénéficiaires effectifs indisponibles : " + (x.message || x), true); $("t-rbe").tBodies[0].innerHTML = ""; $("rbe-anciens").innerHTML = ""; ETAT.rbeEchec = true; piecesAReclamer(); return; }
-  ETAT.rbe = d; ETAT.rbeEchec = false; afficherBeneficiaires();
+  catch(x){ etat("etat-rbe", "Bénéficiaires effectifs indisponibles : " + (x.message || x), true); $("t-rbe").tBodies[0].innerHTML = ""; $("rbe-anciens").innerHTML = ""; ETAT.rbeEchec = true; try{ orgaGroupe(false); }catch(e){} piecesAReclamer(); return; }
+  ETAT.rbe = d; ETAT.rbeEchec = false; afficherBeneficiaires(); try{ orgaGroupe(false); }catch(e){}
   /* envoi 152 : trace dans le dossier (journal côté serveur : première lecture, ou nombre d'actifs changé) */
   { const n = d.beneficiaires.filter((x) => x.actif).length;
     ETAT.dossier.rbe = {lu_le: d.interroge_le || new Date().toISOString(), actifs: n}; sauverDossier(); }
@@ -5628,13 +5695,52 @@ function majDepots(){
   });
   if(dep.length && $("pieces-deposees") && !$("pieces-deposees").textContent) $("pieces-deposees").textContent = dep.map((d) => "« " + d.fichier + " » : " + (NATURES[d.type] || d.type).toLowerCase()).join(" ; ");
 }
+/* envoi 174 (10/12/2026, JFD : « sur l'import de pièces, j'aimerais qu'on puisse glisser des dossiers complets ») : un dossier
+   glissé est parcouru avec tous ses sous-dossiers ; « Déposer un dossier » ouvre le choix d'un dossier entier. Seuls les PDF et
+   les photos JPG ou PNG sont lus ; le reste (Word, tableurs, fichiers système) est écarté, avec un décompte, sans alerte par fichier. */
+async function fichiersGlisses(dt){
+  if(!dt) return [];
+  const items = [...(dt.items || [])].filter((it) => it.kind === "file"), entrees = items.map((it) => it.webkitGetAsEntry ? it.webkitGetAsEntry() : null);
+  if(!entrees.length || entrees.some((e) => !e)) return [...(dt.files || [])];
+  const out = [];
+  const lireDossier = (d) => new Promise((ok) => { const r = d.createReader(), tous = [];
+    const lot = () => r.readEntries((l) => { if(!l.length) ok(tous); else { tous.push(...l); lot(); } }, () => ok(tous)); lot(); });
+  const parcourir = async (e, prof) => {
+    if(e.isFile){ await new Promise((ok) => e.file((f) => { out.push(f); ok(); }, () => ok())); return; }
+    if(e.isDirectory && prof < 12) for(const x of await lireDossier(e)) await parcourir(x, prof + 1);
+  };
+  for(const e of entrees) await parcourir(e, 0);
+  return out;
+}
+const PIECE_SYSTEME = (f) => /^(~\$|\.|thumbs\.db$|desktop\.ini$)/i.test(f.name);
+function deposerLot(liste, origine){
+  if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; }
+  const tous = [...liste].filter((f) => !PIECE_SYSTEME(f)), f = tous.filter(EST_PIECE), ecartes = tous.length - f.length;
+  if(!f.length){ alert(tous.length ? "Aucune pièce lisible" + (origine === "dossier" ? " dans ce dossier" : "") + " : VITIS lit les fichiers PDF (y compris scannés) et les photos JPG ou PNG. Enregistrez d’abord la pièce dans l’un de ces formats." : "Le dossier est vide."); return; }
+  if(f.length > 40 && !confirm(f.length + " pièces lisibles trouvées" + (ecartes ? " (" + ecartes + " autre" + (ecartes > 1 ? "s" : "") + " fichier" + (ecartes > 1 ? "s" : "") + " écarté" + (ecartes > 1 ? "s" : "") + ")" : "") + ". La lecture peut prendre plusieurs minutes. La lancer ?")) return;
+  if(ecartes) DEPOT.ecartes = ecartes + " fichier" + (ecartes > 1 ? "s" : "") + " écarté" + (ecartes > 1 ? "s" : "") + " (formats autres que PDF, JPG ou PNG)";
+  lirePieces(f);
+  if(ecartes) setTimeout(() => { const z = $("etat-cepages"); if(z && z.textContent && !z.textContent.includes("écarté")) z.textContent += " — " + DEPOT.ecartes + "."; }, 400);
+}
 document.querySelectorAll("[data-depot]").forEach((z) => {
   const pdf = (liste) => [...liste].filter(EST_PIECE);
+  { const lab = z.querySelector(".f-depot").closest("label"), l2 = lab.cloneNode(false), inp = document.createElement("input");
+    inp.type = "file"; inp.className = "f-depot-dossier"; inp.hidden = true; inp.setAttribute("webkitdirectory", ""); inp.multiple = true;
+    l2.style.marginLeft = "6px"; l2.append("Déposer un dossier", inp); lab.after(l2);
+    inp.addEventListener("change", (e) => { const l = [...e.target.files]; e.target.value = ""; deposerLot(l, "dossier"); }); }
   z.querySelector(".f-depot").addEventListener("change", (e) => { const tous = e.target.files.length, f = pdf(e.target.files); e.target.value = ""; if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length < tous) alert((tous - f.length) + " fichier" + (tous - f.length > 1 ? "s" : "") + " écarté" + (tous - f.length > 1 ? "s" : "") + " : VITIS lit les PDF (y compris scannés) et les photos JPG ou PNG."); if(f.length) lirePieces(f); });
   ["dragenter", "dragover"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.add("survol"); }));
   ["dragleave", "drop"].forEach((n) => z.addEventListener(n, (e) => { e.preventDefault(); z.classList.remove("survol"); }));
-  z.addEventListener("drop", (e) => { const f = pdf(e.dataTransfer ? e.dataTransfer.files : []); if(!ETAT.societe){ alert("Choisissez d’abord la société."); return; } if(f.length) lirePieces(f); else alert("Format non accepté : VITIS lit les fichiers PDF (y compris scannés) et les photos JPG ou PNG. Enregistrez d’abord la pièce dans l’un de ces formats."); });
+  z.addEventListener("drop", async (e) => { const dt = e.dataTransfer, aDossier = [...((dt && dt.items) || [])].some((it) => it.webkitGetAsEntry && it.webkitGetAsEntry() && it.webkitGetAsEntry().isDirectory);
+    deposerLot(await fichiersGlisses(dt), aDossier ? "dossier" : "fichiers"); });
 });
+/* envoi 174 : on peut aussi lâcher fichiers ou dossiers directement sur le bouton « Déposer des pièces reçues » */
+{ const bDep = document.querySelector('#pendant [data-pendant="depot"]');
+  if(bDep){ ["dragenter", "dragover"].forEach((n) => bDep.addEventListener(n, (e) => { e.preventDefault(); bDep.classList.add("survol"); }));
+    bDep.addEventListener("dragleave", () => bDep.classList.remove("survol"));
+    bDep.addEventListener("drop", async (e) => { e.preventDefault(); bDep.classList.remove("survol"); const dt = e.dataTransfer, aDossier = [...((dt && dt.items) || [])].some((it) => it.webkitGetAsEntry && it.webkitGetAsEntry() && it.webkitGetAsEntry().isDirectory);
+      onglet("demandes"); deposerLot(await fichiersGlisses(dt), aDossier ? "dossier" : "fichiers"); });
+    bDep.title = "Choisir les PDF reçus, ou glisser ici des fichiers ou un dossier entier : VITIS les lit et marque les pièces reçues"; } }
 majDepots();
 
 function idCVI(c){ return c ? "33" + c.commune + c.prefixe + c.section + c.numero : null; }
