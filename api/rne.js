@@ -148,18 +148,42 @@ function lireBeneficiaire(item) {
   const naissance = dateIso(chercher(fb, /^dateDeNaissance$|^dateNaissance$/i));
   const nationalite = chercher(fb, /^nationalite$/i) || chercher(fb, /nationalite/i);
   const pays = chercher(fb, /^pays$/i, /naissance/i) || chercher(fb, /^codePays$/i, /naissance/i);
-  let capital = nombre(chercher(fm, /^detentionPartTotale$|partTotale|pourcentageCapital|partCapital/i));
-  if (capital == null) { const d = nombre(chercher(fm, /^partDirecte$|pourcentageDetentionDirecte|partDirectePleinePropriete/i)), i = nombre(chercher(fm, /^partIndirecte$|pourcentageDetentionIndirecte/i));
-    if (d != null || i != null) capital = (d || 0) + (i || 0); }
-  let votes = nombre(chercher(fm, /^detentionVoteTotal$|^detentionVotesTotal$|voteTotal|votesTotal|pourcentageVote|droitsDeVote/i));
-  if (votes == null) { const d = nombre(chercher(fm, /^voteDirecte$|^votesDirectes?$|partVoteDirecte/i)), i = nombre(chercher(fm, /^voteIndirecte$|^votesIndirectes?$|partVoteIndirecte/i));
-    if (d != null || i != null) votes = (d || 0) + (i || 0); }
-  const modes = [];
-  for (const [c, v] of Object.entries(fm)) { const k = dernier(c);
-    if (v === true && !/^beneficiaireRepresentantLegal$/i.test(k) && !MODE_ECARTE.test(k)) { const l = libelleMode(k); if (!modes.includes(l)) modes.push(l); } }
+  // envoi 173 (10/12/2026, JFD : « capital et droits de vote, je suis toujours à zéro ») : l'INPI garde DEUX jeux de rubriques.
+  // Les rubriques simples (detentionPartTotale, partsDirectesPleinePropriete…) viennent des formalités faites au RNE ; les rubriques
+  // suffixées « Rdd » (reprise de données) viennent des déclarations reprises des greffes, et les rubriques simples y restent alors
+  // à 0 / false. Lire les simples seules donnait 0 % et « non précisé » pour toute déclaration reprise. Désormais : jeu simple s'il
+  // porte quelque chose, sinon jeu « Rdd » ; total déclaré s'il est positif, sinon somme des parts (directes, indivision, personnes
+  // morales, sans compter deux fois un sous-total) ; un 0 que rien ne vient étayer devient « non déclaré » (null), jamais 0 %.
+  const lirePct = (suf) => {
+    const vals = new Map();
+    for (const [c, v] of Object.entries(fm)) { const k = dernier(c); if (typeof v === 'boolean') continue; const n = nombre(v); if (n == null) continue;
+      if (suf ? k.endsWith(suf) : !/Rdd$/.test(k)) { const base = suf ? k.slice(0, -suf.length) : k; if (!vals.has(base)) vals.set(base, n); } }
+    const v = (k) => vals.get(k) ?? null, somme = (...ks) => ks.reduce((t, k) => t + (v(k) || 0), 0), bloc = (agr, ...det) => Math.max(v(agr) || 0, somme(...det));
+    const capT = v('detentionPartTotale'), voteT = v('detentionVoteTotal') ?? v('detentionVotesTotal');
+    const capS = somme('partsDirectesPleinePropriete', 'partsDirectesNuePropriete') + bloc('partsIndirectesIndivision', 'partsIndirectesIndivisionPleinePropriete', 'partsIndirectesIndivisionNuePropriete')
+      + bloc('partsIndirectesPersonnesMorales', 'partsIndirectesPmoralesPleinePropriete', 'partsIndirectesPmoralesNuePropriete');
+    const voteS = somme('voteDirectePleinePropriete', 'voteDirecteNuePropriete', 'voteDirecteUsufruit')
+      + bloc('voteIndirecteIndivision', 'voteIndirecteIndivisionPleinePropriete', 'voteIndirecteIndivisionNuePropriete', 'voteIndirecteIndivisionUsufruit')
+      + bloc('voteIndirectePersonnesMorales', 'voteIndirectePmoralesPleinePropriete', 'voteIndirectePmoralesNuePropriete', 'voteIndirectePmoralesUsufruit');
+    const capital = capT > 0 ? capT : capS > 0 ? Math.min(100, capS) : (capT ?? (vals.size ? 0 : null));
+    const votes = voteT > 0 ? voteT : voteS > 0 ? Math.min(100, voteS) : (voteT ?? (vals.size ? 0 : null));
+    return { capital, votes, rempli: capital > 0 || votes > 0 };
+  };
+  const modesDe = (suf) => { const l = [];
+    for (const [c, v] of Object.entries(fm)) { let k = dernier(c); if (v !== true) continue;
+      if (suf) { if (!k.endsWith(suf)) continue; k = k.slice(0, -suf.length); } else if (/Rdd$/.test(k)) continue;
+      if (/^beneficiaireRepresentantLegal$/i.test(k) || MODE_ECARTE.test(k)) continue; const t = libelleMode(k); if (!l.includes(t)) l.push(t); }
+    return l; };
+  const pSimple = lirePct(''), pRdd = lirePct('Rdd'), mSimple = modesDe(''), mRdd = modesDe('Rdd');
+  const P = pSimple.rempli ? pSimple : pRdd.rempli ? pRdd : pSimple;   // pourcentages et modes : chacun pris là où il est renseigné
+  const modes = mSimple.length ? mSimple : mRdd;
+  const reprise = (P === pRdd) || (!mSimple.length && mRdd.length > 0);
+  let capital = P.capital, votes = P.votes;
+  if (capital === 0 && !(votes > 0)) capital = null;   // 0 sans rien qui l'étaye : le registre ne porte pas de pourcentage
+  if (votes === 0 && !(capital > 0)) votes = null;
   // modalitesDeControle : liste de libellés ou de codes, reprise telle quelle quand elle est lisible
   { const mc = mod.modalitesDeControle; (Array.isArray(mc) ? mc : mc ? [mc] : []).forEach((x) => { const t = typeof x === 'string' ? x : x && (x.libelle || x.modalite || x.code); if (t && !/^\d+$/.test(String(t)) && !modes.includes(String(t))) modes.push(String(t)); }); }
-  const representant = fm.beneficiaireRepresentantLegal === true || chercher(fm, /RepresentantLegal/i) === true;
+  const representant = fm.beneficiaireRepresentantLegal === true || chercher(fm, /RepresentantLegal/i) === true || fm.beneficiaireRepresentantLegalRdd === true;
   if (representant && !modes.length) modes.push(libelleMode('beneficiaireRepresentantLegal'));
   const declare = dateIso(item && item.dateDebut) || dateIso(chercher(fi, /^dateEffet|^dateDebut|^dateDeclaration|^dateGreffe|^dateEffetDetention|^dateDeEffet/i, /naissance|dateFin|Present$/i));
   const fin = dateIso(chercher(fi, /^dateFin|^dateSortie|^dateCessation|^dateDeFin/i));
@@ -169,7 +193,7 @@ function lireBeneficiaire(item) {
     prenoms: Array.isArray(pren) ? pren.join(' ') : pren || null,
     naissance: naissance ? (naissance.length >= 7 ? MOIS[Number(naissance.slice(5, 7)) - 1] + ' ' + naissance.slice(0, 4) : naissance.slice(0, 4)) : null,   // mois et année seulement
     nationalite: nationalite || null, pays_residence: pays || null,
-    capital_pct: capital, votes_pct: votes, modes, representant_legal: representant,
+    capital_pct: capital, votes_pct: votes, modes, representant_legal: representant, reprise_greffe: reprise,
     declare_le: declare, fin_le: fin,
     actif: actifDit === false ? false : actifDit === true ? true : !fin,
   };
@@ -316,10 +340,14 @@ export default async function handler(req, res) {
       const lu = lireBeneficiaires(d);
       const controle = lu.beneficiaires.map((x) => ({ actif: x.actif, nom: !!x.nom, prenoms: !!x.prenoms, naissance: !!x.naissance, nationalite: !!x.nationalite,
         pays_residence: !!x.pays_residence, capital: x.capital_pct != null, votes: x.votes_pct != null, modes: x.modes.length, representant_legal: x.representant_legal,
-        declare_le: !!x.declare_le, fin_le: !!x.fin_le, libelles_modes: x.modes }));
+        declare_le: !!x.declare_le, fin_le: !!x.fin_le, libelles_modes: x.modes, reprise_greffe: x.reprise_greffe }));
+      // envoi 173 : pour chaque fiche, les rubriques de modalité qui portent une valeur (true ou nombre non nul) — ni nom, ni date
+      const modalites = (trouverListe(d, 0) || []).map((it) => Object.entries(feuilles((it && it.modalite) || {}, '', {}, 0))
+        .filter(([, v]) => v === true || (typeof v === 'number' && v !== 0) || (typeof v === 'string' && /^\d+([.,]\d+)?$/.test(v) && Number(v.replace(',', '.')) !== 0))
+        .map(([c, v]) => c + '=' + v));
       return res.status(200).json({
         siren: s, fiche_lue: true, rubriques_beneficiaires: trouves,
-        structure: structure(trouverListe(d, 0)), lecture: { fiches_lues: lu.fiches_lues, retenues: lu.beneficiaires.length, nombre_actifs_annonce: lu.nombre_actifs_annonce, controle },
+        structure: structure(trouverListe(d, 0)), modalites_porteuses: modalites, lecture: { fiches_lues: lu.fiches_lues, retenues: lu.beneficiaires.length, nombre_actifs_annonce: lu.nombre_actifs_annonce, controle },
         verdict: remplis.length ? 'le compte reçoit des données de bénéficiaires effectifs'
           : trouves.length ? 'rubriques présentes mais vides : accès aux bénéficiaires effectifs probablement non accordé'
           : 'aucune rubrique de bénéficiaires effectifs dans la fiche : accès non accordé à ce compte',
