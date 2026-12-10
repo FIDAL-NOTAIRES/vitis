@@ -666,6 +666,9 @@
   .e94-fiche input,.e94-fiche select,.e94-ouv input,.e94-ouv select{font:inherit;font-size:13.5px;padding:6px 8px;border:1px solid var(--trait);border-radius:8px;background:var(--papier);color:var(--texte)}
   .e94-ouv{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
   .e94-ouv label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--gris)}
+  /* envoi 165 (10/12/2026, JFD : « case disproportionnée pour le numéro du dossier Kivia ») : la règle générale des zones de texte
+     (flex:1 1 280px) donnait 280 px de HAUT à la case dans une étiquette en colonne ; ici la case garde sa hauteur normale */
+  .e94-ouv input,.e94-ouv select{flex:none;width:100%;min-width:0}
   .e94-lien{background:none;border:0;padding:0;font:inherit;color:var(--accent-texte);text-decoration:underline;cursor:pointer}
   .e94-alerte{border:1px solid var(--trait);border-left:4px solid var(--orange);border-radius:10px;background:var(--papier);padding:9px 14px;margin:0 0 10px;font-size:14px}
   .e94-alerte.grave{border-left-color:var(--carmin)}.e94-alerte.grave b{color:var(--carmin)}
