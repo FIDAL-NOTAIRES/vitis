@@ -41,7 +41,10 @@ function cookiesDe(r) {
 }
 
 async function connexion(forcer) {
-  if (!forcer && session && Date.now() - sessionLe < 20 * 60 * 1000) return session;
+  // envoi 178 (10/12/2026) : le jeton d'accès de la passerelle ne vit que 300 secondes ; la session gardée 20 minutes faisait
+  // partir des recherches avec un jeton périmé, que la passerelle refuse par un « 405 Method Not Allowed » au lieu d'un 401.
+  // Session gardée 4 minutes au plus, et reconnexion d'office sur 401, 403 ou 405.
+  if (!forcer && session && Date.now() - sessionLe < 4 * 60 * 1000) return session;
   const username = process.env.INPI_USERNAME, password = process.env.INPI_PASSWORD;
   if (!username || !password) { const e = new Error('identifiants INPI absents (variables INPI_USERNAME et INPI_PASSWORD)'); e.statut = 503; throw e; }
   const r1 = await fetch(GW + '/services/uaa/api/authenticate', { headers: { Accept: 'application/json, text/plain, */*' } });
@@ -78,10 +81,10 @@ async function rechercher(query, avecChamps = true, B = BASES.marques) {
       headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-XSRF-TOKEN': s.xsrf, Cookie: s.cookie },
       body: JSON.stringify({ collections: B.collections, query, size: B.size, position: 0, ...(avecChamps ? { fields: B.champs } : {}) }),
     }).finally(() => clearTimeout(minuterie));
-    if ((r.status === 401 || r.status === 403) && essai === 0) { session = null; continue; }
+    if ((r.status === 401 || r.status === 403 || r.status === 405) && essai === 0) { session = null; continue; }   // envoi 178 : 405 = jeton périmé
     if (r.status === 429) { const e = new Error('quota de la passerelle INPI atteint : réessayer dans quelques minutes'); e.statut = 429; throw e; }
     if (r.status === 400 && avecChamps) return rechercher(query, false, B);
-    if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error(`recherche (${B.chemin}) — HTTP ${r.status}${t ? ' : ' + t.slice(0, 160) : ''}`); e.statut = 502; throw e; }
+    if (!r.ok) { const t = await r.text().catch(() => ''); const e = new Error(`recherche (${B.chemin}) — HTTP ${r.status}${r.redirected ? ' (redirigée vers ' + r.url + ')' : ''}${t ? ' : ' + t.slice(0, 160) : ''}`); e.statut = 502; throw e; }
     return r.json();
   }
 }
