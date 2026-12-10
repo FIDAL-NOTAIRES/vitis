@@ -405,6 +405,20 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
 "Barème (k€/ha)": "Scale (k€/ha)",
 " — attestation INAO": " — INAO certificate",
 "Plan — ": "Map — ",
+"Groupes de parcelles (unités foncières)": "Groups of plots (land units)",
+"Groupe": "Group",
+"Commune(s)": "Municipality(ies)",
+"Cadastre (ha)": "Land register (ha)",
+"Vigne (ha)": "Vines (ha)",
+"Alertes": "Alerts",
+"retouché à la main": "adjusted by hand",
+"Annexe — parcelles analysées, par groupe": "Appendix — plots analysed, by group",
+"Hors groupe": "Not in a group",
+"Plan — groupe ": "Map — group ",
+" parcelle(s) du groupe. Dessin établi à partir de la géométrie cadastrale (API Carto de l’IGN) ; les parcelles supposées louées d’un seul tenant avec le groupe sont dessinées en bleu.": " plot(s) in the group. Drawing based on the cadastral geometry (IGN Carto API); presumed leased plots adjoining the group are drawn in blue.",
+"Un groupe réunit les parcelles d’un seul tenant (îlot) : limite commune d’au moins un mètre, une voie publique séparant deux groupes. Origine : ": "A group gathers plots forming a single block: a shared boundary of at least one metre, a public road separating two groups. Source: ",
+"repris de FUSION": "taken from FUSION",
+"calculés par VITIS": "computed by VITIS",
 "parcelle détenue en vigne   ": "plot held under vines   ",
 "autre parcelle détenue   ": "other plot held   ",
 "parcelle à regarder   ": "plot to review   ",
@@ -664,11 +678,30 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     const sect = ref.slice(8, ref.length - 4).replace(/^0+/, ""), num = parseInt(ref.slice(-4), 10);
     return (sect || "") + (isNaN(num) ? "" : num);
   }
-  function dessinerCommune(cle, ETAT, outils) {
+  /* envoi 164 : groupes de parcelles du dossier, restreints aux parcelles analysées, avec leurs chiffres (cadastre, vigne, alertes) */
+  function groupesRapport(ETAT) {
+    const Gd = (ETAT.dossier && ETAT.dossier.groupes) || {}, liste = Gd.liste || [];
+    if (!liste.length) return [];
+    const norme = (r) => String(r || "").replace(/\s+/g, "").toUpperCase();
+    const parRef = new Map((ETAT.parcelles || []).map((x) => [norme(x.ref), x])), res = new Map([...(ETAT.resultats || new Map()).values()].map((r) => [norme(r.ref), r]));
+    const alertes = ((ETAT.voyants || {}).alertes || []);
+    return liste.slice().sort((a, b) => a.numero - b.numero).map((g) => {
+      const refs = (g.refs || []).map(norme).filter((r) => res.has(r)); if (!refs.length) return null;
+      const S = new Set(refs);
+      return { num: String(g.numero).padStart(4, "0"), source: g.source, manuel: !!g.manuel, refs,
+        communes: [...new Set(refs.map((r) => (parRef.get(r) || {}).commune || r.slice(0, 5)))].sort((a, b) => a.localeCompare(b, "fr")),
+        cad: refs.reduce((t, r) => t + ((parRef.get(r) || {}).contenance_m2 || 0), 0),
+        vigne: refs.reduce((t, r) => t + VIGNE_REF(res.get(r), parRef.get(r) || {}), 0),
+        alertes: alertes.filter((a) => (a.refs || []).some((r) => S.has(norme(r)))).length };
+    }).filter(Boolean);
+  }
+  function dessinerCommune(cle, ETAT, outils, refsGroupe) {
     const parRef = new Map((ETAT.parcelles || []).map((x) => [x.ref, x]));
     const aRegarder = new Set((ETAT.aRegarder || []).map((x) => x.r.ref));
-    const parcelles = [...(ETAT.resultats || new Map()).values()].filter((r) => r.geometrie && r.ref.slice(0, 5) === cle);
-    const louees = (ETAT.louees || []).filter((x) => x.geometrie && x.ref.slice(0, 5) === cle);
+    /* envoi 164 : refsGroupe (Set) = plan d'un groupe de parcelles au lieu d'une commune ; les supposées louées d'un seul tenant avec le groupe sont gardées */
+    const dedans = (ref) => refsGroupe ? refsGroupe.has(String(ref).replace(/\s+/g, "").toUpperCase()) : String(ref).slice(0, 5) === cle;
+    const parcelles = [...(ETAT.resultats || new Map()).values()].filter((r) => r.geometrie && dedans(r.ref));
+    const louees = (ETAT.louees || []).filter((x) => x.geometrie && (refsGroupe ? (x.avec || []).some((r) => dedans(r)) : x.ref.slice(0, 5) === cle));
     if (!parcelles.length) return null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     parcelles.concat(louees).forEach((r) => anneaux(r.geometrie).forEach((a) => a.forEach(([x, y]) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); })));
@@ -920,6 +953,20 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
        barème suffisent pour une fourchette du foncier viticole, pas pour le domaine entier). I. Composition et nature des vignes (données
        exactes du casier) ; II. barème officiel, dernier et avant-dernier, avec l'évolution sur un an ; III. synthèse : fourchettes par
        appellation, avec un total. Le barème des terres et les ventes DVF restent à la suite, hors de cette page. */
+    /* envoi 164 (arbitrage vocal de JFD du 08/12) : rapport présenté PAR GROUPE de parcelles (îlot d'un seul tenant) — tableau des
+       groupes en fin de synthèse ; un plan par groupe et l'annexe des parcelles rangée par groupe plus bas */
+    const GR = groupesRapport(ETAT);
+    if (GR.length) {
+      const nfh = new Intl.NumberFormat(EN ? "en-GB" : "fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }), Gd = ETAT.dossier.groupes || {};
+      const nF = GR.filter((g) => g.source === "FUSION").length;
+      corps.push(sous(L("Groupes de parcelles (unités foncières)")));
+      corps.push(p(L("Un groupe réunit les parcelles d’un seul tenant (îlot) : limite commune d’au moins un mètre, une voie publique séparant deux groupes. Origine : ")
+        + [nF ? nF + " " + L("repris de FUSION") : "", GR.length - nF ? (GR.length - nF) + " " + L("calculés par VITIS") : ""].filter(Boolean).join(", ") + ".", { size: 18, color: GRIS }));
+      corps.push(tableau([L("Groupe"), L("Commune(s)"), L("Parcelles"), L("Cadastre (ha)"), L("Vigne (ha)"), L("Alertes")],
+        GR.map((g) => [g.num + (g.manuel ? " ✎" : ""), g.communes.join(", "), String(g.refs.length), nfh.format(g.cad / 10000), nfh.format(g.vigne / 10000), g.alertes ? String(g.alertes) : "—"]),
+        [2, 3, 4, 5], [12, 34, 12, 14, 14, 14]));
+      if (GR.some((g) => g.manuel)) corps.push(p("✎ " + L("retouché à la main"), { size: 16, italics: true, color: GRIS }));
+    }
     corps.push(new Paragraph({ children: [new PageBreak()] }));
     corps.push(titre(L("2. Valorisation indicative des vignes")));
     corps.push(new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, rows: [new TableRow({ children: [new TableCell({
@@ -1208,7 +1255,18 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     }
 
     /* annexe : plans de cadastre, une page par commune (envoi 7) */
-    if (outils && ImageRun) {
+    if (outils && ImageRun && GR.length) {
+      GR.forEach((g) => {
+        let img = null; try { img = dessinerCommune(null, ETAT, outils, new Set(g.refs)); } catch (e) { img = null; }
+        if (!img) return;
+        corps.push(new Paragraph({ children: [new PageBreak()] }));
+        corps.push(titre(L("Plan — groupe ") + g.num + " — " + g.communes.join(", ")));
+        corps.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: img.png, transformation: { width: 640, height: Math.round(640 * H_IMG / L_IMG) } })] }));
+        corps.push(p([t("■ ", { color: VIGNE }), t(L("parcelle détenue en vigne   ")), t("■ ", { color: "A9A3A5" }), t(L("autre parcelle détenue   ")), t("□ ", { color: ORANGE, bold: true }), t(L("parcelle à regarder   ")),
+          t("■ ", { color: "1F5F9E" }), t(L("supposée louée   ")), t("┅ ", { color: "1E9E4F", bold: true }), t(L("vigne déclarée au registre"))], { before: 120 }));
+        corps.push(p(nf.format(img.nb) + L(" parcelle(s) du groupe. Dessin établi à partir de la géométrie cadastrale (API Carto de l’IGN) ; les parcelles supposées louées d’un seul tenant avec le groupe sont dessinées en bleu."), { size: 16, italics: true, color: GRIS }));
+      });
+    } else if (outils && ImageRun) {
       const communes = new Map();
       lignes.forEach((r) => { if (!r.geometrie) return; const k = r.ref.slice(0, 5); if (!communes.has(k)) communes.set(k, (parRef.get(r.ref) || {}).commune || k); });
       [...communes].sort((a, b) => String(a[1]).localeCompare(String(b[1]))).forEach(([k, nomCommune]) => {
@@ -1240,11 +1298,24 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
 
     /* annexe : toutes les parcelles analysées */
     corps.push(new Paragraph({ children: [new PageBreak()] }));
+    const ligneParcelle = (r) => { const x = parRef.get(r.ref) || {};
+        return [r.ref, x.commune || "", nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—",
+          r.erreur ? "sans réponse" : ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(", ")]; };
+    if (GR.length) {   /* envoi 164 */
+      corps.push(titre(L("Annexe — parcelles analysées, par groupe")));
+      const vus = new Set(), parNorme = new Map(lignes.map((r) => [String(r.ref).replace(/\s+/g, "").toUpperCase(), r]));
+      GR.forEach((g) => { const L1 = g.refs.map((r) => parNorme.get(r)).filter(Boolean); if (!L1.length) return; L1.forEach((r) => vus.add(r.ref));
+        corps.push(sous(L("Groupe") + " " + g.num + (g.manuel ? " ✎" : "") + " — " + g.communes.join(", ")));
+        corps.push(tableau([L("Parcelle"), L("Commune"), L("Cadastre (m²)"), L("Registre (m²)"), L("Appellations (part)")], L1.map(ligneParcelle), [2, 3], [17, 15, 12, 12, 44])); });
+      const reste = lignes.filter((r) => !vus.has(r.ref));
+      if (reste.length) { corps.push(sous(L("Hors groupe"))); corps.push(tableau([L("Parcelle"), L("Commune"), L("Cadastre (m²)"), L("Registre (m²)"), L("Appellations (part)")], reste.map(ligneParcelle), [2, 3], [17, 15, 12, 12, 44])); }
+    } else {
     corps.push(titre(L("Annexe — parcelles analysées")));
     corps.push(tableau([L("Parcelle"), L("Commune"), L("Cadastre (m²)"), L("Registre (m²)"), L("Appellations (part)")],
       lignes.map((r) => { const x = parRef.get(r.ref) || {};
         return [r.ref, x.commune || "", nf.format(x.contenance_m2 || 0), r.rpg && r.rpg.vigne_m2 != null ? nf.format(r.rpg.vigne_m2) : "—",
           r.erreur ? "sans réponse" : ((r.appellations || {}).liste || []).map((a) => a.appellation + " " + Math.round(a.part * 100) + " %").join(", ")]; }), [2, 3], [17, 15, 12, 12, 44]));
+    }
 
     /* envoi 137 (07/12/2026, JFD : « ok pour 2 ») : les plans colorisés A3 produits par PAINT, en annexe, une page à l'italienne par plan
        (image tirée du PDF par VITIS avant la construction). Sans plan produit : une ligne qui le dit, pour qu'on sache où les trouver. */
