@@ -75,6 +75,13 @@ async function table(sql) {
     id bigserial PRIMARY KEY, siren text NOT NULL, le timestamptz NOT NULL DEFAULT now(), le_texte text NOT NULL, qui text NOT NULL DEFAULT '',
     geste text NOT NULL, detail text NOT NULL DEFAULT '{}', precedent text NOT NULL DEFAULT '', empreinte text NOT NULL)`;
   await sql`CREATE INDEX IF NOT EXISTS vitis_journal_siren ON vitis_journal (siren, id)`;
+  // 10/12/2026 (envoi 161, demande de JFD : « reprendre là où on avait laissé le dossier ») : ENREGISTREMENT DE LA DERNIÈRE
+  // ANALYSE — réponses des sources, compressées par la page, en morceaux (les fonctions Vercel plafonnent à 4,5 Mo par échange).
+  // À la réouverture, la page rejoue l'analyse sur cet enregistrement, sans réinterroger les sources. Une ligne par morceau ;
+  // un nouvel enregistrement remplace l'ancien. Le morceau -1 garde l'état des risques commandé après coup.
+  await sql`CREATE TABLE IF NOT EXISTS vitis_reprises (
+    siren text NOT NULL, part integer NOT NULL, parts integer NOT NULL, version_n integer, cree_le timestamptz NOT NULL DEFAULT now(),
+    contenu text NOT NULL DEFAULT '', PRIMARY KEY (siren, part))`;
   _table = true;
 }
 const nomDe = (qui) => { const p = (qui && qui.personne) || {}; return [p.prenom, p.nom].filter(Boolean).join(' ').slice(0, 120); };
@@ -321,6 +328,16 @@ async function dossiers(req, res, qui) {
       const r = await sql`SELECT maj_le, donnees FROM vitis_lectures WHERE siren = ${siren}`;
       return res.status(200).json({ lectures: r.length ? r[0].donnees : null, maj_le: r.length ? r[0].maj_le : null });
     }
+    if (req.method === 'GET' && req.query.reprise != null) {   // envoi 161
+      const siren = String(req.query.reprise).replace(/\s/g, '');
+      if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
+      const part = Number.parseInt(req.query.part ?? '0', 10) || 0;
+      const r = await sql`SELECT part, parts, version_n, cree_le, contenu FROM vitis_reprises WHERE siren = ${siren} AND part = ${part}`;
+      if (!r.length) return res.status(200).json({ reprise: null });
+      if (part === 0) { const n = await sql`SELECT count(*)::int AS n FROM vitis_reprises WHERE siren = ${siren} AND part >= 0`;
+        if (n[0].n !== r[0].parts) return res.status(200).json({ reprise: null, motif: 'enregistrement incomplet' }); }
+      return res.status(200).json({ reprise: r[0] });
+    }
     if (req.method === 'GET' && req.query.versions != null) {
       const siren = String(req.query.versions).replace(/\s/g, '');
       if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
@@ -390,6 +407,16 @@ async function dossiers(req, res, qui) {
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
     if (c && c.action === 'groupes') return groupes(sql, siren, c, auteur, res);   // envoi 149
+    if (c && c.action === 'reprise') {   // envoi 161 : un morceau de l'enregistrement de la dernière analyse
+      const part = Number.isInteger(c.part) ? c.part : NaN, parts = Number.isInteger(c.parts) ? c.parts : NaN, contenu = String(c.contenu || '');
+      if (!(part >= -1 && part < 40) || !(parts >= 1 && parts <= 40) || part >= parts) return res.status(400).json({ erreur: 'morceau illisible' });
+      if (contenu.length > 3500000) return res.status(413).json({ erreur: 'morceau trop volumineux' });
+      const n = Number.isInteger(c.version_n) ? c.version_n : null;
+      if (part === 0) await sql`DELETE FROM vitis_reprises WHERE siren = ${siren} AND part >= 0`;
+      await sql`INSERT INTO vitis_reprises (siren, part, parts, version_n, contenu) VALUES (${siren}, ${part}, ${parts}, ${n}, ${contenu})
+        ON CONFLICT (siren, part) DO UPDATE SET parts = EXCLUDED.parts, version_n = EXCLUDED.version_n, contenu = EXCLUDED.contenu, cree_le = now()`;
+      return res.status(200).json({ ok: true, part });
+    }
     if (c && c.action === 'retrait') {
       // envoi 160 (10/12/2026, arbitrage de JFD) : RETRAIT DE L'HISTORIQUE, réservé à l'administrateur général (reconnu par
       // CARNET, jamais par la page). Rien n'est effacé : le dossier, ses versions, notes et lectures restent en base ;
@@ -593,7 +620,7 @@ export default async function handler(req, res) {
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
-    || req.query?.notes != null || req.query?.note != null || req.query?.lectures != null || req.query?.journal != null || req.query?.reunion != null) return dossiers(req, res, qui);
+    || req.query?.notes != null || req.query?.note != null || req.query?.lectures != null || req.query?.reprise != null || req.query?.journal != null || req.query?.reunion != null) return dossiers(req, res, qui);
   const q = String(req.query?.q ?? '').trim();
   if (q.length < 2) return res.status(400).json({ erreur: 'q requis (2 caractères minimum)' });
 
