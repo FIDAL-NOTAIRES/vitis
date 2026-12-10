@@ -90,6 +90,18 @@
   .hist-d:hover,.hist-d:focus-visible{background:var(--bordeaux-clair);border-color:var(--trait)}
   .hist-nom{font:600 13.5px Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .hist-info{grid-column:1;font-size:11.5px;color:var(--gris)}
+  /* envoi 160 : retrait de l'historique (administrateur général) */
+  .hist-li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 2px}
+  .hist-li.retire .hist-nom{color:var(--gris)}
+  .hist-sup,.hist-ret{all:unset;cursor:pointer;color:var(--gris);padding:6px;border-radius:6px;font-size:12px;opacity:.55}
+  .hist-li:hover .hist-sup,.hist-sup:focus-visible{opacity:1}
+  .hist-sup:hover{color:#B3261E;background:var(--bordeaux-clair)}
+  .hist-ret{opacity:1;border:1px solid var(--trait);padding:3px 8px}.hist-ret:hover{background:var(--bordeaux-clair)}
+  .hist-conf{grid-column:1 / -1;margin:2px 0 6px;padding:9px 10px;border:1px solid #E3A8A3;border-radius:8px;background:rgba(179,38,30,.06);font-size:12.5px;line-height:1.4}
+  .hist-conf-b{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .hist-conf .b{padding:6px 10px;font-size:12.5px}
+  .hist-conf .b.rouge{background:#B3261E;border-color:#B3261E;color:#fff}
+  .hist-bascule{all:unset;cursor:pointer;display:block;font-size:12px;color:var(--bordeaux);text-decoration:underline;margin:0 0 6px}
   .hist-pastilles{grid-column:2;grid-row:1 / span 2;display:flex;gap:3px;align-items:center}
   .hist-pastilles i{font-style:normal;font-size:11px;font-weight:700;border-radius:999px;padding:1px 7px;color:#fff}
   .hist-pastilles .p-orange{background:#B25F00}.hist-pastilles .p-jaune{background:#C9A000;color:#2b2000}
@@ -3682,7 +3694,7 @@ function brouillon(dest, relance, rejoue){
    dossiers déjà ouverts qui correspondent (fond bordeaux clair, « dossier existant »), puis les sociétés de l'annuaire.
    Nouveau dossier : notaire responsable (toujours le notaire, choisi à l'ouverture) et choix note express / audit complet.
    « Vous » : nom saisi une fois sur ce poste, en attendant CARNET, pour reconnaître vos dossiers (choix de Claude). */
-const HIST = {liste: [], charge: false, erreur: null};
+const HIST = {liste: [], tous: [], admin: false, retires: false, confirmer: null, charge: false, erreur: null};
 /* envoi 65 (04/12/2026, arbitrage de JFD, 21 h 17) : la case « VOUS » DISPARAÎT. Le dossier porte deux personnes, choisies dans
    CARNET : le NOTAIRE et le COLLABORATEUR (obligatoire, avec le choix « Sans collaborateur »). Les courriels et les notes sont
    signés par le collaborateur du dossier, ou par le notaire s'il n'y a pas de collaborateur ; « Sans collaborateur » : les
@@ -3737,7 +3749,8 @@ async function chargerHistorique(){
   try{
     const r = await accesAppel("/api/entreprises?dossier=liste"); const d = await r.json();
     if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
-    HIST.liste = d.dossiers || []; HIST.erreur = null;
+    HIST.tous = d.dossiers || []; HIST.admin = !!d.admin; HIST.erreur = null;
+    HIST.liste = HIST.tous.filter((x) => !x.retire);   /* envoi 160 : les dossiers retirés sortent de l'historique */
   }catch(x){ HIST.erreur = x.message || String(x); }
   HIST.charge = true; afficherHistorique(); proposerDossiers();
   /* envoi 153 : lien direct du courriel de synthèse du jeudi — https://…/#dossier-SIREN ouvre ce dossier (sous connexion) */
@@ -3745,9 +3758,21 @@ async function chargerHistorique(){
 }
 function ligneDossier(d){
   const c = d.compte || {}, n = (d.contacts || {}).notaire || {}, quand = d.dernier_acces || d.maj_le;
-  return '<li><button type="button" class="hist-d" data-siren="' + echap(d.siren) + '"><span class="hist-nom">' + echap(d.denomination || d.siren) + "</span>"
+  /* envoi 160 : administrateur général seul — corbeille (retrait) ou « Rétablir » ; confirmation dépliée sous la ligne */
+  if(HIST.admin){
+    const nom = echap(d.denomination || d.siren), s = echap(d.siren);
+    const conf = HIST.confirmer === d.siren ? '<div class="hist-conf" role="alert">Retirer le dossier <b>' + nom + '</b> de l’historique ? Il disparaît de la liste, de la note de réunion et de la synthèse du jeudi ; rien n’est effacé et vous pourrez le rétablir.'
+      + '<div class="hist-conf-b"><button type="button" class="b rouge" data-retirer-ok="' + s + '">Confirmer le retrait</button><button type="button" class="b" data-retirer-non>Annuler</button></div></div>' : "";
+    const geste = d.retire ? '<button type="button" class="hist-ret" data-retablir="' + s + '" title="Rétablir dans l’historique">Rétablir</button>'
+      : '<button type="button" class="hist-sup" data-retirer="' + s + '" title="Retirer de l’historique" aria-label="Retirer ' + nom + ' de l’historique"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg></button>';
+    return '<li class="hist-li' + (d.retire ? " retire" : "") + '">' + ligneBouton(d, c, n, quand) + geste + conf + "</li>";
+  }
+  return '<li>' + ligneBouton(d, c, n, quand) + "</li>";
+}
+function ligneBouton(d, c, n, quand){
+  return '<button type="button" class="hist-d" data-siren="' + echap(d.siren) + '"><span class="hist-nom">' + echap(d.denomination || d.siren) + "</span>"
     + '<span class="hist-info">' + (quand ? "ouvert le " + new Date(quand).toLocaleDateString("fr-FR") : "") + ([n.prenom, n.nom].filter(Boolean).length ? " · " + echap([n.prenom, n.nom].filter(Boolean).join(" ")) : "") + "</span>"
-    + '<span class="hist-pastilles">' + (c.orange ? '<i class="p-orange" title="pièces non demandées">' + c.orange + "</i>" : "") + (c.jaune ? '<i class="p-jaune" title="pièces demandées en attente">' + c.jaune + "</i>" : "") + e94PastilleDelai(d) + "</span></button></li>";
+    + '<span class="hist-pastilles">' + (c.orange ? '<i class="p-orange" title="pièces non demandées">' + c.orange + "</i>" : "") + (c.jaune ? '<i class="p-jaune" title="pièces demandées en attente">' + c.jaune + "</i>" : "") + e94PastilleDelai(d) + "</span></button>";
 }
 function afficherHistorique(){
   const z = $("historique"); if(!z) return;
@@ -3758,14 +3783,36 @@ function afficherHistorique(){
   const sel = $("hist-notaire"), choix = sel.value, noms = [...new Set(HIST.liste.map(nomN).filter(Boolean))].sort((a, b) => a.localeCompare(b, "fr"));
   sel.innerHTML = '<option value="">Tous les notaires (' + HIST.liste.length + ")</option>" + noms.map((n) => '<option value="' + echap(n) + '"' + (n === choix ? " selected" : "") + ">" + echap(n) + " (" + HIST.liste.filter((d) => nomN(d) === n).length + ")</option>").join("");
   const fq = sansAcc($("hist-q").value.trim()), fn = noms.includes(choix) ? choix : "";
-  const m = "", autres = [], mien = HIST.liste.filter((d) => (!fn || nomN(d) === fn) && (!fq || sansAcc(d.denomination || "").includes(fq) || String(d.siren).includes(fq.replace(/\s/g, "")) || sansAcc(String((d.ouverture || {}).kivia || "")).includes(fq)));
-  z.innerHTML = (HIST.liste.length ? (mien.length ? "" : '<p class="aide">Aucun dossier ne répond à ce filtre.</p>') : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
+  const base = HIST.admin && HIST.retires ? HIST.tous.filter((x) => x.retire) : HIST.liste;
+  const m = "", autres = [], mien = base.filter((d) => (!fn || nomN(d) === fn) && (!fq || sansAcc(d.denomination || "").includes(fq) || String(d.siren).includes(fq.replace(/\s/g, "")) || sansAcc(String((d.ouverture || {}).kivia || "")).includes(fq)));
+  const nbRet = HIST.tous.filter((x) => x.retire).length;
+  const bascule = HIST.admin && (nbRet || HIST.retires) ? '<button type="button" class="hist-bascule" id="hist-retires">' + (HIST.retires ? "← Revenir à l’historique" : "Dossiers retirés (" + nbRet + ")") + "</button>" : "";
+  if(HIST.retires) { z.innerHTML = bascule + (mien.length ? '<div class="hist-t">Dossiers retirés</div><ul class="hist-l">' + mien.map(ligneDossier).join("") + "</ul>" : '<p class="aide">Aucun dossier retiré.</p>'); histEvenements(z); return; }
+  z.innerHTML = bascule + (HIST.liste.length ? (mien.length ? "" : '<p class="aide">Aucun dossier ne répond à ce filtre.</p>') : '<p class="aide">Aucun dossier ouvert pour l’instant.</p>')
     + (mien.length ? '<div class="hist-t">' + (m ? "Vos dossiers" : "Dossiers") + "</div><ul class=\"hist-l\">" + mien.map(ligneDossier).join("") + "</ul>" : (m && HIST.liste.length ? '<p class="aide">Aucun dossier à votre nom.</p>' : ""))
     + (autres.length ? '<details class="hist-equipe"><summary>Dossiers de l’équipe (' + autres.length + ")</summary><ul class=\"hist-l\">" + autres.map(ligneDossier).join("") + "</ul></details>" : "");
+  histEvenements(z);
+}
+function histEvenements(z){
   z.querySelectorAll("[data-siren]").forEach((b) => b.addEventListener("click", () => rouvrir(b.dataset.siren)));
+  const rb = z.querySelector("#hist-retires"); if(rb) rb.addEventListener("click", () => { HIST.retires = !HIST.retires; HIST.confirmer = null; afficherHistorique(); });
+  z.querySelectorAll("[data-retirer]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); HIST.confirmer = b.dataset.retirer; afficherHistorique(); }));
+  z.querySelectorAll("[data-retirer-non]").forEach((b) => b.addEventListener("click", () => { HIST.confirmer = null; afficherHistorique(); }));
+  z.querySelectorAll("[data-retirer-ok]").forEach((b) => b.addEventListener("click", () => retraitDossier(b.dataset.retirerOk, true, b)));
+  z.querySelectorAll("[data-retablir]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); retraitDossier(b.dataset.retablir, false, b); }));
+}
+async function retraitDossier(siren, retirer, bouton){
+  if(bouton){ bouton.disabled = true; bouton.textContent = retirer ? "Retrait…" : "Rétablissement…"; }
+  try{
+    const r = await accesAppel("/api/entreprises", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({action: "retrait", siren, retirer})});
+    const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.erreur || "erreur " + r.status);
+    HIST.confirmer = null;
+    if(retirer && ETAT.dossier && ETAT.societe && ETAT.societe.siren === siren && typeof allerA === "function") allerA(1);
+    await chargerHistorique();
+  }catch(x){ if(bouton){ bouton.disabled = false; bouton.textContent = retirer ? "Confirmer le retrait" : "Rétablir"; } alert("Retrait impossible : " + (x.message || x)); }
 }
 function rouvrir(siren){
-  const d = HIST.liste.find((x) => x.siren === siren); if(!d) return;
+  const d = HIST.liste.find((x) => x.siren === siren) || (HIST.admin ? HIST.tous.find((x) => x.siren === siren) : null); if(!d) return;
   choisir({siren: d.siren, denomination: d.denomination || d.siren, siege: d.siege || "", dirigeants: []});
 }
 /* la barre de saisie : les dossiers existants d'abord, pendant la frappe */
