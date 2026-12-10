@@ -7257,12 +7257,16 @@ function geCepAnneau(){
       + '<text x="50" y="48" text-anchor="middle" font-size="13" font-family="Georgia,serif" fill="currentColor">' + ha(R.totM2) + '</text><text x="50" y="61" text-anchor="middle" font-size="8" fill="currentColor" opacity=".7">ha plantés</text></svg>'
       + '<ul>' + R.parts.map((x) => '<li><i style="background:' + x.col + '"></i><span>' + echap(x.c) + "</span><b>" + Math.round(x.p * 100) + " %</b></li>").join("") + "</ul></div>";
   } else h += '<p class="ge-cep-manque">Relevé du casier viticole (CVI) non déposé : la répartition par cépage n’est pas disponible. Déposez-le dans l’onglet Encépagement.</p>';
-  h += '<details class="ge-cep-prix"' + (GE.cepPrixOuvert ? " open" : "") + '><summary>Prix moyens ' + (R.cvi && R.base.startsWith("par cépage") ? "par cépage" : "par appellation") + " sur la zone</summary>";
+  /* 10/12/2026 13 h 45-13 h 51 (JFD, vocal) : avec le CVI, ventilation par cépage selon le relevé, seule ; sans le CVI, déroulant replié
+     « Prix à l'hectare par appellation », projection d'après la situation cadastrale des parcelles, et en tête « Seul le CVI fait foi ». */
+  const parCep = R.cvi && R.base.startsWith("par cépage");
+  h += '<details class="ge-cep-prix"' + (GE.cepPrixOuvert ? " open" : "") + '><summary>Prix à l’hectare ' + (parCep ? "par cépage" : "par appellation") + "</summary>";
+  if(!R.cvi) h += '<p class="ge-cep-manque"><b>Seul le relevé du casier viticole (CVI) fait foi.</b> En son absence, projection d’après la situation cadastrale des parcelles (délimitation INAO) et le barème officiel.</p>';
   if(!R.prix.length) h += '<p class="aide">' + (ETAT.valorisation ? "Aucune parcelle évaluée au barème." : "Disponible après l’analyse (valorisation au barème).") + "</p>";
-  else h += (R.cvi ? "" : '<p class="ge-cep-manque">Sans relevé du casier : prix par appellation, tirés des bases (délimitation et barème).</p>')
+  else h += (R.cvi && !parCep ? '<p class="ge-cep-manque">Parcelles du relevé non retrouvées au barème : prix par appellation.</p>' : "")
     + '<table><thead><tr><th>' + (R.base.startsWith("par cépage") ? "Cépage" : "Appellation") + '</th><th class="n">Prix moyen à l’ha</th></tr></thead><tbody>'
     + R.prix.map((x) => '<tr' + (x.app ? ' title="' + echap(x.app.join(" ; ")) + '"' : "") + "><td>" + echap(x.nom) + '<small>' + ha(x.m2) + ' ha</small></td><td class="n">' + kE(x.bas) + " – " + kE(x.haut) + "</td></tr>").join("") + "</tbody></table>"
-    + '<p class="aide">' + echap(R.bareme || "Barème indicatif de la valeur vénale des vignes") + " : fourchettes par appellation, moyenne pondérée par les surfaces " + (R.base.startsWith("par cépage") ? "plantées de chaque cépage" : "évaluées") + ". Indication de zone, et non prix de marché propre au cépage.</p>";
+    + '<p class="aide">' + echap(R.bareme || "Barème indicatif de la valeur vénale des vignes") + " : fourchettes par appellation, moyenne pondérée par les surfaces " + (parCep ? "plantées de chaque cépage. Indication de zone, et non prix de marché propre au cépage." : "évaluées. Indication de zone, et non prix de marché.") + "</p>";
   h += "</details>";
   z.innerHTML = h;
   const d = z.querySelector(".ge-cep-prix"); if(d) d.addEventListener("toggle", () => { GE.cepPrixOuvert = d.open; });
