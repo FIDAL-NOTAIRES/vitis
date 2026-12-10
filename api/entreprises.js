@@ -309,7 +309,7 @@ async function dossiers(req, res, qui) {
     if (req.method === 'GET' && req.query.reunion != null) {
       const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'ouverture' AS ouverture,
           donnees->'pieces' AS pieces, donnees->'compte' AS compte, donnees->'compteur' AS compteur, donnees->>'mode' AS mode
-        FROM vitis_dossiers ORDER BY denomination LIMIT 500`;
+        FROM vitis_dossiers WHERE donnees->'retire' IS NULL ORDER BY denomination LIMIT 500`;   // envoi 160 : sans les dossiers retirés
       const depuis = new Date(Date.now() - 8 * 864e5).toISOString();
       const j = await sql`SELECT siren, le, qui, geste, detail FROM vitis_journal WHERE le >= ${depuis}::timestamptz
         AND geste IN ('divergence levée', 'information validée à la main', 'notaire alerté', 'notaire non alerté', 'version définitive validée par le notaire', 'validation de la version définitive retirée', 'sortie client autorisée par le notaire', 'sortie client refusée par le notaire') ORDER BY id`;
@@ -348,9 +348,11 @@ async function dossiers(req, res, qui) {
     if (req.method === 'GET' && req.query.dossier === 'liste') {
       // 04/12/2026 (envoi 47) : historique de l'écran d'accueil — tous les dossiers de l'équipe, les plus récemment ouverts en tête
       const r = await sql`SELECT siren, denomination, ouvert_le, maj_le, donnees->'contacts' AS contacts, donnees->'compte' AS compte,
-          donnees->>'dernier_acces' AS dernier_acces, donnees->>'siege' AS siege, donnees->'ouverture' AS ouverture
+          donnees->>'dernier_acces' AS dernier_acces, donnees->>'siege' AS siege, donnees->'ouverture' AS ouverture,
+          donnees->'retire' AS retire
         FROM vitis_dossiers ORDER BY COALESCE((donnees->>'dernier_acces')::timestamptz, maj_le) DESC LIMIT 500`;
-      return res.status(200).json({ dossiers: r });
+      // envoi 160 : les dossiers retirés restent rendus (filtre « Dossiers retirés » de l'administrateur) ; la page les écarte
+      return res.status(200).json({ dossiers: r, admin: !!qui.admin });
     }
     if (req.method === 'GET') {
       const siren = String(req.query.dossier || '').replace(/\s/g, '');
@@ -388,6 +390,19 @@ async function dossiers(req, res, qui) {
     const siren = String((c && c.siren) || '').replace(/\s/g, '');
     if (!/^\d{9}$/.test(siren)) return res.status(400).json({ erreur: 'SIREN illisible' });
     if (c && c.action === 'groupes') return groupes(sql, siren, c, auteur, res);   // envoi 149
+    if (c && c.action === 'retrait') {
+      // envoi 160 (10/12/2026, arbitrage de JFD) : RETRAIT DE L'HISTORIQUE, réservé à l'administrateur général (reconnu par
+      // CARNET, jamais par la page). Rien n'est effacé : le dossier, ses versions, notes et lectures restent en base ;
+      // « rétablir » le fait réapparaître. Le geste est inscrit au journal chaîné.
+      if (!qui.admin) return res.status(403).json({ erreur: 'Retrait réservé à l’administrateur général.' });
+      const retirer = c.retirer !== false;
+      const r = retirer
+        ? await sql`UPDATE vitis_dossiers SET donnees = jsonb_set(donnees, '{retire}', ${JSON.stringify({ le: new Date().toISOString(), par: auteur })}::jsonb) WHERE siren = ${siren} RETURNING siren, denomination`
+        : await sql`UPDATE vitis_dossiers SET donnees = donnees - 'retire' WHERE siren = ${siren} RETURNING siren, denomination`;
+      if (!r.length) return res.status(404).json({ erreur: 'dossier introuvable' });
+      const j = await journaliser(sql, siren, auteur, retirer ? 'dossier retiré de l’historique par l’administrateur' : 'dossier rétabli dans l’historique par l’administrateur', { denomination: r[0].denomination || '' });
+      return res.status(200).json({ siren, retire: retirer, journal: j && j.erreur ? { erreur: j.erreur } : undefined });
+    }
     if (c && c.action === 'lectures') {
       const l = c.donnees && typeof c.donnees === 'object' ? c.donnees : {}, t = JSON.stringify(l);
       if (t.length > 3500000) return res.status(413).json({ erreur: 'lectures trop volumineuses' });
@@ -404,6 +419,8 @@ async function dossiers(req, res, qui) {
     const ancien = await sql`SELECT donnees FROM vitis_dossiers WHERE siren = ${siren}`;
     // envoi 149 : les groupes ne s'écrivent que par l'action « groupes » ; une page restée ouverte ne peut pas les écraser
     if (ancien.length && ancien[0].donnees && ancien[0].donnees.groupes) donnees.groupes = ancien[0].donnees.groupes; else delete donnees.groupes;
+    // envoi 160 : le retrait ne s'écrit que par l'action « retrait » ; l'enregistrement ordinaire le garde tel quel
+    if (ancien.length && ancien[0].donnees && ancien[0].donnees.retire) donnees.retire = ancien[0].donnees.retire; else delete donnees.retire;
     const r = await sql`INSERT INTO vitis_dossiers (siren, denomination, donnees) VALUES (${siren}, ${String(c.denomination || '')}, ${JSON.stringify(donnees)}::jsonb)
       ON CONFLICT (siren) DO UPDATE SET denomination = EXCLUDED.denomination, donnees = EXCLUDED.donnees, maj_le = now()
       RETURNING siren, ouvert_le, maj_le`;
@@ -536,7 +553,7 @@ async function syntheseEquipe(res, q) {
   const noms = new Set([sansAccentS(associe)]);
   if (pA) { noms.add(sansAccentS(pA.initiales)); noms.add(sansAccentS(pA.prenom + ' ' + pA.nom)); noms.add(sansAccentS(pA.nom)); }
   const estAssocie = (n) => n && [n.initiales, [n.prenom, n.nom].filter(Boolean).join(' '), n.nom].some((x) => x && noms.has(sansAccentS(x)));
-  const lignes = await sql`SELECT siren, denomination, ouvert_le, donnees FROM vitis_dossiers ORDER BY denomination LIMIT 500`;
+  const lignes = await sql`SELECT siren, denomination, ouvert_le, donnees FROM vitis_dossiers WHERE donnees->'retire' IS NULL ORDER BY denomination LIMIT 500`;   // envoi 160 : sans les dossiers retirés
   const urlBase = String(process.env.VITIS_URL || 'https://vitis-pi.vercel.app').replace(/\/+$/, '');
   const parCollab = new Map(); let nb = 0;
   for (const d of lignes) {
