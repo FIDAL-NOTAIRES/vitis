@@ -577,8 +577,21 @@
     body.impression-plan section{border:0;padding:0}
     body.impression-plan .titre-impression{display:block;font:600 16px Georgia,serif;margin:0 0 6px}
     body.impression-plan .carte{height:170mm;border:1px solid #999}
-    @page{size:A4 landscape;margin:10mm}
+    @page{size:A4 landscape;margin:8mm}
   }
+  /* envoi 166 (10/12/2026, JFD : « quand je clique sur Imprimer le plan, je veux que ce soit sur un seul A4 ») : pendant l'impression,
+     seul le bloc carte reste affiché (titre, carte, mention des fonds), au format d'un A4 paysage, quelle que soit la disposition
+     de l'écran (grand écran à trois colonnes compris) ; la carte est recalculée à cette taille AVANT l'impression */
+  body.impr-a4{background:#fff !important;color:#000;margin:0}
+  body.impr-a4 .impr-cache,body.impr-a4 #carte-bloc>summary,body.impr-a4 #carte-bloc .pas-imprime,body.impr-a4 #legende-carte,
+  body.impr-a4 #carte .leaflet-control-zoom,body.impr-a4 #carte .leaflet-control-layers,body.impr-a4 #carte .ge-plein{display:none !important}
+  body.impr-a4 .impr-chemin{display:block !important;position:static !important;width:auto !important;max-width:none !important;min-height:0 !important;height:auto !important;
+    margin:0 !important;padding:0 !important;border:0 !important;box-shadow:none !important;background:#fff !important;overflow:visible !important;transform:none !important}
+  body.impr-a4 #carte-bloc{width:275mm !important;margin:0 auto !important}
+  body.impr-a4 #carte-bloc .titre-impression{display:block;font:600 13px/1.3 Georgia,serif;margin:0 0 3mm;color:#000}
+  body.impr-a4 #carte{width:275mm !important;height:160mm !important;border:1px solid #999;margin:0}
+  body.impr-a4 #carte-bloc .aide{font-size:9px;line-height:1.3;margin:2mm 0 0;color:#333}
+  @media print{body.impr-a4 #carte-bloc{break-inside:avoid;page-break-inside:avoid}}
   [hidden]{display:none !important}
   /* envoi 4 : boîte de choix des fonds du plan lisible en thème sombre */
   .leaflet-control-layers{background:#fff !important;color:#1E1418 !important;border-radius:8px !important}
@@ -3011,11 +3024,23 @@ $("b-imprimer").addEventListener("click", () => {
   if(!ETAT.carte) return;
   const k = $("plan-commune").value, e = k && ETAT.communesPlan.get(k);
   $("titre-impression").textContent = "VITIS — " + (ETAT.societe ? ETAT.societe.denomination + " (SIREN " + ETAT.societe.siren + ")" : "") + (e ? " — " + e.nom : "") + " — plan de travail du " + new Date().toLocaleDateString("fr-FR");
-  document.body.classList.add("impression-plan");
+  document.body.classList.add("impression-plan"); imprPreparer(); window.scrollTo(0, 0);
   ETAT.carte.invalidateSize(); cadrer();
-  setTimeout(() => window.print(), 700);   /* le temps que les tuiles se chargent à la taille de la page */
+  setTimeout(() => window.print(), 900);   /* le temps que les tuiles se chargent à la taille de la page */
 });
-window.addEventListener("afterprint", () => { document.body.classList.remove("impression-plan"); if(ETAT.carte){ ETAT.carte.invalidateSize(); cadrer(); } });
+/* envoi 166 : ne garder que le chemin qui mène au bloc carte ; tout le reste est masqué le temps de l'impression */
+function imprPreparer(){
+  document.body.classList.add("impr-a4");
+  for(let e = $("carte-bloc"); e && e !== document.body; e = e.parentElement){
+    e.classList.add("impr-chemin");
+    [...e.parentElement.children].forEach((x) => { if(x !== e && !/^(SCRIPT|STYLE|LINK)$/.test(x.tagName)) x.classList.add("impr-cache"); });
+  }
+}
+function imprDefaire(){
+  document.body.classList.remove("impr-a4");
+  document.querySelectorAll(".impr-chemin,.impr-cache").forEach((x) => x.classList.remove("impr-chemin", "impr-cache"));
+}
+window.addEventListener("afterprint", () => { document.body.classList.remove("impression-plan"); imprDefaire(); if(ETAT.carte){ ETAT.carte.invalidateSize(); cadrer(); } });
 
 /* motifs d'écart d'une parcelle */
 /* envoi 26 bis (01/12/2026), point « toujours prêt » du 13/11 : codes de droit du fichier des propriétaires (champ ccodro de la DGFiP,
