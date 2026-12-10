@@ -786,6 +786,18 @@
   @media (min-width:1280px){ .ge .onglets{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));overflow:visible} .ge .onglets .onglet{min-width:0} }
   .ge .qui > .b[hidden]{display:none}
   .ge .pendant{margin:0}
+  /* envoi 170 (10/12/2026, JFD : « l'agencement n'est pas bon ») : dans la colonne de gauche du grand écran, les actions du dossier
+     passent sur une seule colonne — titre seul sur sa ligne, « Pièces » puis « Dossier » l'un sous l'autre, boutons pleine largeur
+     sur une ou deux lignes ; le bloc y est déplacé hors de son voisin d'origine, d'où le choix pastille / titre par :has */
+  .ge .pendant{display:block;padding:0;border:0;background:none}
+  .ge .pendant .pendant-t{display:block;margin:0 0 8px}
+  .ge .pendant .pt-fini{font-size:17px}
+  .ge .pendant .pt-pendant{font-size:11.5px;padding:4px 11px 4px 10px;margin-bottom:4px}
+  body:has(.encours.fini) .ge .pendant .pt-pendant,body:has(.encours[hidden]) .ge .pendant .pt-pendant,body:has(.encours:not(.fini):not([hidden])) .ge .pendant .pt-fini{display:none}
+  .ge .pendant-g{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:0}
+  .ge .pendant-g + .pendant-g{border-left:0;padding-left:0;border-top:1px solid var(--trait);padding-top:10px;margin-top:10px}
+  .ge .pendant-s{font-size:13px;margin:0 0 2px}
+  .ge .pendant button{justify-content:flex-start;text-align:left;min-height:36px;padding:6px 12px;font-size:13.5px}
   .ge .syn-fams{flex-direction:column;flex-wrap:nowrap;gap:5px}
   .ge .syn-fams button{width:100%;justify-content:flex-start;border-radius:9px;padding:6px 10px;font-size:13px}
   .ge .syn-fams button .nb{margin-left:auto}
