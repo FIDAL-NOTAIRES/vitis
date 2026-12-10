@@ -680,6 +680,8 @@
   .hist-pastilles .p-delai{background:var(--carmin)}.hist-pastilles .p-delai.j15{background:#B25F00}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .v-canard{--vc:#45B8B0}:root:not([data-theme="light"]) .v-jaune{--vc:#E0B93A}:root:not([data-theme="light"]) .v-orange{--vc:#E58A3C}:root:not([data-theme="light"]) .v-carmin{--vc:#E4607A}}
   :root[data-theme="dark"] .v-canard{--vc:#45B8B0}:root[data-theme="dark"] .v-jaune{--vc:#E0B93A}:root[data-theme="dark"] .v-orange{--vc:#E58A3C}:root[data-theme="dark"] .v-carmin{--vc:#E4607A}
+  /* envoi 159 (10/12/2026, JFD) : présentation propre aux grands écrans (PC), choisie d'office selon la largeur ; téléphone et écrans étroits inchangés */
+  @media (min-width:1280px){main{max-width:min(1600px,94vw)}header{width:calc(min(1600px,94vw) - 32px)}.carte{height:680px}}
 </style>
 <!-- envoi 74 (07/12/2026, arbitrages JFD du 06/12 et choix « B avec l’anneau » du 07/12) : onglet Synthèse refondu (barre du
      dossier avec anneau des pièces reçues, pièces qu’on n’a pas encore à gauche, sept familles à droite ; le reste dans les
