@@ -603,10 +603,18 @@ async function syntheseEquipe(res, q) {
     const points = (E ? (E.points || []) : []).map((x) => x.lib + ' : ' + (x.grave ? 'discordance' : 'point en cours'));
     if (pieces) points.push(plurS(pieces, 'pièce à obtenir', 'pièces à obtenir') + (k.jaune ? ' (dont ' + k.jaune + ' demandée' + (k.jaune > 1 ? 's' : '') + ', non reçue' + (k.jaune > 1 ? 's' : '') + ')' : ''));
     if (cpt.accord && cpt.accord.refus) points.push('Sortie client refusée par le notaire');
-    const col = C.collaborateur || {}, nomCol = col.sans ? '' : [col.prenom, col.nom].filter(Boolean).join(' '), cle = sansAccentS(nomCol) || '—';
-    if (!parCollab.has(cle)) { const p = nomCol ? trouverPersonneS(personnes, nomCol) : null;
-      parCollab.set(cle, { nom: p ? (p.prenom + ' ' + p.nom).trim() : (nomCol || 'Sans collaborateur désigné'), courriel: (p && p.courriel) || col.courriel || null, dossiers: [] }); }
-    parCollab.get(cle).dossiers.push({ reference: d.siren, denomination: d.denomination || '', ligne, points, lien: urlBase + '/#dossier-' + d.siren });
+    // envoi 172 (10/12/2026, JFD : « oui », le deuxième collaborateur retrouve aussi ses dossiers) : le dossier est rangé chez le
+    // collaborateur ET chez le deuxième collaborateur (contacts.collaborateur2, facultatif), marqué « deuxième collaborateur » chez ce dernier.
+    const ranger = (col, deuxieme) => {
+      const nomCol = col.sans ? '' : [col.prenom, col.nom].filter(Boolean).join(' '), cle = sansAccentS(nomCol) || '—';
+      if (deuxieme && cle === '—') return null;
+      if (!parCollab.has(cle)) { const p = nomCol ? trouverPersonneS(personnes, nomCol) : null;
+        parCollab.set(cle, { nom: p ? (p.prenom + ' ' + p.nom).trim() : (nomCol || 'Sans collaborateur désigné'), courriel: (p && p.courriel) || col.courriel || null, dossiers: [] }); }
+      parCollab.get(cle).dossiers.push({ reference: d.siren, denomination: d.denomination || '', ligne: ligne + (deuxieme ? ' — en deuxième collaborateur' : ''), points, lien: urlBase + '/#dossier-' + d.siren, ...(deuxieme ? { role: 'deuxième collaborateur' } : {}) });
+      return cle;
+    };
+    const cle1 = ranger(C.collaborateur || {}, false), col2 = C.collaborateur2 || {};
+    if ((col2.nom || col2.prenom) && sansAccentS([col2.prenom, col2.nom].filter(Boolean).join(' ')) !== cle1) ranger(col2, true);
   }
   const collaborateurs = [...parCollab.values()].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
   return res.status(200).json({ outil: 'VITIS', genere_le: new Date().toISOString(),
