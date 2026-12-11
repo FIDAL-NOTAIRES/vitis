@@ -38,6 +38,7 @@
 
 import { neon } from '@neondatabase/serverless';
 import { verifierPersonne } from './_acces.js';
+import { emettre, suite } from './_pistis.js';   // envoi 181 (11/12/2026) : rapport définitif enregistré sur PISTIS
 
 const API = 'https://recherche-entreprises.api.gouv.fr/search';
 
@@ -426,6 +427,20 @@ async function dossiers(req, res, qui) {
         RETURNING id, cree_le`;
       await journaliser(sql, siren, auteur, nature === 'client' ? 'note client tirée' : 'note interne tirée', { nom: String(c.nom || 'note').slice(0, 200), version: n });
       return res.status(200).json({ note: r[0] });
+    }
+    // envoi 181 (11/12/2026, arbitrages de JFD des 10 et 11/12) : le rapport DÉFINITIF, produit en PDF par la page, est enregistré
+    // sur PISTIS. Seuls le numéro (imprimé dans le QR), l'empreinte SHA-256 du PDF terminé et le type arrivent ici ; le serveur
+    // signe avec la clé de VITIS (PISTIS_CLE_PRIVEE) et transmet. Un rapport plus récent du même dossier et du même type fait
+    // passer les précédents à l'orange (« une version plus récente existe »). Chaque enregistrement est inscrit au journal.
+    if (c && c.action === 'pistis') {
+      const siren = String(c.siren || '').replace(/\s/g, ''), type = String(c.type || '');
+      if (!/^\d{9}$/.test(siren) || !['rapport', 'rapport-en'].includes(type)) return res.status(400).json({ erreur: 'SIREN et type requis' });
+      try {
+        const r = await emettre({ emetteur: 'vitis', numero: c.numero, empreinte: c.empreinte, genere_le: c.genere_le, site: suite('vitis', siren, type), type });
+        if (!r.deja) await journaliser(sql, siren, auteur, 'rapport définitif enregistré sur PISTIS',
+          { type, numero: String(c.numero).slice(0, 12) + '…', empreinte: String(c.empreinte), genere_le: c.genere_le, fichier: String(c.libelle || '').slice(0, 160) });
+        return res.status(200).json({ ok: true, deja: r.deja });
+      } catch (e) { return res.status(e.code === 'SANS_CLE' ? 503 : 502).json({ erreur: e.message, reessayer: Boolean(e.reessayer) }); }
     }
     if (c && c.action === 'version') {
       const siren = String(c.siren || '').replace(/\s/g, '');
