@@ -749,7 +749,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     LANG = annexes && annexes.lang === "en" ? "en" : "fr"; const EN = LANG === "en";
     outils = outils || (typeof document !== "undefined" ? OUTILS_NAVIGATEUR : null);
     const { Document, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ShadingType,
-            Header, Footer, PageNumber, PageBreak, HeadingLevel, ImageRun, PageOrientation } = d;
+            Header, Footer, PageNumber, PageBreak, HeadingLevel, ImageRun, PageOrientation, ExternalHyperlink } = d;
     /* envoi 143 : en anglais, chaque terme de droit français reçoit une courte explication à sa première occurrence (ordre de lecture) */
     const glossVu = new Set();
     const gloss = (x) => { if (!EN || !x) return x; GLOSS_EN.forEach(([re, ex], i) => { if (glossVu.has(i)) return; const m = x.match(re); if (!m) return;
@@ -818,6 +818,21 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     corps.push(p([t(L("Document de travail établi à partir de données publiques (fichier des propriétaires, délimitation parcellaire de l’INAO, registre parcellaire graphique, protections environnementales et patrimoniales). Les faits relevés le sont sans conclusion ; ils appellent les pièces réclamées au client."), { size: 18, italics: true, color: GRIS })], { align: AlignmentType.CENTER }));
     /* envoi 143 (JFD, 22 h 36) : surfaces gardées en ha, a, ca ; équivalence en acres indiquée en tête du rapport anglais */
     if (EN) corps.push(p([t("Areas are given in hectares (ha), ares (a) and centiares (ca), as in French land records: 1 hectare = 2.471 acres; 1 are = 100 m².", { size: 18, italics: true, color: GRIS, brut: true })], { align: AlignmentType.CENTER, before: 200 }));
+    /* envoi 181 (11/12/2026, arbitrages de JFD des 10 et 11/12) : rapport DÉFINITIF en PDF — code QR et lien de vérification PISTIS */
+    if (annexes && annexes.pistis && ImageRun) {
+      const P = annexes.pistis, sans = { style: BorderStyle.NONE }, aucun = { top: sans, bottom: sans, left: sans, right: sans }, LG = 9638;
+      corps.push(new Table({ width: { size: LG, type: WidthType.DXA }, columnWidths: [1900, LG - 1900], rows: [new TableRow({ cantSplit: true, children: [
+        new TableCell({ width: { size: 1900, type: WidthType.DXA }, borders: aucun, margins: { top: 0, bottom: 0, left: 0, right: 120 },
+          children: [new Paragraph({ children: [new ImageRun({ data: P.png, transformation: { width: 112, height: 112 } })] })] }),
+        new TableCell({ width: { size: LG - 1900, type: WidthType.DXA }, borders: aucun, margins: { top: 120, bottom: 0, left: 120, right: 0 }, children: [
+          p([t(EN ? "Check the authenticity of this report" : "Vérifier l’authenticité de ce rapport", { size: 20, bold: true, color: ACCENT, brut: true })], { after: 60 }),
+          p([t(EN ? "Scan the code or open " : "Scannez le code ou ouvrez ", { size: 17, color: GRIS, brut: true }),
+            ExternalHyperlink ? new ExternalHyperlink({ link: P.lien, children: [new TextRun({ text: EN ? "the FIDAL Notaires verification page" : "la page de vérification de FIDAL Notaires", font: POLICE, size: 17, color: "33838B", underline: {} })] })
+              : t(P.lien, { size: 17, color: GRIS, brut: true }),
+            t(EN ? ": it confirms the date of issue and, if you upload it, that this file has not been altered." : " : elle confirme la date d’émission et, si vous la déposez, que ce fichier n’a pas été modifié.", { size: 17, color: GRIS, brut: true })], { after: 60 }),
+          p([t((EN ? "Number: " : "Numéro : ") + P.numero, { size: 13, color: GRIS, brut: true })], { after: 0 })] }),
+      ] })] }));
+    }
     corps.push(new Paragraph({ children: [new PageBreak()] }));
     /* ---------- envoi 142 (07/12/2026, arbitrage vocal de JFD, 19 h 35-19 h 46) : EXECUTIVE SUMMARY en tête du rapport ----------
        Une page, avant le sommaire : périmètre ; verdict d'ensemble ; les trois alertes les plus lourdes (pastille de couleur, nombre,
