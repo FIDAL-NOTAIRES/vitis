@@ -5610,7 +5610,8 @@ async function lirePieces(fichiers){
       let r;
       try{ r = await window.VITIS_PIECES.lire(window.pdfjsLib, new Uint8Array(await f.arrayBuffer()), {progression: (t) => { etat("etat-cepages", t); if(enCours){ enCours.texte = t; majDepots(); } }, nom: f.name}); }
       catch(x){ r = {type: "inconnu", erreur: String((x && x.message) || x)}; }
-      r.fichier = f.name; lus.push(r); noterDepot(r);
+      r.fichier = f.name; try{ r.preuve = await preuveDepot(window.pdfjsLib, f, r); }catch(e){ r.preuve = null; }
+      lus.push(r); noterDepot(r);
       DEPOT.file = DEPOT.file.filter((x) => x.fichier !== f.name); majDepots();
       if(r.type === "cvi") ETAT.cvi = r; else if(r.type === "dr") ETAT.dr = r; else if(r.type === "inao") ETAT.inao = r; else if(r.type === "bail") ETAT.baux = (ETAT.baux || []).filter((b) => b.fichier !== r.fichier).concat([r]);
       else if(r.type === "ehf") ETAT.ehf = (ETAT.ehf || []).filter((b) => b.fichier !== r.fichier).concat([r]);   /* envoi 176 */
@@ -5678,11 +5679,47 @@ function afficherEHF(){
         + "</tbody></table></div>" : '<p class="aide">Aucune formalité reconnue dans ce document' + (r.lecture === "optique" ? " (scan : lecture optique)" : "") + " : il est compté comme état hypothécaire reçu, mais son contenu est à lire à l’écran.</p>")
       + "</details>"; }).join("") + '<p class="aide">Lecture faite par VITIS avec les règles de FUSION (état-réponse du service de la publicité foncière). En gras : parcelles citées qui sont aussi au périmètre analysé (rapprochement par section et numéro, à confirmer). L’état hypothécaire fait foi.</p>';
 }
+/* envoi 183 (11/12/2026, règle générale posée par JFD le 11/12, 16 h 23 : « chaque source visée par le NOM DE LA PIÈCE, son CODE DE
+   NOMMAGE, la PAGE et l'EXTRAIT EXACT entre guillemets ») : au dépôt, VITIS relève la page et la ligne exacte qui l'ont fait reconnaître
+   la pièce ; le compteur de justificatifs les cite. CHOIX DE CLAUDE : code lu dans le nom du fichier s'il est au plan de nommage
+   (ex. « 20221020_EHF AVENSAN.pdf »), sinon code de la nature (CVI, DR, INAO, BR, PV, EHF) ; scan sans texte : extrait non relevé, dit. */
+const CODES_NATURE = {cvi: "CVI", dr: "DR", inao: "INAO", bail: "BR", prix_vins: "PV", ehf: "EHF", inconnu: "NR"};
+const CODES_CONNUS = ["CVI", "DR", "INAO", "BR", "BAIL", "PV", "EHF", "OP", "OPA", "NDT", "HYP", "SER", "EDD", "RCP", "ASL", "ZAC", "AQ", "KBIS", "STA"];
+const SIGNES = {cvi: /casier viticole|relev[ée] (du |d.)?(parcellaire|cvi)|extrait (du )?cvi/i, dr: /d[ée]claration de r[ée]colte/i, inao: /d[ée]limitation parcellaire|institut national de l.origine|\binao\b/i,
+  bail: /\bbail\b|fermage|preneur/i, prix_vins: /prix (moyen )?des vins|valeur des vins|arr[êe]t[ée] pr[ée]fectoral/i, ehf: /[ée]tat[- ]r[ée]ponse|relev[ée] des formalit[ée]s|publicit[ée] fonci[èe]re|service de la publicit/i};
+function codeNommage(nom, type){
+  const m = String(nom || "").toUpperCase().match(/[A-Z]+/g) || [], c = m.find((x) => CODES_CONNUS.includes(x));
+  return c || CODES_NATURE[type] || "NR";
+}
+async function preuveDepot(pdfjs, fichier, r){
+  if(!pdfjs || !fichier || !/\.pdf$/i.test(fichier.name || "")) return null;
+  const doc = await pdfjs.getDocument({data: new Uint8Array(await fichier.arrayBuffer())}).promise;
+  try{
+    const re = SIGNES[r.type], max = Math.min(doc.numPages, 4); let premiere = null;
+    for(let n = 1; n <= max; n++){
+      const c = await (await doc.getPage(n)).getTextContent(), rangs = new Map();
+      c.items.forEach((it) => { if(!it.str || !it.str.trim()) return; const y = Math.round(it.transform[5] / 3); const l = rangs.get(y) || []; l.push(it); rangs.set(y, l); });
+      const lignes = [...rangs.entries()].sort((a, b) => b[0] - a[0]).map(([, l]) => l.sort((a, b) => a.transform[4] - b.transform[4]).map((x) => x.str).join(" ").replace(/\s+/g, " ").trim()).filter((t) => t.length >= 6);
+      if(!premiere && lignes.length) premiere = {page: n, extrait: lignes.find((t) => t.length >= 12) || lignes[0]};
+      const l = re ? lignes.find((t) => re.test(t)) : null;
+      if(l) return {page: n, extrait: l.length > 220 ? l.slice(0, 219) + "…" : l, signe: true};
+    }
+    if(premiere) return {page: premiere.page, extrait: premiere.extrait.length > 220 ? premiere.extrait.slice(0, 219) + "…" : premiere.extrait, signe: false};
+    return {page: null, extrait: null, scan: true};
+  } finally { try{ doc.destroy(); }catch(e){} }
+}
+function citerPiece(d){
+  if(!d) return "";
+  const code = d.code || CODES_NATURE[d.type] || "NR", P = d.preuve;
+  return "« " + d.fichier + " » [" + code + "]" + (P && P.page ? ", page " + P.page : "") + (P && P.extrait ? " : « " + P.extrait + " »"
+    : P && P.scan ? " — scan sans texte : extrait non relevé, à lire sur la pièce" : " — page et extrait non relevés (pièce déposée avant le 11/12/2026 : la redéposer)");
+}
 function noterDepot(r){
   const type = NATURES[r.type] ? r.type : "inconnu", L = resumeLecture(Object.assign({}, r, {type}));
   const unique = type === "bail" || type === "ehf" || type === "inconnu" ? (d) => d.fichier === r.fichier : (d) => d.type === type || d.fichier === r.fichier;
   const ancien = (ETAT.depots || []).find((d) => d.fichier === r.fichier);
-  ETAT.depots = (ETAT.depots || []).filter((d) => !unique(d)).concat([{fichier: r.fichier, type, le: new Date().toISOString(), par: moi() || "", etat: L.etat, resume: L.resume, rattache: type === "inconnu" && ancien ? ancien.rattache || null : null}]);
+  ETAT.depots = (ETAT.depots || []).filter((d) => !unique(d)).concat([{fichier: r.fichier, type, le: new Date().toISOString(), par: moi() || "", etat: L.etat, resume: L.resume, rattache: type === "inconnu" && ancien ? ancien.rattache || null : null,
+    code: codeNommage(r.fichier, type), preuve: r.preuve || null}]);   /* envoi 183 */
 }
 function lecturesGardees(){ return {depots: ETAT.depots || [], cvi: ETAT.cvi || null, dr: ETAT.dr || null, inao: ETAT.inao || null, baux: ETAT.baux || [], ehf: ETAT.ehf || [], prixVins: ETAT.prixVins || null, prixVinsModif: ETAT.prixVinsModif || null}; }
 async function sauverLectures(){
@@ -6559,7 +6596,7 @@ function e94Infos(){
   piecesDuDossier().forEach((x) => { const id = "p:" + x.cle; let et = "sans", note = "";
     if(x.statut === "recue"){ const dep = x.par_depot ? (ETAT.depots || []).find((d) => d.fichier === x.par_depot) : null;
       et = x.par_depot ? (dep && dep.etat === "partiel" ? "incomplet" : "justifie") : "main";
-      note = x.par_depot ? "pièce déposée : " + x.par_depot + (et === "incomplet" ? " (lue en partie)" : "") : "marquée reçue à la main le " + e94Jour(x.recue_le); }
+      note = x.par_depot ? "pièce déposée : " + (dep ? citerPiece(dep) : "« " + x.par_depot + " »") + (et === "incomplet" ? " (lue en partie)" : "") : "marquée reçue à la main le " + e94Jour(x.recue_le); }   /* envoi 183 */
     else if(main[id]){ et = "main"; note = "validée à la main par " + (main[id].par || "?") + " : " + main[id].motif; }
     else if(x.statut === "demandee") note = "demandée le " + e94Jour(x.demandee_le);
     infos.push({id, libelle: x.libelle, etat: et, note, validable: et === "sans"}); });
