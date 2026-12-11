@@ -4580,7 +4580,7 @@ $("b-client").addEventListener("click", async () => {
   const b = $("b-client"), avant = b.textContent; b.disabled = true; b.textContent = "Note en cours…";
   try{
     if(!window.jspdf) await chargerScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
-    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=47");
+    if(!window.VITIS_NOTE_CLIENT) await chargerScript("/rapport.js?v=48");
     if(!ETAT.voyants) voyants();
     const points = ((ETAT.voyants || {}).eleves || []).map((x) => x.client ? x.client(x.nb, x.detail) : x.lib + " (" + x.nb + ") : à vérifier.");
     const C = ETAT.dossier ? (ETAT.dossier.contacts || {}) : {};
@@ -4604,7 +4604,7 @@ $("b-note").addEventListener("click", async () => {
   try{
     /* envoi 181 (11/12/2026) : note interne en PDF (même note, module commun docx-pdf) */
     if(!window.FidalDocxPdf) await chargerScript(CONNEXION + "docx-pdf.js");
-    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=47");
+    if(!window.VITIS_NOTE_INTERNE) await chargerScript("/rapport.js?v=48");
     let pieces = null; try{ if(ETAT.dossier) pieces = piecesDuDossier(); }catch(e){ pieces = null; }
     const version = ETAT.dossierSource === "base" ? (VERS.courante || null) : null;
     const doc = window.VITIS_NOTE_INTERNE(ETAT, window.FidalDocxPdf, {pieces, version, auteur: moi(), notaire: ETAT.dossier ? nomContact(contact("notaire")) : ""});
@@ -6405,28 +6405,34 @@ function pistisAttenteV(){
   z.querySelectorAll("button[data-pistis]").forEach((b) => b.addEventListener("click", async () => { b.disabled = true;
     const r = await window.FidalPistis.renvoyer(b.dataset.pistis, accesAppel); if(!r.ok){ alert("Renvoi impossible : " + r.erreur); b.disabled = false; } else pistisAttenteV(); }));
 }
+/* envoi 182 (11/12/2026, arbitrages vocaux de JFD, 16 h 20) : fabrication du rapport mise en commun entre les boutons et le
+   dossier compilé (ZIP) ; le PDF ne porte plus la mention « document de travail » (format "pdf" transmis au rapport) */
+async function fabriquerRapportV(lang, fmt, suivi){
+  const en = lang === "en", pdf = fmt === "pdf";
+  if(pdf){ if(!window.FidalDocxPdf) await chargerScript(CONNEXION + "docx-pdf.js"); }
+  else if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
+  if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=48");
+  const version = e94Version(), lib = pdf ? window.FidalDocxPdf : window.docx;
+  let pistis = null;
+  if(pdf && version.definitive){
+    if(!window.FidalPistis) await chargerScript(CONNEXION + "pistis-emission.js");
+    const numero = window.FidalPistis.numero(), q = await window.FidalPistis.qr(numero);
+    pistis = {numero, png: q.png, lien: window.FidalPistis.lien(numero)};
+  }
+  const doc = window.VITIS_RAPPORT(ETAT, lib, undefined, Object.assign(await annexesRapport(suivi), {resume: resumeRapport(), lang, version, pistis, format: pdf ? "pdf" : "word"}));
+  const blob = await lib.Packer.toBlob(doc);
+  const jour = new Date().toISOString().slice(0, 10);
+  const nom = "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + jour + (pdf ? "" : "_document_de_travail") + (en ? "_EN" : "") + (pdf ? ".pdf" : ".docx");
+  let enr = null;
+  if(pistis) enr = await pistisEnregistrerV({numero: pistis.numero, empreinte: await window.FidalPistis.empreinte(blob), type: "rapport" + (en ? "-en" : ""), genere_le: new Date().toISOString(), libelle: nom, qui: moi()});
+  return {blob, nom, enr, version, pistis};
+}
 [["b-rapport", "fr", "pdf"], ["b-rapport-en", "en", "pdf"], ["b-travail", "fr", "word"], ["b-travail-en", "en", "word"]].forEach(([idB, lang, fmt]) => $(idB).addEventListener("click", async () => {
   const b = $(idB), en = lang === "en", avant = b.textContent; b.disabled = true; b.textContent = en ? "Report in progress…" : "Rapport en cours…";
   try{
-    const pdf = fmt === "pdf";
-    if(pdf){ if(!window.FidalDocxPdf) await chargerScript(CONNEXION + "docx-pdf.js"); }
-    else if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js");
-    if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=47");
-    const version = e94Version(), lib = pdf ? window.FidalDocxPdf : window.docx;
-    let pistis = null;
-    if(pdf && version.definitive){
-      if(!window.FidalPistis) await chargerScript(CONNEXION + "pistis-emission.js");
-      const numero = window.FidalPistis.numero(), q = await window.FidalPistis.qr(numero);
-      pistis = {numero, png: q.png, lien: window.FidalPistis.lien(numero)};
-    }
-    const doc = window.VITIS_RAPPORT(ETAT, lib, undefined, Object.assign(await annexesRapport((t) => { b.textContent = t; }), {resume: resumeRapport(), lang, version, pistis}));
-    const blob = await lib.Packer.toBlob(doc);
-    const jour = new Date().toISOString().slice(0, 10);
-    const nom = "VITIS_" + (ETAT.societe ? ETAT.societe.denomination.replace(/[^A-Za-z0-9]+/g, "_") : "societe") + "_" + jour + (pdf ? "" : "_document_de_travail") + (en ? "_EN" : "") + (pdf ? ".pdf" : ".docx");
-    let enr = null;
-    if(pistis) enr = await pistisEnregistrerV({numero: pistis.numero, empreinte: await window.FidalPistis.empreinte(blob), type: "rapport" + (en ? "-en" : ""), genere_le: new Date().toISOString(), libelle: nom, qui: moi()});
-    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nom; a.click();
-    if(enr && !enr.ok) alert("Le rapport est téléchargé, mais son enregistrement sur PISTIS a échoué (" + enr.erreur + "). Nouvelles tentatives à 1, 5 et 30 minutes tant que la page reste ouverte ; sinon, bouton « Renvoyer » sous les boutons de rapport.");
+    const R = await fabriquerRapportV(lang, fmt, (t) => { b.textContent = t; });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(R.blob); a.download = R.nom; a.click();
+    if(R.enr && !R.enr.ok) alert("Le rapport est téléchargé, mais son enregistrement sur PISTIS a échoué (" + R.enr.erreur + "). Nouvelles tentatives à 1, 5 et 30 minutes tant que la page reste ouverte ; sinon, bouton « Renvoyer » sous les boutons de rapport.");
     pistisAttenteV();
   }catch(x){ alert("Rapport impossible : " + (x.message || x)); }
   b.disabled = false; b.textContent = avant;
@@ -6822,9 +6828,15 @@ async function e94Exporter(quoi, bouton){
     const classeur = await e94Classeur(e94Feuilles(J && J.journal ? J.journal.slice().reverse() : null));
     if(quoi === "excel"){ e94Telecharger(classeur, e94Nom("xlsx")); return; }
     const z = await e94Zip(), S = e94Sortie(), notes = ["Archive du dossier VITIS — " + (ETAT.societe || {}).denomination + " (SIREN " + (ETAT.societe || {}).siren + "), tirée le " + new Date().toLocaleString("fr-FR") + " par " + (moi() || "?") + ".", ""];
+    z.file("00_SOMMAIRE.txt", "");   /* envoi 182 : sommaire en tête de l'archive (rempli à la fin) */
+    notes[0] = "SOMMAIRE — " + notes[0];
     z.file(e94Nom("xlsx"), classeur); notes.push("- " + e94Nom("xlsx") + " : parcelles, supposées louées, locaux, pièces, justificatifs, journal.");
-    if(S.ok){ try{ if(!window.docx) await chargerScript("https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"); if(!window.VITIS_RAPPORT) await chargerScript("/rapport.js?v=47");
-        z.file(e94Nom("docx"), await window.docx.Packer.toBlob(window.VITIS_RAPPORT(ETAT, window.docx, undefined, Object.assign(await annexesRapport(), {resume: resumeRapport(), version: e94Version()})))); notes.push("- " + e94Nom("docx") + " : rapport d’audit.");
+    /* envoi 182 (arbitrage vocal de JFD, 11/12 16 h 21) : le dossier compilé contient le rapport en PDF (code PISTIS s'il est
+       définitif), et non plus le Word ; le Word de travail reste à part (bouton « Document de travail ») */
+    if(S.ok){ try{ const R = await fabriquerRapportV("fr", "pdf", (t) => { bouton.textContent = t; });
+        z.file("01_rapport/" + R.nom, R.blob);
+        notes.push("- 01_rapport/" + R.nom + " : rapport d’audit en PDF" + (R.version.definitive ? ", version définitive validée par " + (R.version.par || "le notaire associé") + (R.pistis ? ", code de vérification PISTIS n° " + R.pistis.numero + (R.enr && !R.enr.ok ? " (enregistrement sur PISTIS en attente)" : "") : "") : ", VERSION PROVISOIRE (non encore validée par le notaire associé)") + ". Le document de travail en Word n’est pas joint.");
+        pistisAttenteV();
       }catch(e){ notes.push("- rapport d’audit : non joint (" + (e.message || e) + ")."); } }
     else notes.push("- rapport d’audit : NON JOINT. " + S.motif);
     z.file("lectures_des_pieces.json", JSON.stringify(lecturesGardees(), null, 1)); notes.push("- lectures_des_pieces.json : ce que VITIS a tiré des pièces déposées (les PDF ne sont pas conservés).");
@@ -6834,7 +6846,7 @@ async function e94Exporter(quoi, bouton){
     { const pl = (ETAT.plansProduits || []).filter((x) => x.blob);   /* envoi 129 : plans colorisés A3 */
       pl.forEach((x) => z.file("plans/" + nomPlanProduit(x), x.blob));
       if(pl.length) notes.push("- plans/ : " + pl.length + " plan" + (pl.length > 1 ? "s" : "") + " colorisé" + (pl.length > 1 ? "s" : "") + " par section, en A3 couleur (à imprimer en taille réelle)."); }
-    z.file("LISEZ-MOI.txt", notes.join("\r\n"));
+    z.file("00_SOMMAIRE.txt", notes.join("\r\n"));
     e94Telecharger(await z.generateAsync({type: "blob"}), e94Nom("zip"));
   }catch(x){ alerteDouce("Export impossible : " + (x.message || x)); }
   finally{ bouton.disabled = false; bouton.textContent = avant; }
