@@ -62,6 +62,8 @@
   button.b{padding:10px 15px;border-radius:10px;border:1px solid var(--bordeaux);background:var(--bordeaux);color:#fff;font:inherit;font-weight:600;cursor:pointer}
   button.b.second{background:transparent;color:var(--accent-texte);border-color:var(--accent-texte)}
   button.b:disabled{opacity:.55;cursor:default}
+  a.b{display:inline-block;padding:10px 15px;border-radius:10px;border:1px solid var(--bordeaux);background:var(--bordeaux);color:#fff;font-weight:600;text-decoration:none}   /* 11/12 : liens NOSCO */
+  a.b.second{background:transparent;color:var(--accent-texte);border-color:var(--accent-texte)}
   label.coche{display:flex;gap:6px;align-items:center;font-size:13.5px}
   /* envoi 49 : versions du dossier ; ancienne version barrée en son milieu */
   .versions{border-top:1px solid var(--trait);margin-top:16px;padding-top:6px}
@@ -1108,6 +1110,7 @@
       <button class="onglet" role="tab" data-onglet="batiments" aria-selected="false">Bâtiments<span class="pastille" id="n-batiments">0</span></button>
       <button class="onglet" role="tab" data-onglet="filiation" aria-selected="false">Filiation<span class="pastille" id="n-filiation">0</span></button>
       <button class="onglet" role="tab" data-onglet="groupe" aria-selected="false">Groupe<span class="pastille" id="n-groupe">0</span></button>
+      <button class="onglet" role="tab" data-onglet="parties" aria-selected="false">Parties à l’acte</button>
       <button class="onglet" role="tab" data-onglet="cepages" aria-selected="false">Encépagement<span class="pastille" id="n-cepages">CVI</span></button>
       <button class="onglet" role="tab" data-onglet="pieces" aria-selected="false">Pièces à réclamer<span class="pastille" id="n-pieces">0</span></button>
       <button class="onglet" role="tab" data-onglet="demandes" aria-selected="false">Demande de pièces<span class="pastille" id="n-demandes">0</span></button>
@@ -1299,6 +1302,12 @@
         <p class="aide" id="note-sdrea"></p>
         <ul class="petit" id="regles-appreciation" style="margin:10px 0 0 18px"></ul>
       </div>
+    </div>
+
+    <!-- 11/12/2026 (JFD, vocal) : onglet « Parties à l'acte » des outils maîtres ; la connaissance du client est faite par NOSCO -->
+    <div data-panneau="parties" hidden>
+      <div class="explication">La connaissance du client se fait dans NOSCO, module commun aux outils de l’étude : fiche de la société, organigramme, bénéficiaires effectifs, criblage sur le registre national des gels et liste des vérifications à conserver. NOSCO s’ouvre dans un nouvel onglet, déjà positionné sur la société du dossier ; « Retour à l’outil » ramène ici.</div>
+      <div id="parties-zone"><p class="aide">Choisissez d’abord une société.</p></div>
     </div>
 
     <div data-panneau="plan" hidden>
@@ -2430,6 +2439,22 @@ function onglet(nom){
   document.querySelectorAll(".onglet").forEach((o) => o.setAttribute("aria-selected", String(o.dataset.onglet === nom)));
   document.querySelectorAll("[data-panneau]").forEach((p) => { p.hidden = p.dataset.panneau !== nom; });
   if(nom === "plan"){ majPlansProduits(); majPlansArbre(); ouvrirPlan(); }
+  if(nom === "parties") partiesAfficher();
+}
+/* 11/12/2026 : onglet « Parties à l'acte » — renvoi vers NOSCO (connaissance du client), société du dossier et retour */
+const NOSCO_URL = "https://nosco-wheat.vercel.app/";
+function partiesAfficher(){
+  const z = $("parties-zone"); if(!z) return;
+  const soc = ETAT.societe;
+  const retour = encodeURIComponent(location.origin + location.pathname);
+  const lienPP = NOSCO_URL + "?volet=personne&outil=vitis&retour=" + retour;
+  if(!soc || !/^\d{9}$/.test(String(soc.siren || ""))){
+    z.innerHTML = '<p class="aide">Choisissez d’abord une société.</p><p><a class="b" target="_blank" rel="noopener" href="' + lienPP + '">Vérifier une personne physique dans NOSCO</a></p>'; return; }
+  const lien = NOSCO_URL + "?siren=" + soc.siren + "&outil=vitis&retour=" + retour;
+  z.innerHTML = '<h3>' + echap(soc.denomination || soc.siren) + ' — SIREN ' + echap(soc.siren) + '</h3>'
+    + '<p style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0"><a class="b" target="_blank" rel="noopener" href="' + lien + '">Ouvrir la connaissance du client (NOSCO)</a>'
+    + '<a class="b second" target="_blank" rel="noopener" href="' + lienPP + '">Vérifier une personne physique</a></p>'
+    + '<p class="aide">Les vérifications cochées dans NOSCO y restent enregistrées sous le SIREN : elles se retrouvent à la prochaine ouverture, depuis VITIS comme depuis les autres outils. Les bénéficiaires effectifs ne sont jamais conservés par NOSCO.</p>';
 }
 /* envoi 110 : extraits de plan cadastral rangés par commune puis par section (préfixe compris). Un clic sur une parcelle ouvre son
    extrait ; les parcelles en nature de vigne portent un liseré bordeaux. */
