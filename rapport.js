@@ -509,6 +509,8 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
 " du dossier": " of the case",
 " — dossier non enregistré en base": " — case not saved in the database",
 " — document de travail — page ": " — working document — page ",
+" — page ": " — page ",
+"Rapport établi à partir de données publiques (fichier des propriétaires, délimitation parcellaire de l’INAO, registre parcellaire graphique, protections environnementales et patrimoniales). Les faits relevés le sont sans conclusion ; ils appellent les pièces réclamées au client.": "Report prepared from public data (DGFiP fichier des propriétaires, INAO parcel delimitation, registre parcellaire graphique, environmental and heritage protections). The facts noted are reported without conclusion; they call for the documents requested from the client.",
 "VITIS — ": "VITIS — ",
 "faire établir la nature des droits sur titres ; à défaut, condition suspensive de justification de la pleine propriété.": "have the nature of the rights established from the title deeds; failing that, a condition precedent requiring proof of full ownership.",
 "obtenir les titres ; condition suspensive de justification de la propriété, ou parcelles exclues du périmètre.": "obtain the title deeds; condition precedent requiring proof of ownership, or plots excluded from the scope.",
@@ -815,7 +817,10 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
     { const VV = (annexes && annexes.version) || {}, jr = VV.le ? new Date(VV.le).toLocaleDateString(EN ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" }) : "";
       corps.push(p([t(VV.definitive ? (EN ? "Final version, approved by " + (VV.par || "the partner in charge") + (jr ? " on " + jr : "") : "Version définitive, validée par " + (VV.par || "le notaire associé") + (jr ? " le " + jr : ""))
         : (EN ? "DRAFT — not yet approved by the partner in charge" : "VERSION PROVISOIRE — non encore validée par le notaire associé en charge du dossier"), { size: 22, bold: true, color: VV.definitive ? ACCENT : "9B1B30", brut: true })], { align: AlignmentType.CENTER, after: 900 })); }
-    corps.push(p([t(L("Document de travail établi à partir de données publiques (fichier des propriétaires, délimitation parcellaire de l’INAO, registre parcellaire graphique, protections environnementales et patrimoniales). Les faits relevés le sont sans conclusion ; ils appellent les pièces réclamées au client."), { size: 18, italics: true, color: GRIS })], { align: AlignmentType.CENTER }));
+    /* envoi 182 (11/12/2026, arbitrage vocal de JFD, 16 h 20) : plus de mention « document de travail » dans le rapport en PDF ;
+       elle reste dans le Word, qui est le document de travail */
+    const ENPDF = !!(annexes && annexes.format === "pdf");
+    corps.push(p([t(L((ENPDF ? "Rapport établi" : "Document de travail établi") + " à partir de données publiques (fichier des propriétaires, délimitation parcellaire de l’INAO, registre parcellaire graphique, protections environnementales et patrimoniales). Les faits relevés le sont sans conclusion ; ils appellent les pièces réclamées au client."), { size: 18, italics: true, color: GRIS })], { align: AlignmentType.CENTER }));
     /* envoi 143 (JFD, 22 h 36) : surfaces gardées en ha, a, ca ; équivalence en acres indiquée en tête du rapport anglais */
     if (EN) corps.push(p([t("Areas are given in hectares (ha), ares (a) and centiares (ca), as in French land records: 1 hectare = 2.471 acres; 1 are = 100 m².", { size: 18, italics: true, color: GRIS, brut: true })], { align: AlignmentType.CENTER, before: 200 }));
     /* envoi 181 (11/12/2026, arbitrages de JFD des 10 et 11/12) : rapport DÉFINITIF en PDF — code QR et lien de vérification PISTIS */
@@ -1360,7 +1365,7 @@ const LIB_VIGNE_REF = () => (typeof libVigneRef === "function" ? libVigneRef() :
 
 
     const pied = new Footer({ children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [
-      t("FIDAL Notaires — VITIS — " + (soc.denomination || "") + L(" — document de travail — page "), { size: 16, color: GRIS }),
+      t("FIDAL Notaires — VITIS — " + (soc.denomination || "") + L(ENPDF ? " — page " : " — document de travail — page "), { size: 16, color: GRIS }),
       new TextRun({ children: [PageNumber.CURRENT], font: POLICE, size: 16, color: GRIS }), t(" / ", { size: 16, color: GRIS }),
       new TextRun({ children: [PageNumber.TOTAL_PAGES], font: POLICE, size: 16, color: GRIS })] })] });
     const tete = new Header({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: ImageRun
