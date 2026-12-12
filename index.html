@@ -1306,7 +1306,7 @@
 
     <!-- 11/12/2026 (JFD, vocal) : onglet « Parties à l'acte » des outils maîtres ; la connaissance du client est faite par NOSCO -->
     <div data-panneau="parties" hidden>
-      <div class="explication">La connaissance du client se fait dans NOSCO, module commun aux outils de l’étude : fiche de la société, organigramme, bénéficiaires effectifs, criblage sur le registre national des gels et liste des vérifications à conserver. NOSCO s’ouvre dans un nouvel onglet, déjà positionné sur la société du dossier ; « Retour à l’outil » ramène ici.</div>
+      <div class="explication">La connaissance du client se fait dans NOSCO, module commun aux outils de l’étude : fiche de la société, organigramme, bénéficiaires effectifs, criblage sur le registre national des gels et liste des vérifications à conserver. NOSCO s’affiche ci-dessous, déjà positionné sur la société du dossier ; le voyant de l’onglet résume l’état des vérifications.</div>
       <div id="parties-zone"><p class="aide">Choisissez d’abord une société.</p></div>
     </div>
 
@@ -2441,8 +2441,61 @@ function onglet(nom){
   if(nom === "plan"){ majPlansProduits(); majPlansArbre(); ouvrirPlan(); }
   if(nom === "parties") partiesAfficher();
 }
-/* 11/12/2026 : onglet « Parties à l'acte » — renvoi vers NOSCO (connaissance du client), société du dossier et retour */
+/* 11/12/2026 : onglet « Parties à l'acte » — renvoi vers NOSCO (connaissance du client), société du dossier et retour.
+   13/12/2026 (envoi 186, arbitrages vocaux de JFD du 13/12) : VITIS LIT dans NOSCO et AFFICHE ici, sans quitter le dossier :
+   un VOYANT sur l'onglet (vert : tout est vérifié ; orange : des vérifications restent ; rouge : correspondance au registre
+   des gels à lever), l'état des vérifications personne par personne, et NOSCO lui-même (organigramme, liste, pièces) dans
+   l'onglet. Source unique : NOSCO ; rien n'est recopié ni gardé dans VITIS. */
 const NOSCO_URL = "https://nosco-wheat.vercel.app/";
+const NOSCO_ETAT = { siren: "", le: 0, d: null, erreur: "", encours: null };
+const NOSCO_STATUTS = { a_demander: "à demander", demandee: "demandée", recue: "reçue", verifiee: "vérifiée", sans_objet: "sans objet" };
+const NOSCO_VOYANTS = { vert: ["var(--vert)", "tout est vérifié"], orange: ["var(--orange)", "des vérifications restent à faire"], rouge: ["var(--carmin)", "correspondance au registre des gels à lever"] };
+function partiesPastille(){
+  const o = document.querySelector('.onglet[data-onglet="parties"]'); if(!o) return;
+  let p = o.querySelector(".voyant-nosco");
+  const soc = ETAT.societe, e = NOSCO_ETAT.d && NOSCO_ETAT.siren === String((soc || {}).siren || "") ? NOSCO_ETAT.d.etat : null;
+  if(!e){ if(p) p.remove(); return; }
+  if(!p){ p = document.createElement("span"); p.className = "voyant-nosco"; p.setAttribute("role", "img");
+    p.style.cssText = "display:inline-block;width:10px;height:10px;border-radius:50%;margin-left:6px;flex:none"; o.appendChild(p); }
+  const v = NOSCO_VOYANTS[e.voyant] || NOSCO_VOYANTS.orange;
+  p.style.background = v[0]; p.title = "Connaissance du client : " + v[1]; p.setAttribute("aria-label", "Connaissance du client : " + v[1]);
+}
+async function partiesEtatCharger(force){
+  const soc = ETAT.societe, siren = String((soc || {}).siren || "");
+  if(!/^\d{9}$/.test(siren)){ NOSCO_ETAT.siren = ""; NOSCO_ETAT.d = null; partiesPastille(); return null; }
+  if(NOSCO_ETAT.siren !== siren){ NOSCO_ETAT.siren = siren; NOSCO_ETAT.d = null; NOSCO_ETAT.le = 0; NOSCO_ETAT.erreur = ""; NOSCO_ETAT.encours = null; partiesPastille(); }
+  if(!force && NOSCO_ETAT.d && Date.now() - NOSCO_ETAT.le < 60000) return NOSCO_ETAT.d;
+  if(NOSCO_ETAT.encours) return NOSCO_ETAT.encours;
+  NOSCO_ETAT.encours = (async () => {
+    try{
+      const r = await accesAppel(NOSCO_URL + "api/nosco?siren=" + siren + "&etat=1");
+      const d = await r.json().catch(() => ({}));
+      if(NOSCO_ETAT.siren !== siren) return null;            /* un autre dossier a été ouvert entre-temps */
+      if(!r.ok) throw new Error(d.erreur || ("NOSCO a répondu " + r.status));
+      NOSCO_ETAT.d = d; NOSCO_ETAT.le = Date.now(); NOSCO_ETAT.erreur = "";
+    }catch(x){ if(NOSCO_ETAT.siren === siren){ NOSCO_ETAT.erreur = String(x.message || x).slice(0, 200); } }
+    finally{ if(NOSCO_ETAT.siren === siren) NOSCO_ETAT.encours = null; }
+    partiesPastille();
+    const pan = document.querySelector('[data-panneau="parties"]'); if(pan && !pan.hidden) partiesResume();
+    return NOSCO_ETAT.d;
+  })();
+  return NOSCO_ETAT.encours;
+}
+function partiesResume(){
+  const z = $("parties-etat"); if(!z) return;
+  const d = NOSCO_ETAT.d, e = d && d.etat;
+  if(!e){ z.innerHTML = NOSCO_ETAT.erreur ? '<p class="aide" style="color:var(--orange)">État des vérifications illisible pour l’instant : ' + echap(NOSCO_ETAT.erreur) + '</p>'
+      : '<p class="aide">Lecture de l’état des vérifications dans NOSCO…</p>'; return; }
+  const v = NOSCO_VOYANTS[e.voyant] || NOSCO_VOYANTS.orange;
+  z.innerHTML = '<p style="display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:600"><span style="display:inline-block;width:14px;height:14px;border-radius:50%;flex:none;background:' + v[0] + '"></span><span>' + echap(e.motif) + '</span></p>'
+    + '<p class="aide">' + e.faites + ' vérification' + (e.faites > 1 ? "s" : "") + ' faite' + (e.faites > 1 ? "s" : "") + ' sur ' + e.total + (e.recues ? ' ; ' + e.recues + ' pièce' + (e.recues > 1 ? "s" : "") + ' reçue' + (e.recues > 1 ? "s" : "") + ' à vérifier' : '')
+    + (e.maj ? ' — dernière mise à jour le ' + echap(new Date(e.maj).toLocaleString("fr-FR")) + (e.par ? ' par ' + echap(e.par) : '') : ' — aucune vérification enregistrée') + (e.base === false ? ' (base de NOSCO non branchée)' : '') + '.</p>'
+    + '<details style="margin:8px 0 4px"><summary style="cursor:pointer;font-weight:600">Détail personne par personne</summary>'
+    + e.personnes.map((g) => '<div style="margin:10px 0 0"><div style="font-weight:600">' + echap(g.qui) + '</div><ul class="petit" style="margin:4px 0 0 18px">'
+        + g.pieces.map((p) => { const ok = p.statut === "verifiee" || p.statut === "sans_objet";
+            return '<li>' + echap(p.libelle) + ' — <span style="font-weight:600;color:' + (ok ? "var(--vert)" : p.statut === "a_demander" ? "var(--orange)" : "var(--texte)") + '">' + (NOSCO_STATUTS[p.statut] || echap(p.statut)) + '</span>' + (p.le ? ' (' + echap(p.le.split("-").reverse().join("/")) + ')' : '') + '</li>'; }).join("")
+        + '</ul></div>').join("") + '</details>';
+}
 function partiesAfficher(){
   const z = $("parties-zone"); if(!z) return;
   const soc = ETAT.societe;
@@ -2451,11 +2504,23 @@ function partiesAfficher(){
   if(!soc || !/^\d{9}$/.test(String(soc.siren || ""))){
     z.innerHTML = '<p class="aide">Choisissez d’abord une société.</p><p><a class="b" target="_blank" rel="noopener" href="' + lienPP + '">Vérifier une personne physique dans NOSCO</a></p>'; return; }
   const lien = NOSCO_URL + "?siren=" + soc.siren + "&outil=vitis&retour=" + retour;
-  z.innerHTML = '<h3>' + echap(soc.denomination || soc.siren) + ' — SIREN ' + echap(soc.siren) + '</h3>'
-    + '<p style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0"><a class="b" target="_blank" rel="noopener" href="' + lien + '">Ouvrir la connaissance du client (NOSCO)</a>'
-    + '<a class="b second" target="_blank" rel="noopener" href="' + lienPP + '">Vérifier une personne physique</a></p>'
-    + '<p class="aide">Les vérifications cochées dans NOSCO y restent enregistrées sous le SIREN : elles se retrouvent à la prochaine ouverture, depuis VITIS comme depuis les autres outils. Les bénéficiaires effectifs ne sont jamais conservés par NOSCO.</p>';
+  if(z.dataset.siren !== String(soc.siren)){
+    z.dataset.siren = String(soc.siren);
+    const jeton = accesJeton();
+    z.innerHTML = '<h3>' + echap(soc.denomination || soc.siren) + ' — SIREN ' + echap(soc.siren) + '</h3>'
+      + '<div id="parties-etat"></div>'
+      + '<p class="pas-imprime" style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0"><button type="button" class="b second" id="parties-relire">Relire l’état</button>'
+      + '<a class="b second" target="_blank" rel="noopener" href="' + lien + '">Ouvrir NOSCO dans un onglet à part</a>'
+      + '<a class="b second" target="_blank" rel="noopener" href="' + lienPP + '">Vérifier une personne physique</a></p>'
+      + '<iframe class="pas-imprime" id="parties-nosco" title="NOSCO — connaissance du client" loading="lazy" style="width:100%;height:min(82vh,1100px);border:1px solid var(--trait);border-radius:10px;background:var(--papier)" src="'
+      + NOSCO_URL + "?siren=" + soc.siren + "&outil=vitis" + (jeton ? "#acces=" + encodeURIComponent(jeton) : "") + '"></iframe>'
+      + '<p class="aide">Organigramme, liste et pièces viennent de NOSCO et y restent enregistrés sous le SIREN : ce qui est coché ici se retrouve dans les autres outils. Les bénéficiaires effectifs ne sont jamais conservés par NOSCO.</p>';
+    $("parties-relire").addEventListener("click", () => { partiesResume(); partiesEtatCharger(true); });
+  }
+  partiesResume(); partiesEtatCharger(false);
 }
+/* ce qui est coché dans NOSCO (dans l'onglet ou dans un onglet à part) se relit au retour sur la page */
+window.addEventListener("focus", () => { const pan = document.querySelector('[data-panneau="parties"]'); if(pan && !pan.hidden && ETAT.societe) partiesEtatCharger(true); });
 /* envoi 110 : extraits de plan cadastral rangés par commune puis par section (préfixe compris). Un clic sur une parcelle ouvre son
    extrait ; les parcelles en nature de vigne portent un liseré bordeaux. */
 function majPlansArbre(){
@@ -2589,7 +2654,8 @@ function sonderVues(){
 
 /* ---------- ② les parcelles détenues ---------- */
 async function choisir(soc, init){
-  ETAT.piecesTexte = null; ETAT.societe = soc; ETAT.dossierPret = chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société ; envoi 161 : attendu par la reprise */
+  ETAT.piecesTexte = null; ETAT.societe = soc; setTimeout(() => partiesEtatCharger(false), 0);   /* envoi 186 : voyant « Parties à l'acte » lu dans NOSCO */
+  ETAT.dossierPret = chargerDossier(soc, init);   /* envoi 46 : dossier conservé de la société ; envoi 161 : attendu par la reprise */
   if(PLANS_LOT.actif) PLANS_LOT.finir("autre dossier ouvert"); (ETAT.plansProduits || []).forEach((x) => { if(x.url) URL.revokeObjectURL(x.url); }); ETAT.plansProduits = [];   /* envoi 129 */
   ETAT.driveVitis = null; VD.attente = []; ETAT.societe = soc; ETAT.cvi = null; ETAT.cviParParcelle = null; ETAT.surfaces = null; ETAT.dr = null; ETAT.cviRapprochement = null; ETAT.conformite = null; ETAT.inao = null; ETAT.inaoRapprochement = null; ETAT.baux = []; ETAT.bauxRapprochement = null; ETAT.prixVins = null; ETAT.prixVinsModif = null; ETAT.depots = []; ETAT.liens = null; ETAT.rbe = null; ETAT.rbeEchec = false; ETAT.piecesTexte = null; ETAT.louees = []; ETAT.locaux = null; ETAT.loueesTitulaires = null; ETAT.loueesTitulairesCle = null; /* envoi 94 : rien de la société précédente ne doit nourrir le compteur ni les alertes */ ETAT.lecturesPret = chargerLectures(soc); ETAT.resultats.clear(); ETAT.regionsChoisies = new Map(); ETAT.faites = new Set([1]);
   $("qui").hidden = false; $("perimetre").hidden = false; /* envoi 97 : le périmètre ne se montre qu'une fois un dossier ouvert */ $("b-analyser").disabled = true; $("b-analyser-2").disabled = true;
