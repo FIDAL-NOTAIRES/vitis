@@ -198,6 +198,39 @@ function lireBeneficiaire(item) {
     actif: actifDit === false ? false : actifDit === true ? true : !fin,
   };
 }
+// 12/12/2026 (NOSCO v0.7, vignettes au survol voulues par JFD) : la même fiche RNE porte le CAPITAL de la société et ses
+// DIRIGEANTS (« pouvoirs ») avec leurs dates. Lecture défensive (rubriques cherchées par leur nom, l'INPI ayant plusieurs
+// versions de schéma) ; À VÉRIFIER sur données réelles (essai_be). Rien de plus que ce qu'expose le registre public.
+function trouverPouvoirs(x, prof, acc) {
+  if (!x || typeof x !== 'object' || prof > 9) return acc;
+  if (Array.isArray(x.pouvoirs)) x.pouvoirs.forEach((p) => acc.push(p));
+  for (const [k, v] of Object.entries(x)) if (k !== 'pouvoirs' && k !== 'beneficiairesEffectifs' && v && typeof v === 'object') trouverPouvoirs(v, prof + 1, acc);
+  return acc;
+}
+function lireSociete(d) {
+  const f = feuilles(d, '', {}, 0);
+  // feuilles s'arrête à 6 niveaux : on cherche aussi plus bas, rubrique par rubrique
+  const cherche = (x, re, p) => { if (!x || typeof x !== 'object' || p > 10) return null;
+    for (const [k, v] of Object.entries(x)) { if (re.test(k) && v != null && v !== '' && typeof v !== 'object') return v; }
+    for (const v of Object.values(x)) { const t = v && typeof v === 'object' ? cherche(v, re, p + 1) : null; if (t != null) return t; } return null; };
+  const capital = nombre(chercher(f, /^montantCapital$/i) ?? cherche(d, /^montantCapital$/i, 0));
+  const devise = chercher(f, /^deviseCapital$/i) ?? cherche(d, /^deviseCapital$/i, 0);
+  const dirigeants = trouverPouvoirs(d, 0, []).map((p) => {
+    const fp = feuilles(p, '', {}, 0);
+    const indiv = Object.keys(fp).some((c) => /individu|descriptionPersonne/i.test(c));
+    if (!indiv) return null;
+    const pren = chercher(fp, /^prenoms?$/i), naiss = dateIso(chercher(fp, /^dateDeNaissance$|^dateNaissance$/i));
+    return {
+      nom: chercher(fp, /^nom$|^nomUsage$/i) || null, prenoms: Array.isArray(pren) ? pren.join(' ') : pren || null,
+      role: chercher(fp, /^roleEntreprise$|^libelleRole$|^role$/i) || null,
+      date_prise_fonction: dateIso(chercher(fp, /^dateEffetRoleDeclarant$|^dateDebut$|^dateEffet$|^dateNomination$/i, /naissance/i)) || null,
+      naissance_mois: naiss ? naiss.slice(5, 7) + '/' + naiss.slice(0, 4) : null,
+      nationalite: chercher(fp, /^nationalite$/i) || null,
+      pays_residence: chercher(fp, /^pays$|^codePays$/i, /naissance/i) || null,
+    };
+  }).filter((x) => x && (x.nom || x.prenoms));
+  return { capital: capital != null ? capital : null, devise: devise || null, dirigeants };
+}
 function lireBeneficiaires(d) {
   const liste = trouverListe(d, 0) || [];
   const lus = liste.map(lireBeneficiaire).filter((x) => x.nom || x.prenoms);
@@ -311,7 +344,7 @@ export default async function handler(req, res) {
         for (const v of Object.values(x)) { const t = v && typeof v === 'object' ? cherche(v, p + 1) : null; if (t) return t; } return null; })(d, 0);
       console.log('[rbe] consultation', s, 'par', appelant);   // trace de l'usage (conditions d'accès de l'INPI), sans aucune donnée personnelle
       return res.status(200).json({
-        siren: s, denomination: den, ...lu,
+        siren: s, denomination: den, ...lu, societe_rne: (function () { try { return lireSociete(d); } catch (e) { return null; } })(),
         actifs: lu.beneficiaires.filter((x) => x.actif).length,
         interroge_le: new Date().toISOString(),
         source: 'Registre national des entreprises — INPI, données des bénéficiaires effectifs (accès réservé, art. L. 561-46 du code monétaire et financier)',
