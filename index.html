@@ -2476,6 +2476,7 @@ async function partiesEtatCharger(force){
     }catch(x){ if(NOSCO_ETAT.siren === siren){ NOSCO_ETAT.erreur = String(x.message || x).slice(0, 200); } }
     finally{ if(NOSCO_ETAT.siren === siren) NOSCO_ETAT.encours = null; }
     partiesPastille();
+    try{ if(ETAT.dossier && $("e94-compteur") && typeof e94Compteur === "function") e94Compteur(); }catch(x){}   /* envoi 187 */
     const pan = document.querySelector('[data-panneau="parties"]'); if(pan && !pan.hidden) partiesResume();
     return NOSCO_ETAT.d;
   })();
@@ -6796,6 +6797,22 @@ function e94Compte(){
   const total = infos.length, taux = total ? Math.floor((n.justifie + n.main) * 100 / total) : null;
   return {infos, n, total, taux};
 }
+/* envoi 187 (13/12/2026, arbitrage vocal de JFD du 13/12 : « rapport définitif bloqué tant qu'une personne de la liste n'est pas
+   vérifiée, sauf accord du notaire, comme le compteur de justificatifs ») : la VALIDATION DE LA VERSION DÉFINITIVE demande que le
+   voyant « Parties à l'acte » lu dans NOSCO soit vert ; sinon le notaire du dossier peut valider quand même, avec un motif
+   OBLIGATOIRE, gardé dans la validation et rappelé sur la ligne « Version définitive ». La version provisoire n'est pas touchée. */
+function e94Kyc(){
+  const siren = String((ETAT.societe || {}).siren || ""), e = typeof NOSCO_ETAT !== "undefined" && NOSCO_ETAT.d && NOSCO_ETAT.siren === siren ? NOSCO_ETAT.d.etat : null;
+  if(!e) return {ok: false, voyant: "inconnu", texte: typeof NOSCO_ETAT !== "undefined" && NOSCO_ETAT.erreur ? "l’état des vérifications est illisible pour l’instant (" + NOSCO_ETAT.erreur + ")" : "l’état des vérifications n’a pas encore été lu dans NOSCO"};
+  return {ok: e.voyant === "vert", voyant: e.voyant, texte: e.motif};
+}
+function e94ValBouton(){
+  const K = e94Kyc();
+  if(K.ok) return ' <button type="button" class="b second" id="e94-val-oui">Je valide la version définitive</button>';
+  return '</p><div class="e94-alerte' + (K.voyant === "rouge" ? " grave" : "") + '" style="margin-top:8px"><b>Connaissance du client.</b> ' + echap(K.texte.charAt(0).toUpperCase() + K.texte.slice(1)) + (/[.!?]$/.test(K.texte) ? "" : ".")
+    + ' La version définitive attend que les vérifications soient faites dans l’onglet « Parties à l’acte » ; le notaire du dossier peut valider quand même, avec son motif.</div>'
+    + '<div class="e94-motif" style="margin-top:6px"><input type="text" id="e94-kyc-motif" placeholder="Motif (obligatoire)"><button type="button" class="b second" id="e94-val-oui">Je valide quand même la version définitive</button></div><p style="margin:0">';
+}
 function e94EstNotaire(){ const s = signataire(); return !!(s && s.connecte && s.role === "notaire"); }
 /* La sortie destinée au client (rapport Word, note client) peut-elle partir ? */
 function e94Sortie(){
@@ -6842,8 +6859,8 @@ function e94Compteur(){
     + (!S.ok && S.accord ? (notaire ? '<div class="e94-motif" style="margin-top:6px"><input type="text" id="e94-acc-motif" placeholder="Motif' + (c.taux < E94.SEUIL ? " (obligatoire)" : " (facultatif)") + '"><button type="button" class="b second" id="e94-acc-oui">J’autorise la sortie</button></div>'
       : '<p class="aide" style="margin:6px 0 0">L’accord se donne par le notaire du dossier, connecté à VITIS avec son compte.</p>') : "")
     + (acc && !acc.refus && S.ok && notaire ? '<p style="margin:6px 0 0"><button type="button" class="e94-lien" id="e94-acc-retirer">Retirer mon accord</button></p>' : "")
-    + '<p class="aide" style="margin:8px 0 0">' + (VAL.definitive ? "<b>Version définitive</b>, validée par " + echap(VAL.par || "?") + " le " + e94Jour(VAL.le) + "." + (notaire ? ' <button type="button" class="e94-lien" id="e94-val-retirer">Retirer ma validation</button>' : "")
-      : "<b>Version provisoire</b> : le rapport et la note client le portent tant que le notaire associé du dossier n’a pas validé." + (!S.ok ? "" : notaire ? ' <button type="button" class="b second" id="e94-val-oui">Je valide la version définitive</button>' : " La validation se donne par le notaire du dossier, connecté à VITIS avec son compte.")) + "</p>"
+    + '<p class="aide" style="margin:8px 0 0">' + (VAL.definitive ? "<b>Version définitive</b>, validée par " + echap(VAL.par || "?") + " le " + e94Jour(VAL.le) + "." + (VAL.kyc && VAL.kyc.motif ? " Connaissance du client incomplète ce jour-là, validation maintenue par le notaire : " + echap(VAL.kyc.motif) + "." : "") + (notaire ? ' <button type="button" class="e94-lien" id="e94-val-retirer">Retirer ma validation</button>' : "")
+      : "<b>Version provisoire</b> : le rapport et la note client le portent tant que le notaire associé du dossier n’a pas validé." + (!S.ok ? "" : notaire ? e94ValBouton() : " La validation se donne par le notaire du dossier, connecté à VITIS avec son compte.")) + "</p>"
     + '<p style="margin:8px 0 0"><button type="button" class="e94-lien" id="e94-detail">' + (E94.detail ? "Fermer le détail" : "Détail (" + c.total + ")") + "</button></p>"
     + (E94.detail ? '<ul class="e94-liste">' + c.infos.slice().sort((a, b) => tri[a.etat] - tri[b.etat]).map(ligne).join("") + "</ul>" + e94ParGroupe(c, tri) : "");
   $("e94-detail").addEventListener("click", () => { E94.detail = !E94.detail; e94Compteur(); });
@@ -6858,7 +6875,10 @@ function e94Compteur(){
   const oui = $("e94-acc-oui"); if(oui) oui.addEventListener("click", () => { const champ = $("e94-acc-motif"), motif = champ.value.trim();
     if(c.taux < E94.SEUIL && motif.length < 4){ champ.style.borderColor = "#FF982D"; champ.focus(); return; }
     const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif}; champ.value = ""; sauverDossier(); e94Maj(); });
-  const vo = $("e94-val-oui"); if(vo) vo.addEventListener("click", () => { const D = ETAT.dossier; D.compteur = D.compteur || {}; D.compteur.validation = {le: new Date().toISOString(), par: moi() || "", taux: c.taux}; sauverDossier(); e94Maj(); });
+  const vo = $("e94-val-oui"); if(vo) vo.addEventListener("click", () => { const D = ETAT.dossier, K = e94Kyc(); let kyc = {voyant: "vert"};
+    if(!K.ok){ const champ = $("e94-kyc-motif"), motif = champ ? champ.value.trim() : ""; if(motif.length < 4){ if(champ){ champ.style.borderColor = "#FF982D"; champ.focus(); } return; }
+      kyc = {voyant: K.voyant, etat: K.texte, motif, par: moi() || "", le: new Date().toISOString()}; }   /* envoi 187 : accord motivé du notaire */
+    D.compteur = D.compteur || {}; D.compteur.validation = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, kyc}; sauverDossier(); e94Maj(); });
   const vr = $("e94-val-retirer"); if(vr) vr.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.validation = Object.assign({}, D.compteur.validation, {retiree: true, retiree_le: new Date().toISOString(), motif_retrait: "validation retirée par " + (moi() || "?")}); sauverDossier(); e94Maj(); });
   const ret = $("e94-acc-retirer"); if(ret) ret.addEventListener("click", () => { const D = ETAT.dossier; D.compteur.accord = {le: new Date().toISOString(), par: moi() || "", taux: c.taux, motif: "accord retiré", refus: true}; sauverDossier(); e94Maj(); });
 }
