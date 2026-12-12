@@ -5683,14 +5683,17 @@ function afficherEHF(){
    NOMMAGE, la PAGE et l'EXTRAIT EXACT entre guillemets ») : au dépôt, VITIS relève la page et la ligne exacte qui l'ont fait reconnaître
    la pièce ; le compteur de justificatifs les cite. CHOIX DE CLAUDE : code lu dans le nom du fichier s'il est au plan de nommage
    (ex. « 20221020_EHF AVENSAN.pdf »), sinon code de la nature (CVI, DR, INAO, BR, PV, EHF) ; scan sans texte : extrait non relevé, dit. */
-const CODES_NATURE = {cvi: "CVI", dr: "DR", inao: "INAO", bail: "BR", prix_vins: "PV", ehf: "EHF", inconnu: "NR"};
-const CODES_CONNUS = ["CVI", "DR", "INAO", "BR", "BAIL", "PV", "EHF", "OP", "OPA", "NDT", "HYP", "SER", "EDD", "RCP", "ASL", "ZAC", "AQ", "KBIS", "STA"];
+/* 12/12/2026 (vocal) : « PV » rejeté par JFD (évoque un procès-verbal) — l'arrêté du prix des vins prend le code CDV (cours des
+   vins) ; les pièces déjà déposées sous « PV » sont citées en CDV. Codes CVI, DR, INAO, BR, EHF, NR validés tels quels. */
+const CODES_NATURE = {cvi: "CVI", dr: "DR", inao: "INAO", bail: "BR", prix_vins: "CDV", ehf: "EHF", inconnu: "NR"};
+const CODES_CONNUS = ["CVI", "DR", "INAO", "BR", "BAIL", "CDV", "EHF", "OP", "OPA", "NDT", "HYP", "SER", "EDD", "RCP", "ASL", "ZAC", "AQ", "KBIS", "STA"];
 const SIGNES = {cvi: /casier viticole|relev[ée] (du |d.)?(parcellaire|cvi)|extrait (du )?cvi/i, dr: /d[ée]claration de r[ée]colte/i, inao: /d[ée]limitation parcellaire|institut national de l.origine|\binao\b/i,
   bail: /\bbail\b|fermage|preneur/i, prix_vins: /prix (moyen )?des vins|valeur des vins|arr[êe]t[ée] pr[ée]fectoral/i, ehf: /[ée]tat[- ]r[ée]ponse|relev[ée] des formalit[ée]s|publicit[ée] fonci[èe]re|service de la publicit/i};
 function codeNommage(nom, type){
   const m = String(nom || "").toUpperCase().match(/[A-Z]+/g) || [], c = m.find((x) => CODES_CONNUS.includes(x));
   return c || CODES_NATURE[type] || "NR";
 }
+function codeCite(d){ const c = d.code || CODES_NATURE[d.type] || "NR"; return c === "PV" && d.type === "prix_vins" ? "CDV" : c; }
 async function preuveDepot(pdfjs, fichier, r){
   if(!pdfjs || !fichier || !/\.pdf$/i.test(fichier.name || "")) return null;
   const doc = await pdfjs.getDocument({data: new Uint8Array(await fichier.arrayBuffer())}).promise;
@@ -5710,7 +5713,7 @@ async function preuveDepot(pdfjs, fichier, r){
 }
 function citerPiece(d){
   if(!d) return "";
-  const code = d.code || CODES_NATURE[d.type] || "NR", P = d.preuve;
+  const code = codeCite(d), P = d.preuve;
   return "« " + d.fichier + " » [" + code + "]" + (P && P.page ? ", page " + P.page : "") + (P && P.extrait ? " : « " + P.extrait + " »"
     : P && P.scan ? " — scan sans texte : extrait non relevé, à lire sur la pièce" : " — page et extrait non relevés (pièce déposée avant le 11/12/2026 : la redéposer)");
 }
