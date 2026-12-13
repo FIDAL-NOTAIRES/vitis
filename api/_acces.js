@@ -20,6 +20,25 @@ const DELAI_MS = 8000;              // attente maximale de CARNET
 const MEMOIRE_MAX = 300;
 const memoire = new Map();          // connexion → { le, acces, provisoire, personne }
 
+/* 13/12/2026 — CLÉ D'ESSAI DU ROBOT DE MORNING (JFD « ok », à la place d'un compte CARNET qui aurait figuré dans l'annuaire).
+   Chaque jour ouvré, MORNING rejoue l'exemple de la tuile Découvrir pour vérifier qu'un vrai résultat sort. Il ne se connecte
+   pas à CARNET : il présente l'en-tête X-Essai-Cle, comparé à temps constant à la variable ESSAI_CLE du projet (32 signes au
+   moins ; absente ou trop courte = clé refusée). La clé n'ouvre QU'UNE lecture, décrite dans ESSAI_PERMIS ci-dessous ; toute
+   autre fonction, toute autre méthode ou tout autre paramètre exige la connexion CARNET habituelle. */
+import { timingSafeEqual, createHash } from "node:crypto";
+const empreinteEssai = (t) => createHash("sha256").update(String(t)).digest();
+export function cleEssaiValide(req) {
+  const attendu = String(process.env.ESSAI_CLE || ""), donne = String((req.headers && req.headers["x-essai-cle"]) || "");
+  if (attendu.length < 32 || !donne) return false;
+  if (!timingSafeEqual(empreinteEssai(attendu), empreinteEssai(donne))) return false;
+  let u; try { u = new URL(String(req.url || "/"), "http://x"); } catch { return false; }
+  const cles = [...u.searchParams.keys()];
+  return ESSAI_PERMIS.some((p) => p.methode === req.method && u.pathname === p.chemin && cles.every((k) => p.params.includes(k)));
+}
+const PERSONNE_ESSAI = { prenom: "Robot", nom: "d'essai (MORNING)" };
+const ESSAI_PERMIS = [{ methode: "GET", chemin: "/api/entreprises", params: ["q"] }];   // recherche de société seule (« LASCOMBES »)
+
+
 const refus = (code, message, expire) => ({ ok: false, code, message, expire: !!expire });
 
 async function interrogerCarnet(jeton) {
@@ -40,6 +59,7 @@ async function interrogerCarnet(jeton) {
 // Rend { ok: true, niveau, personne } ou { ok: false, code, message, expire }.
 // niveauMin : 1 = l'outil est ouvert à la personne ; 2 = elle a en plus la « version payante ».
 export async function verifierPersonne(req, outil, niveauMin = 1) {
+  if (outil === "vitis" && niveauMin <= 1 && cleEssaiValide(req)) return { ok: true, niveau: 1, personne: PERSONNE_ESSAI, admin: false, essai: true };
   const jeton = String((req.headers && req.headers["x-carnet-jeton"]) || "");
   const m = /^p\.(\d+)\.(\d+)\.[A-Za-z0-9_-]+$/.exec(jeton);
   if (!m) return refus(401, "Connexion absente : connectez-vous avec vos initiales.", true);
