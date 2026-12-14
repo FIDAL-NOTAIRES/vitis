@@ -38,7 +38,8 @@
 
 import { neon } from '@neondatabase/serverless';
 import { verifierPersonne } from './_acces.js';
-import { emettre, suite } from './_pistis.js';   // envoi 181 (11/12/2026) : rapport définitif enregistré sur PISTIS
+import { emettre, suite } from './_pistis.js';
+import { driveSansConnexion, driveConnecte } from './_drive.js';   // envoi 188 (13/12/2026) : pièces rangées au Drive par le serveur   // envoi 181 (11/12/2026) : rapport définitif enregistré sur PISTIS
 
 const API = 'https://recherche-entreprises.api.gouv.fr/search';
 
@@ -680,11 +681,16 @@ async function syntheseEquipe(res, q) {
 
 export default async function handler(req, res) {
   if (req.method === 'GET' && req.query?.synthese != null) return syntheseEquipe(res, req.query);   // envoi 153 : clé, pas de connexion
+  // envoi 188 : accord de JFD et retour de Google, sans connexion CARNET (seul son compte Google est admis, contrôlé au retour)
+  if (req.method === 'GET' && (req.query?.drive === 'accord' || req.query?.drive === 'retour')) {
+    try { return await driveSansConnexion(req, res, base()); } catch (e) { return res.status(503).send('Drive : ' + String(e.message || e).replace(/[<>&]/g, '')); }
+  }
   // envoi 87 (07/12/2026) : toute la fonction est gardée par CARNET — la page joint la connexion de la personne
   // (en-tête X-Carnet-Jeton) ; sans droit sur VITIS, rien n'est lu ni écrit (dossiers, versions, notes, listes, annuaire).
   const qui = await verifierPersonne(req, 'vitis');
   if (!qui.ok) { if (qui.expire) res.setHeader('X-Acces', 'carnet'); return res.status(qui.code).json({ erreur: qui.message }); }
   if (req.method === 'GET' && req.query?.notaires != null) return notaires(res);
+  if (req.query?.drive != null) { let sql; try { sql = base(); } catch (e) { return res.status(503).json({ erreur: e.message, branche: false }); } return driveConnecte(req, res, sql); }   // envoi 188
   if (req.method === 'POST') { let c = req.body; if (typeof c === 'string') { try { c = JSON.parse(c); } catch { c = {}; } }
     if (c && c.action === 'matrice') return matrice(c, res); }
   if (req.method === 'POST' || req.query?.dossier != null || req.query?.versions != null || req.query?.version != null
