@@ -5798,33 +5798,21 @@ function noterDepot(r){
    vins en 090 (exploitation), bail en 091, état hypothécaire en 051, pièce non reconnue en « 000 À qualifier ». Connexion Google par
    le client OAuth « FIDAL - Apps » (même que FUSION et TRENTE) ; sans connexion, la pièce reste lue et attend d'être rangée (même
    séance). Le dossier compilé (ZIP) va chercher les pièces au Drive, classées par famille. */
-var VD = {client: "82507767087-kr2q7r67r2m4llj6ftldgr4rc2n24gbu.apps.googleusercontent.com", racine: "1w3ZFGdNavx9UL6uA6p0YgIxTakNS9P14",
-  jeton: null, expire: 0, tc: null, attente: [], cours: false};
+/* envoi 188 (13/12/2026, arbitrage de JFD) : le rangement passe désormais PAR LE SERVEUR de VITIS (tampon Vercel), qui verse la
+   pièce dans le Drive de JFD (dossier « FIDAL VITIS » créé par VITIS) avec l'autorisation durable donnée une fois par JFD
+   (projet Google « FIDAL VITIS », droit limité aux fichiers créés par VITIS). Plus de bouton « Connecter le Drive » : aucun
+   collaborateur ni testeur n'a à se connecter à Google. Pièce envoyée par morceaux de 3 Mio (limite des fonctions Vercel). */
+var VD = {etat: null, attente: [], cours: false};
 const VD_FAMILLES = {cvi: ["030", "030 Désignation et cadastre"], inao: ["030", "030 Désignation et cadastre"], dr: ["090", "090 Exploitation, baux et contrats"],
   prix_vins: ["090", "090 Exploitation, baux et contrats"], bail: ["091", "090 Exploitation, baux et contrats"], ehf: ["051", "050 Hypothécaire et servitudes"], inconnu: ["000", "000 À qualifier"]};
-const vdConnecte = () => Boolean(VD.jeton) && Date.now() < VD.expire;
-async function vdConnecter(){
-  if(!window.google || !google.accounts || !google.accounts.oauth2) await chargerScript("https://accounts.google.com/gsi/client");
-  return new Promise((ok, ko) => {
-    VD.tc = google.accounts.oauth2.initTokenClient({client_id: VD.client, scope: "https://www.googleapis.com/auth/drive",
-      callback: (r) => { if(r && r.access_token){ VD.jeton = r.access_token; VD.expire = Date.now() + (Number(r.expires_in || 3600) - 60) * 1000; ok(); } else ko(new Error("accès au Drive refusé")); },
-      error_callback: (e) => ko(new Error("connexion Google impossible (" + ((e && e.type) || "?") + ") — l'adresse de VITIS doit être autorisée sur le client « FIDAL - Apps »"))});
-    VD.tc.requestAccessToken();
-  });
-}
-async function vdFetch(url, o){
-  const r = await fetch(url, Object.assign({}, o || {}, {headers: Object.assign({Authorization: "Bearer " + VD.jeton}, (o && o.headers) || {})}));
-  if(r.status === 401){ VD.jeton = null; throw new Error("connexion au Drive expirée : la refaire"); }
-  if(!r.ok){ let m = "HTTP " + r.status; try{ const j = await r.json(); m = (j.error && j.error.message) || m; }catch(e){} throw new Error("Drive : " + m); }
+async function vdServeur(url, o){
+  const r = await accesAppel(url, o || {});
+  if(!r.ok){ const j = await r.json().catch(() => ({})); const e = new Error(j.erreur || "erreur " + r.status); e.nonBranche = r.status === 503; throw e; }
   return r;
 }
-async function vdDossier(nom, parent){
-  const q = "name = '" + nom.replace(/'/g, "\\'") + "' and '" + parent + "' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
-  const j = await (await vdFetch("https://www.googleapis.com/drive/v3/files?q=" + encodeURIComponent(q) + "&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true&pageSize=2")).json();
-  if(j.files && j.files[0]) return j.files[0].id;
-  const c = await (await vdFetch("https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({name: nom, parents: [parent], mimeType: "application/vnd.google-apps.folder"})})).json();
-  return c.id;
+async function vdLireEtat(){
+  try{ VD.etat = await (await vdServeur("/api/entreprises?drive=etat")).json(); }catch(e){ VD.etat = {branche: false, erreur: e.message || String(e)}; }
+  return VD.etat;
 }
 function vdNomSociete(){
   const S = ETAT.societe || {}, iso = (ETAT.driveVitis && ETAT.driveVitis.cree_le) || new Date().toISOString().slice(0, 10);
@@ -5838,32 +5826,39 @@ function vdDatePiece(r){
 }
 async function vdRanger(f, r){
   const type = NATURES[r.type] ? r.type : "inconnu", fam = VD_FAMILLES[type] || VD_FAMILLES.inconnu, S = ETAT.societe; if(!S) return;
-  if(!ETAT.driveVitis || ETAT.driveVitis.siren !== S.siren) ETAT.driveVitis = {siren: S.siren, cree_le: new Date().toISOString().slice(0, 10), familles: {}};
+  if(!ETAT.driveVitis || ETAT.driveVitis.siren !== S.siren || !ETAT.driveVitis.serveur) ETAT.driveVitis = {siren: S.siren, cree_le: new Date().toISOString().slice(0, 10), familles: {}, serveur: true};
   const D = ETAT.driveVitis;
-  if(!D.dossier) D.dossier = await vdDossier(vdNomSociete(), VD.racine);
-  if(!D.familles[fam[1]]) D.familles[fam[1]] = await vdDossier(fam[1], D.dossier);
   const ext = (/\.([a-z0-9]{1,5})$/i.exec(f.name) || [, "pdf"])[1].toLowerCase();
   const nom = ["0000", fam[0], codeNommage(r.fichier, type), vdDatePiece(r)].join("_") + "." + ext;
-  const corps = new FormData();
-  corps.append("metadata", new Blob([JSON.stringify({name: nom, parents: [D.familles[fam[1]]]})], {type: "application/json"}));
-  corps.append("file", f);
-  const e = await (await vdFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&supportsAllDrives=true&fields=id,name", {method: "POST", body: corps})).json();
-  const dep = (ETAT.depots || []).find((x) => x.fichier === r.fichier);
-  if(dep) dep.drive = {id: e.id, nom: e.name, famille: fam[1], le: new Date().toISOString()};
+  const o = await (await vdServeur("/api/entreprises?drive=ouvrir", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({siren: S.siren, dossier: vdNomSociete(), famille: fam[1], nom, mime: f.type || "application/octet-stream", taille: f.size})})).json();
+  D.dossier = o.dossier; D.familles[fam[1]] = o.famille_id;
+  const pas = o.morceau || 3 * 1024 * 1024; let debut = 0, fin = null;
+  while(debut < f.size){
+    const morceau = f.slice(debut, Math.min(f.size, debut + pas));
+    const x = await (await vdServeur("/api/entreprises?drive=morceau&session=" + encodeURIComponent(o.session) + "&debut=" + debut + "&total=" + f.size,
+      {method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: morceau})).json();
+    if(x.fini){ fin = x; break; }
+    debut = x.recu > debut ? x.recu : debut + morceau.size;
+  }
+  if(!fin || !fin.id) throw new Error("versement incomplet");
+  const dep = (ETAT.depots || []).find((y) => y.fichier === r.fichier);
+  if(dep) dep.drive = {id: fin.id, nom: fin.nom || nom, famille: fam[1], le: new Date().toISOString(), serveur: true};
 }
 function vRangerOuAttendre(f, r){
   VD.attente = VD.attente.filter((x) => x.r.fichier !== r.fichier).concat([{f, r}]);
-  if(vdConnecte()) vdVider(); else vdEtat();
+  vdVider();
 }
 async function vdVider(){
   if(VD.cours || !VD.attente.length) return vdEtat();
   VD.cours = true; vdEtat("Rangement au Drive…");
-  const echecs = [];
+  const echecs = []; let nonBranche = false;
   while(VD.attente.length){ const x = VD.attente.shift();
-    try{ await vdRanger(x.f, x.r); }catch(e){ echecs.push(x.r.fichier + " : " + (e.message || e)); if(/expirée|refus/.test(e.message || "")) { VD.attente.unshift(x); break; } } }
+    try{ await vdRanger(x.f, x.r); }catch(e){ if(e.nonBranche){ nonBranche = true; VD.attente.unshift(x); break; } echecs.push(x.r.fichier + " : " + (e.message || e)); } }
   VD.cours = false; try{ sauverLectures(); }catch(e){}
-  vdEtat(echecs.length ? "Non rangé : " + echecs.join(" ; ") : "");
-  try{ majDepots(); }catch(e){}
+  if(nonBranche) await vdLireEtat();
+  vdEtat(nonBranche ? "Drive de VITIS pas encore branché (accord de JFD à donner) : pièces gardées en attente pendant la séance." : echecs.length ? "Non rangé : " + echecs.join(" ; ") : "");
+  try{ majDepotsListe(); }catch(e){}
 }
 function vdEtat(msg){
   const S = ETAT.societe, D = ETAT.driveVitis && S && ETAT.driveVitis.siren === S.siren ? ETAT.driveVitis : null;
@@ -5872,23 +5867,32 @@ function vdEtat(msg){
     let l = z.querySelector(".vd-ligne");
     if(!l){ l = document.createElement("div"); l.className = "vd-ligne petit"; l.style.cssText = "margin:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center";
       const cadre = z.querySelector(".depot-liste"); if(cadre) cadre.before(l); else z.appendChild(l); }
-    l.innerHTML = '<b>Drive du client</b> · ' + (D && D.dossier ? '<a href="https://drive.google.com/drive/folders/' + D.dossier + '" target="_blank" rel="noopener">ouvrir le dossier</a> · ' : "")
+    l.innerHTML = '<b>Drive du dossier</b> · ' + (D && D.dossier ? '<a href="https://drive.google.com/drive/folders/' + D.dossier + '" target="_blank" rel="noopener">ouvrir le dossier</a> · ' : "")
       + ranges + " pièce" + (ranges > 1 ? "s" : "") + " rangée" + (ranges > 1 ? "s" : "") + (n ? " · <b>" + n + " en attente de rangement</b>" : "")
-      + (vdConnecte() ? "" : ' <button type="button" class="b second" data-vd-connecter style="padding:6px 12px">' + (n ? "Connecter le Drive et ranger" : "Connecter le Drive") + "</button>")
+      + (n && !VD.cours ? ' <button type="button" class="b second" data-vd-relancer style="padding:6px 12px">Relancer le rangement</button>' : "")
       + (msg ? ' <span class="aide">' + echap(msg) + "</span>" : "");
-    const b = l.querySelector("[data-vd-connecter]");
-    if(b) b.onclick = async () => { try{ await vdConnecter(); await vdVider(); }catch(e){ vdEtat(e.message || String(e)); } };
+    const b = l.querySelector("[data-vd-relancer]");
+    if(b) b.onclick = () => vdVider();
   });
 }
+async function vdTelecharger(id){
+  const parts = []; let debut = 0;
+  for(let k = 0; k < 60; k++){
+    const r = await vdServeur("/api/entreprises?drive=piece&id=" + encodeURIComponent(id) + "&debut=" + debut);
+    parts.push(await r.blob()); const suite = r.headers.get("X-Suite");
+    if(!suite) break; debut = Number(suite);
+  }
+  return new Blob(parts);
+}
 async function vdJoindreAuZip(z, notes, bouton){
-  const dep = (ETAT.depots || []).filter((d) => d.drive && d.drive.id);
-  if(!dep.length){ notes.push("- 02_pieces/ : aucune pièce rangée au Drive du client pour ce dossier."); return; }
-  if(!vdConnecte()){ try{ await vdConnecter(); }catch(e){ notes.push("- 02_pieces/ : NON JOINTES (" + dep.length + " pièce" + (dep.length > 1 ? "s" : "") + " au Drive du client ; connexion au Drive impossible : " + (e.message || e) + ")."); return; } }
+  const dep = (ETAT.depots || []).filter((d) => d.drive && d.drive.id && d.drive.serveur);
+  const anciens = (ETAT.depots || []).filter((d) => d.drive && d.drive.id && !d.drive.serveur).length;
+  if(anciens) notes.push("- 02_pieces/ : " + anciens + " pièce" + (anciens > 1 ? "s" : "") + " rangée" + (anciens > 1 ? "s" : "") + " avant le 13/12/2026 par l'ancienne connexion Google, non reprise" + (anciens > 1 ? "s" : "") + " : la redéposer.");
+  if(!dep.length){ notes.push("- 02_pieces/ : aucune pièce rangée au Drive pour ce dossier."); return; }
   let k = 0, ok = 0;
   for(const d of dep){ k++; if(bouton) bouton.textContent = "Pièces " + k + "/" + dep.length + "…";
-    try{ const b = await (await vdFetch("https://www.googleapis.com/drive/v3/files/" + d.drive.id + "?alt=media&supportsAllDrives=true")).blob();
-      z.file("02_pieces/" + d.drive.famille + "/" + d.drive.nom, b); ok++; }catch(e){ notes.push("- 02_pieces : « " + d.drive.nom + " » non jointe (" + (e.message || e) + ")."); } }
-  notes.push("- 02_pieces/ : " + ok + " pièce" + (ok > 1 ? "s" : "") + " du Drive du client, classées par famille (plan de nommage de MARTEAU).");
+    try{ z.file("02_pieces/" + d.drive.famille + "/" + d.drive.nom, await vdTelecharger(d.drive.id)); ok++; }catch(e){ notes.push("- 02_pieces : « " + d.drive.nom + " » non jointe (" + (e.message || e) + ")."); } }
+  notes.push("- 02_pieces/ : " + ok + " pièce" + (ok > 1 ? "s" : "") + " du Drive, classées par famille (plan de nommage de MARTEAU).");
 }
 function lecturesGardees(){ return {driveVitis: ETAT.driveVitis || null, depots: ETAT.depots || [], cvi: ETAT.cvi || null, dr: ETAT.dr || null, inao: ETAT.inao || null, baux: ETAT.baux || [], ehf: ETAT.ehf || [], prixVins: ETAT.prixVins || null, prixVinsModif: ETAT.prixVinsModif || null}; }
 async function sauverLectures(){
