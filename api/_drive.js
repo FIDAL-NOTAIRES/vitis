@@ -19,7 +19,7 @@
 //   GET  ?drive=accord              → écran d'accord Google (ouvert par JFD une fois ; sans connexion CARNET)
 //   GET  ?drive=retour&code&state   → retour de Google : autorisation gardée, dossier « FIDAL VITIS » créé (sans CARNET)
 //   GET  ?drive=etat                → { branche, racine, titulaire, le } (connexion CARNET)
-//   POST ?drive=ouvrir   {siren, dossier, famille, nom, mime, taille} → { session, dossier, famille_id } (CARNET)
+//   POST ?drive=ouvrir   {siren, dossier, famille, nom, mime, taille, empreinte?} → { session, dossier, famille_id } ou { deja, id, nom } (CARNET)
 //   POST ?drive=morceau&session=…&debut=…&total=…   corps binaire (≤ 3 Mio) → { fini, id?, nom?, recu } (CARNET)
 //   GET  ?drive=piece&id=…&debut=…  → morceau de 3 Mio au plus d'une pièce, en-têtes X-Total et X-Suite (CARNET)
 //
@@ -182,9 +182,29 @@ export async function driveConnecte(req, res, sql) {
       const taille = Number(c.taille), mime = String(c.mime || 'application/octet-stream').slice(0, 100);
       if (!nomDossier || !famille || !nom || !(taille > 0)) return res.status(400).json({ erreur: 'dossier, famille, nom et taille requis' });
       const idRacine = await racine(sql), idDossier = await dossierSous(sql, nomDossier, idRacine), idFamille = await dossierSous(sql, famille, idDossier);
+      /* 14/12/2026 (JFD « ok ») — PAS DE DOUBLON : une pièce IDENTIQUE déjà rangée dans la famille (même empreinte SHA-256,
+         gardée dans les propriétés du fichier ; à défaut, pour les pièces versées avant, même nom et même taille) n'est pas
+         versée de nouveau : réponse { deja: true }. Une pièce DIFFÉRENTE qui prendrait un nom déjà pris reçoit « _2 », « _3 »…
+         avant l'extension : rien n'est écrasé. */
+      const empreinte = /^[0-9a-f]{64}$/.test(String(c.empreinte || '')) ? String(c.empreinte) : '';
+      const q = "'" + echapQ(idFamille) + "' in parents and trashed = false";
+      const lst = await gJson(sql, 'https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=files(id,name,size,appProperties)&q=' + encodeURIComponent(q));
+      const deja = (lst.files || []).find((x) => {
+        const e = x.appProperties && x.appProperties.sha256;
+        return e ? (empreinte && e === empreinte) : (x.name === nom && Number(x.size) === taille);
+      });
+      if (deja) return res.status(200).json({ deja: true, id: deja.id, nom: deja.name, dossier: idDossier, famille_id: idFamille });
+      const pris = new Set((lst.files || []).map((x) => x.name));
+      let nomFinal = nom;
+      if (pris.has(nomFinal)) {
+        const m = /^(.*?)(\.[^.]{1,6})?$/.exec(nom), base = m[1], ext = m[2] || '';
+        for (let i = 2; i < 1000 && pris.has(nomFinal); i++) nomFinal = base + '_' + i + ext;
+      }
+      const meta = { name: nomFinal, parents: [idFamille], mimeType: mime };
+      if (empreinte) meta.appProperties = { sha256: empreinte };
       const r = await g(sql, 'https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,name', { method: 'POST',
         headers: { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': mime, 'X-Upload-Content-Length': String(taille) },
-        body: JSON.stringify({ name: nom, parents: [idFamille], mimeType: mime }) });
+        body: JSON.stringify(meta) });
       const session = r.headers.get('location');
       if (!r.ok || !session) { const j = await r.json().catch(() => ({})); throw Object.assign(new Error('Drive : ' + ((j.error && j.error.message) || 'HTTP ' + r.status)), { code: 'GOOGLE' }); }
       return res.status(200).json({ session, dossier: idDossier, famille_id: idFamille, morceau: MORCEAU });
