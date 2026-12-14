@@ -5868,9 +5868,17 @@ async function vdRanger(f, r){
   const D = ETAT.driveVitis;
   const ext = (/\.([a-z0-9]{1,5})$/i.exec(f.name) || [, "pdf"])[1].toLowerCase();
   const nom = ["0000", fam[0], codeNommage(r.fichier, type), vdDatePiece(r)].join("_") + "." + ext;
+  /* 14/12/2026 : empreinte SHA-256 de la pièce, pour que le serveur ne verse pas deux fois la même pièce (doublon) */
+  let empreinte = "";
+  try{ const h = await crypto.subtle.digest("SHA-256", await f.arrayBuffer()); empreinte = Array.from(new Uint8Array(h), (b) => b.toString(16).padStart(2, "0")).join(""); }catch(e){ empreinte = ""; }
   const o = await (await vdServeur("/api/entreprises?drive=ouvrir", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({siren: S.siren, dossier: vdNomSociete(), famille: fam[1], nom, mime: f.type || "application/octet-stream", taille: f.size})})).json();
+    body: JSON.stringify({siren: S.siren, dossier: vdNomSociete(), famille: fam[1], nom, mime: f.type || "application/octet-stream", taille: f.size, empreinte})})).json();
   D.dossier = o.dossier; D.familles[fam[1]] = o.famille_id;
+  if(o.deja){
+    const d0 = (ETAT.depots || []).find((y) => y.fichier === r.fichier);
+    if(d0) d0.drive = {id: o.id, nom: o.nom || nom, famille: fam[1], le: new Date().toISOString(), serveur: true, deja: true};
+    return {deja: true, nom: o.nom || nom};
+  }
   const pas = o.morceau || 3 * 1024 * 1024; let debut = 0, fin = null;
   while(debut < f.size){
     const morceau = f.slice(debut, Math.min(f.size, debut + pas));
@@ -5890,12 +5898,13 @@ function vRangerOuAttendre(f, r){
 async function vdVider(){
   if(VD.cours || !VD.attente.length) return vdEtat();
   VD.cours = true; vdEtat("Rangement au Drive…");
-  const echecs = []; let nonBranche = false;
+  const echecs = [], dejas = []; let nonBranche = false;
   while(VD.attente.length){ const x = VD.attente.shift();
-    try{ await vdRanger(x.f, x.r); }catch(e){ if(e.nonBranche){ nonBranche = true; VD.attente.unshift(x); break; } echecs.push(x.r.fichier + " : " + (e.message || e)); } }
+    try{ const z = await vdRanger(x.f, x.r); if(z && z.deja) dejas.push(z.nom); }catch(e){ if(e.nonBranche){ nonBranche = true; VD.attente.unshift(x); break; } echecs.push(x.r.fichier + " : " + (e.message || e)); } }
   VD.cours = false; try{ sauverLectures(); }catch(e){}
   if(nonBranche) await vdLireEtat();
-  vdEtat(nonBranche ? "Drive de VITIS pas encore branché (accord de JFD à donner) : pièces gardées en attente pendant la séance." : echecs.length ? "Non rangé : " + echecs.join(" ; ") : "");
+  const msgDeja = dejas.length ? (dejas.length > 1 ? dejas.length + " pièces étaient déjà rangées, elles n'ont pas été versées de nouveau : " : "Pièce déjà rangée, pas versée de nouveau : ") + dejas.join(", ") : "";
+  vdEtat(nonBranche ? "Drive de VITIS pas encore branché (accord de JFD à donner) : pièces gardées en attente pendant la séance." : [echecs.length ? "Non rangé : " + echecs.join(" ; ") : "", msgDeja].filter(Boolean).join(" · "));
   try{ majDepotsListe(); }catch(e){}
 }
 function vdEtat(msg){
