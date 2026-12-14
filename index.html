@@ -967,7 +967,7 @@
 </header>
 <main>
   <div class="reglages">
-  <div class="accord" id="accord-google" role="status"><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span><button type="button" class="b" id="b-accord-go" hidden>Activer l’accord Google</button></div>
+  <div class="accord" id="accord-google" role="status" hidden><button type="button" class="inter attente" id="b-accord-google" role="switch" aria-checked="false" aria-label="Accord Google" title="Accord Google pour la lecture de la filiation cadastrale"></button><span class="inter-etat" id="accord-etat">…</span><span id="accord-texte">Accord Google (lecture de la filiation cadastrale) : vérification en cours…</span><button type="button" class="b" id="b-accord-go" hidden>Activer l’accord Google</button></div>
   <div class="accord perimetre tout" id="perimetre" hidden title="Périmètre de l’analyse : par principe tout le patrimoine foncier de la société ; à défaut, les seules parcelles en nature de vigne"><span class="cote" id="per-vignes">Vignes seules</span><button type="button" class="inter choix" id="b-perimetre" role="switch" aria-checked="true" aria-label="Analyser tout le patrimoine foncier"></button><span class="cote actif" id="per-tout">Tout le patrimoine foncier</span><input type="checkbox" id="vignes-seules" hidden><span class="per-note" id="per-note" hidden>Relancez l’analyse pour appliquer ce périmètre.</span></div>
   </div>
   <div class="tete">
@@ -1250,7 +1250,7 @@
       <div class="ligne" style="margin:8px 0"><button type="button" class="b second" id="b-filiation-connexion" hidden>Autoriser la lecture de la filiation (compte Google de l’étude)</button></div>
       <div class="chiffres" id="chiffres-filiation" style="margin:10px 0"></div>
       <div class="defile"><table id="t-filiation" style="min-width:760px"><thead><tr><th>Parcelle</th><th>Commune</th><th>Filiation</th><th class="n">Remonte jusqu’à</th><th>Mouvement dans les trente ans</th><th>Ce qui est à regarder</th></tr></thead><tbody></tbody></table></div>
-      <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), appelé par son relais avec votre compte Google de l’étude. Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
+      <p class="aide">Source : HISTO (documents de filiation informatisés de la DGFiP), interrogé par son serveur avec votre connexion à l’étude (aucun accord Google à donner). Une parcelle dont HISTO ne retrouve pas la filiation reste en jaune, avec la mention « Information manquante » : la recherche est à mener.</p>
       <!-- envoi 176 (10/12/2026) : états hypothécaires déposés, lus avec les règles de FUSION -->
       <h3>États hypothécaires déposés</h3>
       <div id="ehf-lus"><p class="aide">Aucun état hypothécaire déposé : glissez-les dans la zone de dépôt (Synthèse ou Demande de pièces).</p></div>
@@ -5444,6 +5444,23 @@ async function appelRelaisHisto(op){
     RH.attentes[n] = (m) => { clearTimeout(minuterie); if(m.ok) return res(m.resultat); const e = new Error(m.erreur || "erreur du relais"); e.accord = !!m.accord; rej(e); };
     r.cible.postMessage(Object.assign({}, op, {fidalRelais: "appel", n}), r.origine); });
 }
+/* envoi 189 (14/12/2026, JFD : « quand je lance VITIS il me demande encore d'activer l'accord Google ») : la filiation est demandée
+   au SERVEUR de HISTO avec la connexion CARNET (en-tête X-Carnet-Jeton) ; HISTO lit alors le Drive avec le compte de service de
+   l'étude (en service depuis le 13/12). Plus d'accord Google à donner. Le relais Google ne sert plus que de SECOURS, si le serveur
+   de HISTO n'est pas configuré (503) ou si la connexion CARNET manque. */
+const HISTO_SERVEUR = "https://histo-sand.vercel.app/api/filiation";
+async function appelHisto(lot){
+  const jeton = accesJeton();
+  if(jeton){
+    let r = null, j = null;
+    try{ r = await fetch(HISTO_SERVEUR, {method: "POST", headers: {"Content-Type": "application/json", "X-Carnet-Jeton": jeton},
+      body: JSON.stringify({appelant: "vitis", references: lot})}); j = await r.json().catch(() => null); }
+    catch(e){ r = null; }
+    if(r && r.ok && j) return j;
+    if(r && r.status !== 503){ const err = new Error((j && j.erreur && j.erreur.message) || ("HISTO a répondu " + r.status)); throw err; }
+  }
+  return appelRelaisHisto({op: "filiation", appelant: "vitis", references: lot});   /* secours : ancien relais Google */
+}
 async function filiation(interactif){
   const parcelles = (ETAT.parcelles || []).filter((p) => /^\w{14}$/.test(p.ref || ""));
   $("b-filiation-connexion").hidden = true;
@@ -5452,7 +5469,7 @@ async function filiation(interactif){
   for(let i = 0; i < parcelles.length; i += 100) lots.push(parcelles.slice(i, i + 100).map(refHistoVitis));
   const resultats = [], echecs = []; let faits = 0, situation = null, accord = false;
   const unLot = async (lot) => {
-    try{ const j = await appelRelaisHisto({op: "filiation", appelant: "vitis", references: lot});
+    try{ const j = await appelHisto(lot);
       situation = (j.histo && j.histo.situation_dfi) || situation; resultats.push(...(j.resultats || []));
     }catch(e){ if(e.accord) accord = true; echecs.push(e.message || String(e)); }
     faits++; etat("etat-filiation", "Filiation cadastrale (HISTO) : lot " + faits + " sur " + lots.length + "…"); };
@@ -5545,7 +5562,7 @@ function demanderAccordGoogle(){
 $("b-filiation-connexion").addEventListener("click", () => { if(ACCORD.etat === "en-cours") ACCORD.etat = "manque"; demanderAccordGoogle(); });
 $("b-accord-google").addEventListener("click", demanderAccordGoogle);
 $("b-accord-go").addEventListener("click", demanderAccordGoogle);
-verifierAccordGoogle();
+/* envoi 189 : plus de vérification de l'accord Google au lancement ; l'interrupteur n'apparaît que si le secours en a besoin. */
 
 
 /* ---------- envoi 11 (30/11/2026) : branchement de RISQUES (portefeuille en mode différé) ----------
